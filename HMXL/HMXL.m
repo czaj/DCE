@@ -1441,16 +1441,23 @@ elseif EstimOpt.FullCov == 2
 
     end
 
-    Results.chol = [Results.bhat(EstimOpt.NVarA+1:EstimOpt.NVarA*(EstimOpt.NVarA/2+1.5)),Results.std(EstimOpt.NVarA+1:EstimOpt.NVarA*(EstimOpt.NVarA/2+1.5)),pv(Results.bhat(EstimOpt.NVarA+1:EstimOpt.NVarA*(EstimOpt.NVarA/2+1.5)),Results.std(EstimOpt.NVarA+1:EstimOpt.NVarA*(EstimOpt.NVarA/2+1.5)))];
-    Results.DetailsVcov = tril(ones(EstimOpt.NVarA));
-    choltmp = Results.chol(:,1);
+    % Cholesky of [tastes; LVs]: column-major lower triangle without the LV diagonal (fixed at 1).
+    % Taste rows of a lower-triangular factor involve only taste columns, so the taste covariance is
+    % the leading NVarA x NVarA block (the FullCov=1 index range does not apply here).
+    nChol = sum(1:EstimOpt.NVarA+EstimOpt.NLatent) - EstimOpt.NLatent;
+    iChol = EstimOpt.NVarA+1:EstimOpt.NVarA+nChol;
+    Results.chol = [Results.bhat(iChol),Results.std(iChol),pv(Results.bhat(iChol),Results.std(iChol))];
+    DChol = EstimOpt.NVarA + EstimOpt.NLatent;
+    VCmask = tril(true(DChol));
+    VCmask(sub2ind([DChol,DChol],EstimOpt.NVarA+(1:EstimOpt.NLatent),EstimOpt.NVarA+(1:EstimOpt.NLatent))) = false;
+    Lchol = zeros(DChol);
+    Lchol(VCmask) = Results.chol(:,1);
+    Results.DetailsVcov = Lchol(1:EstimOpt.NVarA,1:EstimOpt.NVarA);
     if sum(EstimOpt.Dist >= 3 & EstimOpt.Dist <= 5) > 0
-        choltmp(EstimOpt.DiagIndex(EstimOpt.Dist >= 3 & EstimOpt.Dist <= 5)) = 1;
-    end
-    Results.DetailsVcov(Results.DetailsVcov == 1) = choltmp;
-    if sum(EstimOpt.Dist >= 3 & EstimOpt.Dist <= 5) > 0
-        choltmp = sqrt(sum(Results.DetailsVcov(EstimOpt.Dist >= 3 & EstimOpt.Dist <= 5,:).^2,2));
-        Results.DetailsVcov(EstimOpt.Dist >= 3 & EstimOpt.Dist <= 5,:) = Results.DetailsVcov(EstimOpt.Dist >= 3 & EstimOpt.Dist <= 5,:)./choltmp(:,ones(1,EstimOpt.NVarA));
+        iNorm = find(EstimOpt.Dist >= 3 & EstimOpt.Dist <= 5);
+        Results.DetailsVcov(sub2ind([EstimOpt.NVarA,EstimOpt.NVarA],iNorm,iNorm)) = 1;
+        choltmp = sqrt(sum(Results.DetailsVcov(iNorm,:).^2,2));
+        Results.DetailsVcov(iNorm,:) = Results.DetailsVcov(iNorm,:)./choltmp(:,ones(1,EstimOpt.NVarA));
     end
     Results.DetailsVcov = Results.DetailsVcov*Results.DetailsVcov';
     Results.DetailsVcor = corrcov(Results.DetailsVcov);

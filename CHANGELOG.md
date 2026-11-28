@@ -6,7 +6,11 @@
   stops after estimation when it builds `DetailsCOV`, `DetailsCORR` and, with
   fixed (`Dist=-1`) tastes, `DetailsV`: these tables have one row per element
   of the covariance of the random tastes and the latent variables, not one per
-  attribute. Estimates and the observed-Hessian covariance were not affected.
+  attribute. With `FullCov=2`, `Results.chol` now lists the whole Cholesky
+  block of tastes and latent variables, and `DetailsVcov`/`DetailsVcor` are
+  the taste covariance and correlation it implies; before, both used the
+  `FullCov=1` index range and mixed taste and latent-variable elements.
+  Estimates and the observed-Hessian covariance were not affected.
   Regression test: `tests/test_hmxl_fullcov2_report.m` (two latent variables,
   ordered indicators, with and without a fixed taste; values and delta-method
   SEs checked against an independent computation).

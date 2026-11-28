@@ -2,8 +2,10 @@ function test_hmxl_fullcov2_report(outDir)
 % HMXL with tastes and latent variables correlated (FullCov=2), two LVs with ordered indicators.
 % The native tables DetailsCOV, DetailsCORR and DetailsV must have one row per element of the
 % (random tastes + LVs) covariance structure and match an independent delta-method computation
-% from bhat and the inverse observed Hessian. Checked with all tastes random and with one fixed
-% taste (Dist=-1). Before the fix the reporting step stopped with a horzcat error.
+% from bhat and the inverse observed Hessian; Results.chol must list the whole FullCov=2 Cholesky
+% block and DetailsVcov/DetailsVcor the taste covariance it implies. Checked with all tastes random
+% and with one fixed taste (Dist=-1). Before the fix the reporting step stopped with a horzcat error
+% and DetailsVcov was built from the FullCov=1 index range.
 if nargin < 1 || isempty(outDir), outDir = tempname; end
 if ~isfolder(outDir), mkdir(outDir); end
 settings = parallel.Settings; previous = settings.Pool.AutoCreate;
@@ -60,7 +62,12 @@ for dist = {[0 0 0],[0 -1 0]}
     sel = use(keep);
     v = vcAll(sel);
     V = r.ihess(K+(1:nVC),K+(1:nVC)); V = V(sel,sel);
-    [cv,cr,sd] = cov_parts(v,Kr,NL);
+    [cv,cr,sd,Cr] = cov_parts(v,Kr,NL);
+    assert(isequal(size(r.chol),[nVC 3]) && max(abs(r.chol(:,1) - vcAll)) == 0,'Results.chol: FullCov=2 block');
+    Ct = zeros(K); Ct(~fixed,~fixed) = Cr(1:Kr,1:Kr);
+    assert(max(abs(r.DetailsVcov - Ct),[],'all') < 1e-12,'DetailsVcov: taste covariance');
+    Rt = Ct(~fixed,~fixed)./sqrt(diag(Ct(~fixed,~fixed))*diag(Ct(~fixed,~fixed))');
+    assert(max(abs(r.DetailsVcor(~fixed,~fixed) - Rt),[],'all') < 1e-10,'DetailsVcor: taste correlation');
     assert(isequal(size(r.DetailsCOV),[numel(cv) 4]),'DetailsCOV size');
     assert(isequal(size(r.DetailsCORR),[numel(cr) 4]),'DetailsCORR size');
     assert(isequal(size(r.DetailsV),[K 4]) && all(r.DetailsV(fixed,:) == 0,'all'),'DetailsV size');
@@ -87,7 +94,7 @@ for dist = {[0 0 0],[0 -1 0]}
 end
 end
 
-function [cv,cr,sd] = cov_parts(v,Kr,NL)
+function [cv,cr,sd,C] = cov_parts(v,Kr,NL)
 % covariance (vech without the LV diagonal), correlations (also without the taste diagonal) and taste
 % SDs implied by the Cholesky elements v, each LV row scaled to unit length
 D = Kr + NL;
