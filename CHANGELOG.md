@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- HMXL with `FullCov=2` (tastes and latent variables correlated) no longer
+  stops after estimation when it builds `DetailsCOV`, `DetailsCORR` and, with
+  fixed (`Dist=-1`) tastes, `DetailsV`: these tables have one row per element
+  of the covariance of the random tastes and the latent variables, not one per
+  attribute. Estimates and the observed-Hessian covariance were not affected.
+  Regression test: `tests/test_hmxl_fullcov2_report.m` (two latent variables,
+  ordered indicators, with and without a fixed taste; values and delta-method
+  SEs checked against an independent computation).
 - Added `EstimOpt.ImportanceSampling='fixed'` for a frozen population-proposal
   refit of normal/lognormal MXL in preference and single-cost WTP space, with
   diagonal or full covariance. Numeric 1 retains the adaptive diagonal option.
