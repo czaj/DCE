@@ -1412,15 +1412,15 @@ elseif EstimOpt.FullCov == 2
         % Using delta method instead simulation
         H = jacobianest(@(b) sdtriHe2(b,EstimOpt,0),bhattmp); % Covariance
         VarTmp = H*covtmp*H';
-        Results.DetailsCOV = [sdtriHe2(bhattmp,EstimOpt,0),zeros(EstimOpt.NVarA,1),sqrt(diag(VarTmp)),pv(sdtriHe2(bhattmp,EstimOpt,0),sqrt(diag(VarTmp)))];
+        Results.DetailsCOV = [sdtriHe2(bhattmp,EstimOpt,0),zeros(size(VarTmp,1),1),sqrt(diag(VarTmp)),pv(sdtriHe2(bhattmp,EstimOpt,0),sqrt(diag(VarTmp)))];
         H = jacobianest(@(b) sdtriHe2(b,EstimOpt,1),bhattmp); % Correlation
         VarTmp = H*covtmp*H';
-        Results.DetailsCORR = [sdtriHe2(bhattmp,EstimOpt,1),zeros(EstimOpt.NVarA,1),sqrt(diag(VarTmp)),pv(sdtriHe2(bhattmp,EstimOpt,1),sqrt(diag(VarTmp)))];
+        Results.DetailsCORR = [sdtriHe2(bhattmp,EstimOpt,1),zeros(size(VarTmp,1),1),sqrt(diag(VarTmp)),pv(sdtriHe2(bhattmp,EstimOpt,1),sqrt(diag(VarTmp)))];
 
         H = jacobianest(@(b) sdtriHe2(b,EstimOpt,2),bhattmp); % standard deviations
         VarTmp = H*covtmp*H';
         Results.DetailsV = zeros(EstimOpt.NVarA,4);
-        Results.DetailsV(EstimOpt.Dist ~= -1,:) = [sdtriHe2(bhattmp,EstimOpt,2),zeros(EstimOpt.NVarA,1),sqrt(diag(VarTmp)),pv(sdtriHe2(bhattmp,EstimOpt,2),sqrt(diag(VarTmp)))];
+        Results.DetailsV(EstimOpt.Dist ~= -1,:) = [sdtriHe2(bhattmp,EstimOpt,2),zeros(size(VarTmp,1),1),sqrt(diag(VarTmp)),pv(sdtriHe2(bhattmp,EstimOpt,2),sqrt(diag(VarTmp)))];
     else
         bhattmp = Results.bhat(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA+EstimOpt.NLatent)-EstimOpt.NLatent);
         covtmp = Results.ihess(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA+EstimOpt.NLatent)-EstimOpt.NLatent,EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA+EstimOpt.NLatent)-EstimOpt.NLatent);
@@ -1428,10 +1428,10 @@ elseif EstimOpt.FullCov == 2
         H = jacobianest(@(b) sdtriHe2(b,EstimOpt,0),bhattmp); % Covariance
         VarTmp = H*covtmp*H';
 %         save tmp1
-        Results.DetailsCOV = [sdtriHe2(bhattmp,EstimOpt,0),zeros(EstimOpt.NVarA,1),sqrt(diag(VarTmp)),pv(sdtriHe2(bhattmp,EstimOpt,0),sqrt(diag(VarTmp)))];
+        Results.DetailsCOV = [sdtriHe2(bhattmp,EstimOpt,0),zeros(size(VarTmp,1),1),sqrt(diag(VarTmp)),pv(sdtriHe2(bhattmp,EstimOpt,0),sqrt(diag(VarTmp)))];
         H = jacobianest(@(b) sdtriHe2(b,EstimOpt,1),bhattmp); % Correlation
         VarTmp = H*covtmp*H';
-        Results.DetailsCORR = [sdtriHe2(bhattmp,EstimOpt,1),zeros(EstimOpt.NVarA,1),sqrt(diag(VarTmp)),pv(sdtriHe2(bhattmp,EstimOpt,1),sqrt(diag(VarTmp)))];
+        Results.DetailsCORR = [sdtriHe2(bhattmp,EstimOpt,1),zeros(size(VarTmp,1),1),sqrt(diag(VarTmp)),pv(sdtriHe2(bhattmp,EstimOpt,1),sqrt(diag(VarTmp)))];
         %[Results.DetailsCOV, Results.DetailsCORR] = sdtriHe(Results.bhat(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA+EstimOpt.NLatent)-EstimOpt.NLatent), Results.ihess(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA+EstimOpt.NLatent)-EstimOpt.NLatent,EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA+EstimOpt.NLatent)-EstimOpt.NLatent),EstimOpt);
 
         H = jacobianest(@(b) sdtriHe2(b,EstimOpt,2),bhattmp); % standard deviations
