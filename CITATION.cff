@@ -1,0 +1,80 @@
+cff-version: 1.2.0
+message: Cite the software and report the release or Git commit used. Cite the applicable methodological sources
+  listed in the README.
+type: software
+title: 'DCE: models for discrete choice experiments in MATLAB'
+authors:
+- family-names: Czajkowski
+  given-names: Mikołaj
+  orcid: https://orcid.org/0000-0001-5118-2308
+- family-names: Budziński
+  given-names: Wiktor
+- family-names: Buczyński
+  given-names: Mateusz
+- name: DCE contributors
+repository-code: https://github.com/czaj/DCE
+url: https://github.com/czaj/DCE
+references:
+- type: article
+  authors:
+  - family-names: Czajkowski
+    given-names: Mikołaj
+  - family-names: Budziński
+    given-names: Wiktor
+  title: Simulation error in maximum likelihood estimation of discrete choice models
+  doi: 10.1016/j.jocm.2019.04.003
+  journal: Journal of Choice Modelling
+  year: 2019
+- type: article
+  authors:
+  - family-names: Budziński
+    given-names: Wiktor
+  - family-names: Czajkowski
+    given-names: Mikołaj
+  title: 'Endogeneity and Measurement Bias of the Indicator Variables in Hybrid Choice Models: A Monte Carlo
+    Investigation'
+  doi: 10.1007/s10640-022-00702-0
+  journal: Environmental and Resource Economics
+  year: 2022
+- type: article
+  authors:
+  - family-names: Budziński
+    given-names: Wiktor
+  - family-names: Campbell
+    given-names: Danny
+  - family-names: Czajkowski
+    given-names: Mikołaj
+  - family-names: Demšar
+    given-names: Urška
+  - family-names: Hanley
+    given-names: Nick
+  title: Using Geographically Weighted Choice Models to Account for the Spatial Heterogeneity of Preferences
+  doi: 10.1111/1477-9552.12260
+  journal: Journal of Agricultural Economics
+  year: 2018
+- type: article
+  authors:
+  - family-names: Bhat
+    given-names: Chandra R.
+  title: 'The multiple discrete-continuous extreme value (MDCEV) model: Role of utility function parameters,
+    identification considerations, and model extensions'
+  doi: 10.1016/j.trb.2007.06.002
+  journal: 'Transportation Research Part B: Methodological'
+  year: 2008
+- type: article
+  authors:
+  - family-names: Czajkowski
+    given-names: Mikołaj
+  - family-names: Bartczak
+    given-names: Anna
+  - family-names: Budziński
+    given-names: Wiktor
+  - family-names: Giergiczny
+    given-names: Marek
+  - family-names: Hanley
+    given-names: Nick
+  title: Preference and WTP stability for public forest management
+  doi: 10.1016/j.forpol.2016.06.027
+  journal: Forest Policy and Economics
+  year: 2016
+license: CC-BY-4.0

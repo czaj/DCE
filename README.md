@@ -41,7 +41,7 @@ MDCEV and MMDCEV also use blocked CPU/GPU likelihoods, analytical gradients
 and gradient-based Hessians. Demand prediction uses bounded CPU blocks.
 Update both toolboxes; see the [VCE options and validation](VCE/README.md).
 
-The codes are published under a Creative Commons Attribution 4.0 License. This means that you are free to use, share, or modify these codes for any purpose, even commercially. What we ask in return is that you acknowledge the source of the codes or reference one of our papers (see czaj.org/research for details).
+The codes are published under a Creative Commons Attribution 4.0 License. This means that you are free to use, share, or modify these codes for any purpose, even commercially. See the citation guidance in this README for the software and the methods you used.
 
 We provide these codes for two reasons:
 - Evolution - feel free to study, apply, extend, and build upon what we have accomplished.
@@ -52,3 +52,17 @@ The codes come with no warranty – we try to make them error free and as resear
 You may want to begin by adding the DCE and Tools folders to your Matlab pats and checking out the DCE_demo folder or refer to http://czaj.org/research/supplementary-materials for software codes that accompany our papers. 
 
 We gratefully acknowledge the help of (in alphabetical order and in addition to registered GitHub contributors): Danny Campbell, Richard Carson, Marek Giergiczny, William Greene, Arnie Hole, Klaus Moeltner, Nada Wasi, Maciej Wilamowski, and Kenneth Train, whose examples, comments or suggestions we followed when working on these codes.
+
+## How to cite
+
+Mikołaj Czajkowski, Wiktor Budziński, Mateusz Buczyński, DCE contributors. *DCE: models for discrete choice experiments in MATLAB*. GitHub, [czaj/DCE](https://github.com/czaj/DCE). Include the release tag or the commit permalink for the version used.
+
+- **Simulated maximum likelihood: assessing draw sequences and simulation error.** Czajkowski & Budziński (2019). [Simulation error in maximum likelihood estimation of discrete choice models](https://doi.org/10.1016/j.jocm.2019.04.003).
+
+- **Hybrid choice models: measurement bias and endogenous indicators.** Budziński & Czajkowski (2022). [Endogeneity and Measurement Bias of the Indicator Variables in Hybrid Choice Models: A Monte Carlo Investigation](https://doi.org/10.1007/s10640-022-00702-0).
+
+- **Geographically weighted choice models.** Budziński et al. (2018). [Using Geographically Weighted Choice Models to Account for the Spatial Heterogeneity of Preferences](https://doi.org/10.1111/1477-9552.12260).
+
+- **Multiple discrete–continuous extreme value models (MDCEV).** Bhat (2008). [The multiple discrete-continuous extreme value (MDCEV) model: Role of utility function parameters, identification considerations, and model extensions](https://doi.org/10.1016/j.trb.2007.06.002).
+
+- **Public forest management data used in the DCE demonstration.** Czajkowski et al. (2016). [Preference and WTP stability for public forest management](https://doi.org/10.1016/j.forpol.2016.06.027).
