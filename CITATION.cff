@@ -12,6 +12,7 @@ authors:
 - family-names: Buczyński
   given-names: Mateusz
 - name: DCE contributors
+doi: 10.5281/zenodo.25133496
 repository-code: https://github.com/czaj/DCE
 url: https://github.com/czaj/DCE
 references:
