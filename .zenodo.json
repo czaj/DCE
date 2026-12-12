@@ -1,0 +1,59 @@
+{
+  "title": "DCE: models for discrete choice experiments in MATLAB",
+  "upload_type": "software",
+  "description": "<p>MATLAB package for maximum likelihood estimation of models for discrete choice experiments: multinomial (conditional) logit (MNL), mixed logit (MXL), generalized multinomial logit (GMXL), latent class (LC), latent class mixed logit (LCMXL), MIMIC, hybrid choice models (HMNL, HMXL, HLC), and multiple discrete-continuous extreme value models (MDCEV, MMDCEV).</p><p>Models can be estimated in preference or willingness-to-pay space, with many distributions of random parameters, covariates of means and scale, constraints, panel data with unbalanced choice tasks, and parallel or GPU computation. Use together with <a href=\"https://github.com/czaj/Tools\">Tools</a>.</p><p>Please cite the software (with the version used) and the methodological sources listed in the README.</p>",
+  "creators": [
+    {
+      "name": "Czajkowski, Mikołaj",
+      "affiliation": "University of Warsaw",
+      "orcid": "0000-0001-5118-2308"
+    },
+    {
+      "name": "Budziński, Wiktor",
+      "affiliation": "University of Warsaw"
+    },
+    {
+      "name": "Buczyński, Mateusz",
+      "affiliation": "University of Warsaw"
+    }
+  ],
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "keywords": [
+    "discrete choice experiments",
+    "choice modelling",
+    "mixed logit",
+    "latent class",
+    "hybrid choice models",
+    "MDCEV",
+    "willingness to pay",
+    "stated preferences",
+    "MATLAB"
+  ],
+  "language": "eng",
+  "related_identifiers": [
+    {
+      "identifier": "10.1016/j.jocm.2019.04.003",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1007/s10640-022-00702-0",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1111/1477-9552.12260",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    }
+  ],
+  "communities": [
+    {
+      "identifier": "czaj"
+    }
+  ]
+}
