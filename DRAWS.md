@@ -145,6 +145,15 @@ comparisons. These are positional indices, not respondent identifiers;
 reordering/subsetting data can change assignments. Explicitly unscrambled
 Sobol (`Draws=5`) uses a common deterministic net across respondents.
 
+Halton draws (`Draws=3`, or `Draws=4` with RR2 scrambling) are deterministic:
+the seed does not change them. `EstimOpt.HaltonShift = 1` randomizes them by a
+Cranley-Patterson rotation: one uniform shift per dimension, drawn from a
+`mrg32k3a` stream seeded by `Seed1`, added modulo 1 to every point. Fits with
+different seeds then use independent randomized nets of the same sequence,
+which repeated-fit comparisons of simulation error need, as in Czajkowski and
+Budziński (2019). The default `HaltonShift = 0` keeps the plain sequence, so
+earlier Halton fits are unchanged; Sobol draws ignore the option.
+
 Output retains R consecutive rows per respondent and the existing dimension
 order. Exact uniform endpoints become `eps/2` and `1-eps/2` before inverse-CDF
 transforms; interior points are unchanged. This keeps the first Sobol point

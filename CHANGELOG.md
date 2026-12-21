@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Tools: `EstimOpt.HaltonShift = 1` randomizes Halton draws (`Draws` 3 or 4)
+  by one seeded uniform shift per dimension, modulo 1, so fits with different
+  `Seed1` use independent randomized Halton nets, as repeated-fit studies of
+  simulation error need. The default 0 leaves Halton draws unchanged; Sobol
+  ignores the option. Documented in [DRAWS.md](DRAWS.md); tested in Tools'
+  `tests/test_dceQuasiDraws.m`.
 - MNL now respects `EstimOpt.NoScalingW = 1`: the weights are kept as given
   and the reported LL is the weighted LL on their scale. Before, MNL always
   rescaled the weights to mean 1 over choice tasks, so with weights whose
