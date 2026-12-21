@@ -505,7 +505,11 @@ if any(INPUT.W ~= 1)
         Wtmp(sum(EstimOpt.NCTMiss(1:(i-1)))+1:sum(EstimOpt.NCTMiss(1:i))) = INPUT.W(i);
     end
     INPUT.W = Wtmp;
-    INPUT.W = sum(EstimOpt.NCTMiss)*INPUT.W/sum(INPUT.W);
+    % Rescale to mean 1 over choice tasks unless the user keeps the weights
+    % as given (EstimOpt.NoScalingW = 1, as in DataCleanDCE).
+    if ~isfield(EstimOpt,'NoScalingW') || EstimOpt.NoScalingW == 0
+        INPUT.W = sum(EstimOpt.NCTMiss)*INPUT.W/sum(INPUT.W);
+    end
 else
     INPUT.W = ones(sum(EstimOpt.NCTMiss),1);
 end

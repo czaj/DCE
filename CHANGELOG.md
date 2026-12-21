@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- MNL now respects `EstimOpt.NoScalingW = 1`: the weights are kept as given
+  and the reported LL is the weighted LL on their scale. Before, MNL always
+  rescaled the weights to mean 1 over choice tasks, so with weights whose
+  mean is not 1 its LL differed from DataCleanDCE's convention and from
+  MXL by the factor of the mean task weight. Estimates were not affected,
+  and the default (`NoScalingW = 0`) is unchanged. In Tools,
+  `DataCleanDCE2`, `DataCleanDCE_MDCEV` and `DataCleanVCE` ignored
+  `NoScalingW` because they tested `isfield('EstimOpt',...)` on a string;
+  they now test the structure. Regression test: `tests/test_mnl_weights.m`
+  (LL checked against an independent computation with and without
+  rescaling; fails on the previous MNL).
 - HMXL with `FullCov=2` (tastes and latent variables correlated) no longer
   stops after estimation when it builds `DetailsCOV`, `DetailsCORR` and, with
   fixed (`Dist=-1`) tastes, `DetailsV`: these tables have one row per element
