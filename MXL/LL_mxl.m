@@ -322,6 +322,22 @@ else
     b0j = b0(NVarA*(NVarA/2+1.5+NVarM)+NVarS+NVarNLT+1:NVarA*(NVarA/2+1.5+NVarM)+NVarS+NVarNLT+2*Johnson);
 end
 
+spiked = mxl_spike_setup(EstimOpt);
+if ~isempty(spiked) % estimated probability masses, EstimOpt.Spike
+    if any(Dist < -1 | Dist > 1) || NVarNLT ~= 0 || Johnson ~= 0 || nargout > 2
+        error('MXL:SpikeSpecification','EstimOpt.Spike needs normal, lognormal or constant coefficients, no transformed variables and no exact Hessian.')
+    end
+    nBase = NVarA*(1+NVarM)+NVarS+NVarA*(1+FullCov*(NVarA-1)/2);
+    if numel(b0) ~= nBase+numel(spiked)
+        error('MXL:SpikeParameters','The parameter vector has %d elements instead of %d: the logits of the masses come last.',numel(b0),nBase+numel(spiked))
+    end
+    input = struct('YY',YY,'XXa',XXa,'XXm',XXm,'Xs',Xs,'err',err,'EstimOpt',EstimOpt);
+    needGradient = nargout > 1;
+    cpu = @() mxl_spike(YY,XXa,XXm,Xs,err,EstimOpt,b0a,b0m,VC,b0s,b0(nBase+1:end),needGradient);
+    [f,g] = mxl_gpu_auto(input,b0,needGradient,cpu); % always the CPU
+    return
+end
+
 if all(Dist == -1 | Dist == 0 | Dist == 1) && NVarNLT == 0 && Johnson == 0 && nargout <= 2 && (WTP_space == 0 || all(ismember(WTP_matrix,NVarA-WTP_space+1:NVarA)))
     input = struct('YY',YY,'XXa',XXa,'XXm',XXm,'Xs',Xs,'err',err,'EstimOpt',EstimOpt);
     needGradient = nargout > 1;

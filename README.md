@@ -8,6 +8,7 @@ Scrambled Sobol defaults use skip 0, 1024 draws and respondent-specific nested
 randomizations. Explicit draw counts remain unchanged. Update DCE and Tools
 together; see [draw settings and historical replication](DRAWS.md).
 MXL supports an [optional frozen-draw refit with diagonal or full covariance and an adaptive diagonal refit](DRAWS.md#optional-importance-sampling-after-ordinary-mxl) with its own observed-Hessian standard errors.
+`EstimOpt.Spike` adds a separately estimated probability mass at zero, or at another given point, to chosen normal and lognormal coefficients of MXL; see the options in `MXL/MXL.m`.
 
 This is a package of Matlab scripts and functions that allow for the estimation of models for Discrete Choice Experiments (i.e., conditional multinomial logit models). 
 This package includes the following models:

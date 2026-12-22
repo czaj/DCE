@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- MXL: `EstimOpt.Spike` (0/1 for each attribute) estimates the share of
+  respondents whose coefficient is exactly zero, or `EstimOpt.SpikeAt`, while
+  the others follow the normal or lognormal distribution (zero-inflated
+  coefficients). Preference and WTP space, `FullCov` 0 and 1, `Xm`, `Xs`,
+  weights and missing data; the likelihood sums over all combinations of masses
+  on common draws and has an analytical gradient. The logits of the shares are
+  the last elements of `b0`/`bhat`; without them the model is estimated from
+  each share in `EstimOpt.SpikeStart` and the best optimum is kept.
+  `Results.Spike` and the output have the shares with delta-method SEs, logit
+  95% intervals and a likelihood ratio test for zero shares on the boundary.
+  `Dist = 2` (`max(b,0)`) is unchanged, and so are all models without the
+  option. CPU only; not with other distributions, `NLTVariables`,
+  `ImportanceSampling` or the exact Hessian. Regression test:
+  `tests/test_mxl_spike.m`.
 - Tools: `EstimOpt.HaltonShift = 1` randomizes Halton draws (`Draws` 3 or 4)
   by one seeded uniform shift per dimension, modulo 1, so fits with different
   `Seed1` use independent randomized Halton nets, as repeated-fit studies of
