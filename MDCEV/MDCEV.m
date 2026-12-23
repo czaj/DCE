@@ -32,6 +32,8 @@ function Results = MDCEV(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	1 - use jacobian-based (BHHH) Hessian, 
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian, 
+% o	4 - use analytical Hessian (not available for MDCEV: changed to 3),
+% o	5 - use central differences of the analytical gradient
 %
 % After estimation Results.diagnostics holds the quality checks of the
 % covariance matrix: the median SE(BHHH)/SE(H), the smallest eigenvalue of
@@ -400,11 +402,13 @@ elseif EstimOpt.HessEstFix == 2
     Results.jacobian = jacobianest(@(B) W_task.*probs_mdcev(INPUT, EstimOpt,B),Results.bhat);
 elseif EstimOpt.HessEstFix == 3
     Results.hess = hessian(@(B) sum(W_task.*probs_mdcev(INPUT,EstimOpt,B),1),Results.bhat);
+elseif EstimOpt.HessEstFix == 4
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 4 to 3 - analytical Hessian not available for MDCEV \n')
+    EstimOpt.HessEstFix = 3;
+    Results.hess = hessian(@(B) sum(W_task.*probs_mdcev(INPUT,EstimOpt,B),1),Results.bhat);
 elseif EstimOpt.HessEstFix == 5
     score = @(B) probs_mdcev(INPUT,EstimOpt,B);
     Results.hess = hessianFromGradient(@(B) vceGradient(score,W_task,B),Results.bhat,EstimOpt.BActive);
-% elseif EstimOpt.HessEstFix == 4 % analytical - missing
-%     Results.hess = hessian(@(B) -sum(probs_mdcev(INPUT,EstimOpt,B),1),Results.bhat);
 end
 
 

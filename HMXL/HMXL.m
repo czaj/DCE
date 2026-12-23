@@ -54,12 +54,8 @@ function Results = HMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	-1 - constant,
 % o	0 - normal,
 % o	1 - lognormal,
-% o	2 - spike,
-% o	3 - Triangular,
-% o	4 - Weibull,
-% o	5 - Sinh-Arcsinh,
-% o	6 - Johnson Sb,
-% o	7 - Johnson Su
+% o	2 - spike
+% Other values are not available for HMXL: the parameter is treated as normal.
 %
 %
 % Modelling options from DataCleanDCE:
@@ -71,7 +67,8 @@ function Results = HMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	1 - use jacobian-based (BHHH) Hessian,
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian,
-% o	4 - use analytical Hessian
+% o	4 - use analytical Hessian (not available for HMXL: changed to 3),
+% o	5 - use central differences of the analytical gradient (changed to 3 if HMXL has none for the specification, e.g. Dist = 2)
 %
 % After estimation Results.diagnostics holds the quality checks of the
 % covariance matrix: the median SE(BHHH)/SE(H), the smallest eigenvalue of
@@ -1199,7 +1196,6 @@ if EstimOpt.HessEstFix == 1
         [~,Results.jacobian] = LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);
     else
         f = LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);
-        [f,Results.jacobian] = LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);
         Results.jacobian = numdiff(@(B) LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),f,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
     end
     Results.jacobian = INPUT.W.*Results.jacobian;
@@ -1208,9 +1204,19 @@ elseif EstimOpt.HessEstFix == 2
 
 elseif EstimOpt.HessEstFix == 3
     Results.hess = hessian(@(B) sum(INPUT.W.*LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat);
+elseif EstimOpt.HessEstFix == 4
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 4 to 3 - analytical Hessian not available for HMXL \n')
+    EstimOpt.HessEstFix = 3;
+    Results.hess = hessian(@(B) sum(INPUT.W.*LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat);
 elseif EstimOpt.HessEstFix == 5
-    LLscore = @(B) LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B);
-    Results.hess = hessianFromGradient(@(B) hybridGradient(LLscore,INPUT.W,B),Results.bhat,EstimOpt.BActive);
+    if any(EstimOpt.Dist > 1) || (EstimOpt.FullCov == 2 && legacyHybrid && (EstimOpt.mCT == 1 || any(EstimOpt.MissingAlt(:) == 1) || EstimOpt.NLatent > 1 || any(EstimOpt.MeaSpecMatrix > 0)))
+        cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - analytical gradient not available for this specification \n')
+        EstimOpt.HessEstFix = 3;
+        Results.hess = hessian(@(B) sum(INPUT.W.*LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat);
+    else
+        LLscore = @(B) LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B);
+        Results.hess = hessianFromGradient(@(B) hybridGradient(LLscore,INPUT.W,B),Results.bhat,EstimOpt.BActive);
+    end
 end
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
     Results.hess = Results.jacobian(:,EstimOpt.BActive == 1)'*Results.jacobian(:,EstimOpt.BActive == 1);

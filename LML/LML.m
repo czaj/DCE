@@ -33,8 +33,8 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	dist=5,6,7,8 - for splines it’s number of spline knots (including bonds)
 % •	NGrid = 1000; number of grids
 % •	StepFun – user defined step function
-% •	PlotIndex = 0; not drawing plot, set to 1 to draw it
-% •	NoOutput = 0; set to 1 to create output
+% •	PlotIndx = 0; not drawing plot, set to 1 to draw it
+% •	NoOutput = 0; set to 1 to skip the output (standard errors included)
 %
 %
 % General basics:
@@ -55,7 +55,7 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 %
 % Parameters options:
-% •	BActive = vector of 0; for each parameter set it to 1 to constrain model parameters to their initial values
+% •	BActive = vector of 1; set an entry to 0 to fix that parameter at its starting value
 % •	ConstVarActive = 0; set to 1 to constrain model parameters to its initial values
 %
 %
@@ -68,7 +68,8 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	1 - use jacobian-based (BHHH) Hessian,
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian,
-% o	4 - use analytical Hessian
+% o	4 - use analytical Hessian (not available for LML: changed to 3),
+% o	5 - use central differences of the analytical gradient (changed to 3 if the gradient is numerical)
 %
 % After estimation Results.diagnostics holds the quality checks of the
 % covariance matrix: the median SE(BHHH)/SE(H), the smallest eigenvalue of
@@ -561,6 +562,8 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
             cprintf('*Black','ex-post calculated numerically \n')
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
+        case 5
+            cprintf('*Black','central differences of the analytical gradient \n')
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -583,6 +586,8 @@ else
             cprintf('*Black','ex-post calculated numerically \n')
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
+        case 5
+            cprintf('*Black','central differences of the analytical gradient \n')
     end
 end
 fprintf('\n')
@@ -692,7 +697,20 @@ if EstimOpt.NoOutput == 0
         Results.LLdetailed = LLfun2(Results.bhat);
         Results.hess = hessian(@(B) sum(INPUT.W.*LLfun2(B)),Results.bhat);
     elseif EstimOpt.HessEstFix == 4
-
+        cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 4 to 3 - analytical Hessian not available for LML \n')
+        EstimOpt.HessEstFix = 3;
+        Results.LLdetailed = LLfun2(Results.bhat);
+        Results.hess = hessian(@(B) sum(INPUT.W.*LLfun2(B)),Results.bhat);
+    elseif EstimOpt.HessEstFix == 5
+        if isequal(OptimOpt.GradObj,'on') && EstimOpt.NumGrad == 0
+            Results.LLdetailed = LLfun2(Results.bhat);
+            Results.hess = hessianFromGradient(@(B) lmlGradient(LLfun2,INPUT.W,B),Results.bhat,EstimOpt.BActive);
+        else
+            cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - central differences of the gradient need the analytical gradient (EstimOpt.NumGrad = 0) \n')
+            EstimOpt.HessEstFix = 3;
+            Results.LLdetailed = LLfun2(Results.bhat);
+            Results.hess = hessian(@(B) sum(INPUT.W.*LLfun2(B)),Results.bhat);
+        end
     end
     R2 = mean(exp(-Results.LLdetailed/EstimOpt.NCT),1);
     Results.LLdetailed = Results.LLdetailed.*INPUT.W;
@@ -892,6 +910,8 @@ if EstimOpt.NoOutput == 0
                 outHessian = [outHessian,'ex-post calculated numerically'];
             case 4
                 outHessian = [outHessian,'ex-post calculated analytically'];
+            case 5
+                outHessian = [outHessian,'central differences of the analytical gradient'];
         end
     else
         if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -914,6 +934,8 @@ if EstimOpt.NoOutput == 0
                 outHessian = [outHessian,'ex-post calculated numerically'];
             case 4
                 outHessian = [outHessian,'ex-post calculated analytically'];
+            case 5
+                outHessian = [outHessian,'central differences of the analytical gradient'];
         end
     end
     Tail(18,2) = {outHessian};
@@ -951,3 +973,8 @@ else
     Results.stats = [Results.LL;Results_old.MNL0.LL;1-Results.LL/Results_old.MNL0.LL;NaN;((2*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];
 
 end
+
+function g = lmlGradient(fun,W,b)
+% Analytical gradient of the weighted negative log-likelihood.
+[~,j] = fun(b);
+g = sum(j.*W,1)';

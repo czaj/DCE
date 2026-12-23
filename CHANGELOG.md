@@ -15,6 +15,20 @@
   nothing. Results of settings that worked are identical. Regression test:
   `tests/test_draws_hessian_options.m` (likelihood, gradient and Hessians against
   independent computations; fails on the previous code).
+- HMNL, HMXL, MIMIC, MDCEV, MMDCEV and LML change `HessEstFix = 4` (analytical
+  Hessian, which they do not have) to 3 with a warning. LML accepts
+  `HessEstFix = 5` (3 with a warning if the gradient is numerical). Before, all
+  of them stopped after the estimation and returned nothing.
+- HMNL, HMXL and MXL change `HessEstFix = 5` to 3 with a warning where they have
+  no analytical gradient (HMNL: `Dist = 2`; HMXL: `Dist` above 1 and some legacy
+  `FullCov = 2` cases; MXL: `Dist = 2, 3, 5-7` and `ExpB`). Before, HMXL and MXL
+  with `Dist = 5-7` stopped after the estimation, while HMNL and MXL with
+  `Dist = 2` used a wrong gradient, so their standard errors were wrong; only
+  these change. HMXL with `Dist` above 1 also works with `HessEstFix = 1` again.
+- Headers of these models list the `HessEstFix` values they accept. HMNL and HMXL
+  no longer list `Dist = 3-7`, which they treat as normal; `BActive`, `PlotIndx`
+  and `NoOutput` in LML are described as they work; options that MIMIC does not
+  use are removed.
 - Tools/MXL: `Draws = 7` gives modified Latin hypercube draws (MLHS of
   Hess, Train and Polak 2006, as in Biogeme): for each respondent and
   dimension R equally spaced points with one uniform shift, in random order,

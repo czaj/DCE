@@ -1,5 +1,5 @@
 function test_draws_hessian_options(parts)
-% Options that stopped LCMXL, GMXL and HLC although DataCleanDCE accepts them.
+% Options that stopped a model, or gave it wrong standard errors, although DataCleanDCE accepts them.
 % 'lcmxl'  Dist = 2 (max(b,0)) with quasi-random draws and Draws = 2 (LHS), which
 %          stopped before the estimation. The log-likelihood and the gradient at
 %          the starting values equal a direct computation from the same draws,
@@ -9,7 +9,12 @@ function test_draws_hessian_options(parts)
 %          also with weights and with a constrained parameter.
 % 'hlc'    the same for HLC, which has no analytical gradient: 4 and 5 give the
 %          numerical Hessian (3), equal to second differences of the likelihood.
-if nargin < 1, parts = {'lcmxl','gmxl','hlc'}; end
+% 'hybrid' HMNL, HMXL and MIMIC: 4 stopped them after the estimation, and so did 5
+%          in HMXL with Dist = 2 (in HMNL it used a wrong gradient). Both give 3.
+% 'vce'    MDCEV and MMDCEV: the same for 4.
+% 'lml'    LML: 4 (gives 3) and 5, equal to finite differences of its gradient.
+% 'mxl'    MXL: 5 gives 3 where there is no analytical gradient (Dist = 2, 5-7, ExpB).
+if nargin < 1, parts = {'lcmxl','gmxl','hlc','hybrid','vce','lml','mxl'}; end
 settings = parallel.Settings; previous = settings.Pool.AutoCreate;
 restorePool = onCleanup(@() restore(settings,previous)); %#ok<NASGU>
 settings.Pool.AutoCreate = false;
@@ -129,7 +134,97 @@ end
 fprintf('HLC_HESSIAN_PASS LL %.4f, SE difference from second differences %.1e\n',r{5}.LL,gapSE);
 end
 
+%% HMNL, HMXL, MIMIC
+function part_hybrid()
+rng(1,'twister'); N = 60; T = 6; A = 3; K = 3; X = randn(A,T,N,K); X(:,:,:,K) = -abs(X(:,:,:,K)); Y = zeros(A,T,N);
+x = randn(N,1); LV = .7*x+randn(N,1); LV = (LV-mean(LV))/std(LV); mea = .5+.8*LV+.6*randn(N,1);
+m = [.8;.6;-.3]; s = [.7;.6;.3]; load = [.5;.3;.2]; %#ok<NASGU>
+for n = 1:N, a = m+s.*randn(K,1)+load*LV(n); a(K) = exp(a(K)); Y(:,:,n) = choose(reshape(X(:,:,n,:),A*T,K)*a,A,T); end
+I0 = struct('Y',Y(:),'Xa',reshape(X,[],K),'Xstr',repelem(x,A*T,1),'Xmea',repelem(mea,A*T,1));
+second = .4+.7*LV+.5*randn(N,1); % MIMIC needs two indicators
+start = {[m;load;.6;.5;.8;log(.6)],[m;s;load;.6;.5;.8;log(.6)],[.6;.5;.8;log(.6);.4;.7;log(.5)]}; models = {'HMNL','HMXL','MIMIC'};
+for k = 1:3
+    E = struct('NP',N,'NCT',T,'NAlt',A,'NLatent',1,'MeaSpecMatrix',0,'MeaMatrix',1,'NamesA',{{'x1';'x2';'-cost'}});
+    if k == 3, E.MeaSpecMatrix = [0 0]; E.MeaMatrix = [1 1]; I0.Xmea = [I0.Xmea,repelem(second,A*T,1)]; end
+    [I,R,E,O] = prepare(models{k},I0,E); E.NRep = 40; E.WTP_space = 0; E.FullCov = 0; E.Dist = [0 0 1];
+    r = numericalInstead(models{k},start{k},I,R,E,O,4);
+    E.HessEstFix = 5; [c,text] = estimate(models{k},start{k},I,R,E,O);
+    assert(all(isfinite(c.std)) && c.EstimOpt.HessEstFix == 5 && ~contains(text,'HessEstFix from'),'%s: HessEstFix 5 must stay with an analytical gradient.',models{k});
+    gap = max(abs(c.std./r.std-1)); assert(gap < 1e-4,'%s: standard errors with HessEstFix 4 and 5 differ by %.2g.',models{k},gap);
+    fprintf('%s_HESSIAN_PASS LL %.4f, SE difference between 4 and 5 %.1e\n',models{k},r.LL,gap);
+    if k < 3
+        E.Dist = [0 2 1]; r = numericalInstead(models{k},start{k},I,R,E,O,5,8);
+        E.HessEstFix = 1; c = estimate(models{k},start{k},I,R,E,O,8); assert(isequal(c.bhat,r.bhat) && isequal(size(c.hess),size(r.hess)),'%s: HessEstFix 1 with Dist = 2.',models{k});
+        fprintf('%s_DIST2_PASS LL %.4f\n',models{k},r.LL);
+    end
+end
+end
+
+%% MDCEV, MMDCEV
+function part_vce()
+for m = {'MDCEV','MMDCEV'}
+    c = vce_fixture(m{1},3,0,0,1,30,16,3,3); E = c.opt; I = c.data; I.Y = I.Y(:); I.priceMat = I.priceMat(:);
+    if strcmp(m{1},'MMDCEV')
+        I.Xa = reshape(permute(I.Xa,[1 3 2]),E.NAlt*E.NCT*E.NP,E.NVarA); I.Xm = repelem(I.Xm',E.NAlt*E.NCT,1); I = rmfield(I,'err');
+    else
+        I.Xm = repelem(I.Xm,E.NAlt,1);
+    end
+    I.Xu = repelem(I.Xu(:,2:end),E.NAlt,1); E.Display = 0; E.ConstVarActive = 0; E.ApproxHess = 1; E.NSdSim = 100; E.NObs = E.NCT*E.NP;
+    E.Seed1 = 123; E.Seed2 = 456; E.Draws = 1; E.ProjectName = ['options_' m{1}]; E.SaveTxtOutput = 0; E.OutputDir = tempdir;
+    R = struct(m{1},struct('b0',c.b)); R.([m{1} '_d']) = struct('b0',c.b);
+    O = optimset('Algorithm','quasi-newton','GradObj','on','Hessian','off','MaxIter',5,'Display','off','FinDiffType','central');
+    r = numericalInstead(m{1},c.b,I,R,E,O,4);
+    E.HessEstFix = 5; c = estimate(m{1},c.b,I,R,E,O); gap = max(abs(c.hess-r.hess),[],'all')/max(abs(r.hess),[],'all');
+    assert(gap < 1e-5,'%s: Hessians with HessEstFix 4 and 5 differ by %.2g.',m{1},gap);
+    fprintf('%s_HESSIAN_PASS LL %.4f, Hessian difference between 4 and 5 %.1e\n',m{1},r.LL,gap);
+end
+end
+
+%% LML
+function part_lml()
+[I,R,E,O] = choices('GMXL'); E.Dist = [0 0 0]; E.NOrder = 2; E.NRep = 100; E.NGrid = 100; E.Bounds = [-2 5;-2 4;-.5 3]; b = zeros(6,1);
+weights = .5+mod((1:E.NP)',3)/2; weights = weights/mean(weights);
+for variant = 1:3
+    J = I; F = E; active = true(size(b));
+    if variant == 2, J.W = weights; end
+    if variant == 3, active(4) = false; F.BActive = double(active)'; end
+    a = numericalInstead('LML',b,J,R,F,O,4); F.HessEstFix = 5; [r,text] = estimate('LML',b,J,R,F,O);
+    assert(isequal(a.bhat,r.bhat) && isequal(a.LLdetailed,r.LLdetailed) && r.exitf > 0,'HessEstFix must not change the estimates.');
+    F.HessEstFix = 1; H = zeros(numel(b)); x = r.bhat; % finite differences of the gradient, with another step than in the package
+    for k = find(active)'
+        e = zeros(size(x)); e(k) = 2e-5*max(1,abs(x(k)));
+        up = estimate('LML',x+e,J,R,F,O,0); down = estimate('LML',x-e,J,R,F,O,0); H(:,k) = (up.g(:)-down.g(:))/(2*e(k));
+    end
+    H = (H(active,active)+H(active,active)')/2; gap = max(abs(r.hess-H),[],'all')/max(abs(H),[],'all'); se = sqrt(diag(inv(H)));
+    gapSE = max(abs(r.std(active)./se-1)); gap3 = max(abs(r.std(active)./a.std(active)-1));
+    assert(gap < 1e-6 && gapSE < 1e-4 && gap3 < 1e-3,'LML, HessEstFix 5, variant %d: Hessian differs by %.2g, SE by %.2g, from 3 by %.2g.',variant,gap,gapSE,gap3);
+    assert(~any(r.std(~active) > 0) && contains(text,'central differences of the analytical gradient'),'LML: constrained parameter or the printed label.');
+    fprintf('LML_HESSIAN_PASS variant %d: LL %.4f, Hessian difference %.1e, SE difference %.1e\n',variant,r.LL,gap,gapSE);
+end
+F = E; F.NumGrad = 1; numericalInstead('LML',b,I,R,F,O,5,3);
+fprintf('LML_NUMERICAL_GRADIENT_PASS\n');
+end
+
+%% MXL
+function part_mxl()
+[I,R,E,O,b] = choices('GMXL'); b = b(1:6);
+for v = {{'Dist',[2 0 1],b},{'Dist',[5 0 1],[]},{'Dist',[6 0 1],[]},{'Dist',[7 0 1],[]},{'ExpB',[0 0 1 0 0 0]',b}}
+    F = E; if strcmp(v{1}{1},'ExpB'), F.Dist = [0 0 0]; end
+    F.(v{1}{1}) = v{1}{2}; r = numericalInstead('MXL',v{1}{3},I,R,F,O,5,5);
+    fprintf('MXL_NO_GRADIENT_PASS %s %s: LL %.4f\n',v{1}{1},mat2str(v{1}{2}),r.LL);
+end
+E.HessEstFix = 5; [r,text] = estimate('MXL',b,I,R,E,O,5);
+assert(r.EstimOpt.HessEstFix == 5 && ~contains(text,'HessEstFix from'),'MXL: HessEstFix 5 must stay with an analytical gradient.');
+end
+
 %% Common
+function r = numericalInstead(model,b,I,R,E,O,option,varargin)
+% HessEstFix = option gives exactly the numerical Hessian (3) and says so.
+E.HessEstFix = 3; a = estimate(model,b,I,R,E,O,varargin{:}); E.HessEstFix = option; [r,text] = estimate(model,b,I,R,E,O,varargin{:});
+assert(isequal(a.bhat,r.bhat) && isequal(a.hess,r.hess) && any(r.hess(:) ~= 0) && isequaln(a.std,r.std) && r.EstimOpt.HessEstFix == 3 && ...
+    contains(text,sprintf('HessEstFix from %d to 3',option)),'%s: HessEstFix %d must give the numerical Hessian and say so.',model,option);
+end
+
 function [I,R,E,O,b] = choices(model)
 % Simulated choices with two normal and one lognormal coefficient; two classes in LCMXL.
 rng(2,'twister'); N = 50; T = 8; A = 3; K = 3; two = strcmp(model,'LCMXL');

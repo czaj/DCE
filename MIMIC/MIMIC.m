@@ -23,15 +23,12 @@ function Results = MIMIC(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	MeaMatrix – matrix of measurement equations, by default model is assuming that every latent variable is in every measurement equation
 % •	MeaSpecMatrix - measurement specification matrix
 % •	NLatent = 1; number of latent variables
-% •	NClass = 2; number of latent classes
-% •	NamesC – names of classes
 %
 %
 % General basics:
 % •	DataFile – path/name of the .mat data file
 % •	Display – 1; shows output, set to 0 to hide it
 % •	ProjectName – Name of the project/model
-% •	WTP_space – set to 1 for estimation in WTP space. If missing or set to 0, MNL uses Preference Space
 % •	NCT - Number of choice tasks per person
 % •	NAlt - Number of alternatives
 % •	NP – Number of respondents
@@ -51,7 +48,8 @@ function Results = MIMIC(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	1 - use jacobian-based (BHHH) Hessian,
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian,
-% o	4 - use analytical Hessian
+% o	4 - use analytical Hessian (not available for MIMIC: changed to 3),
+% o	5 - use central differences of the analytical gradient
 %
 % After estimation Results.diagnostics holds the quality checks of the
 % covariance matrix: the median SE(BHHH)/SE(H), the smallest eigenvalue of
@@ -873,6 +871,10 @@ elseif EstimOpt.HessEstFix == 2
 	Results.jacobian = jacobianest(@(B) INPUT.W.*LL_mimic(INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),Results.bhat);
 elseif EstimOpt.HessEstFix == 3
 	Results.hess = hessian(@(B) sum(INPUT.W.*LL_mimic(INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat);
+elseif EstimOpt.HessEstFix == 4
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 4 to 3 - analytical Hessian not available for MIMIC \n')
+    EstimOpt.HessEstFix = 3;
+    Results.hess = hessian(@(B) sum(INPUT.W.*LL_mimic(INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat);
 elseif EstimOpt.HessEstFix == 5
     LLscore = @(B) LL_mimic(INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B);
     Results.hess = hessianFromGradient(@(B) hybridGradient(LLscore,INPUT.W,B),Results.bhat,EstimOpt.BActive);

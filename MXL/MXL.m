@@ -127,7 +127,7 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian, 
 % o	4 - use analytical Hessian,
-% o	5 - use central differences of the analytical gradient
+% o	5 - use central differences of the analytical gradient (changed to 3 if MXL has none for the specification: Dist = 2, 3, 5-7 or ExpB)
 %
 % After estimation Results.diagnostics holds the quality checks of the
 % covariance matrix: the median SE(BHHH)/SE(H), the smallest eigenvalue of
@@ -1190,9 +1190,16 @@ elseif EstimOpt.HessEstFix == 4
     [Results.LLdetailed,~,Results.hess] = LLfun2(Results.bhat);
     % no weighting?
 elseif EstimOpt.HessEstFix == 5
-    [Results.LLdetailed,Results.jacobian] = LLfun2(Results.bhat);
-    Results.jacobian = Results.jacobian.*INPUT.W;
-    Results.hess = hessianFromGradient(@(B) mxlGradient(LLfun2,INPUT.W,B),Results.bhat,EstimOpt.BActive);
+    if ~isempty(EstimOpt.ExpB) || (any(EstimOpt.Dist > 1) && ~any(ismember(EstimOpt.Dist,[4 9:17])))
+        cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - analytical gradient not available for this specification \n')
+        EstimOpt.HessEstFix = 3;
+        Results.LLdetailed = LLfun2(Results.bhat);
+        Results.hess = hessian(@(B) sum(INPUT.W.*LLfun2(B)),Results.bhat);
+    else
+        [Results.LLdetailed,Results.jacobian] = LLfun2(Results.bhat);
+        Results.jacobian = Results.jacobian.*INPUT.W;
+        Results.hess = hessianFromGradient(@(B) mxlGradient(LLfun2,INPUT.W,B),Results.bhat,EstimOpt.BActive);
+    end
 end
 Results.LLdetailed = Results.LLdetailed.*INPUT.W;
 
