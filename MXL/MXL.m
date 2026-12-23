@@ -44,6 +44,43 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o 15 - Cauchy             (x0 - location, gamma - scale)      (gamma>0)               support x: (-infty,+infty)
 % o 16 - Rayleigh           (sigma - scale)                     (sigma>0)               support x: [0,+infty)
 % o 17 - Exponential        (lambda - scale)                    (lambda>0)              support x: [0,+infty)
+%
+% Estimated probability mass at a point (zero-inflated coefficients):
+% Spike = zeros(1,NVarA); set to 1 for each attribute whose coefficient equals
+%   SpikeAt exactly for a share of respondents (e.g. those who ignore it) and
+%   follows its Dist for the others. The shares are separate parameters.
+%   Dist = 2 is different: max(b,0) of a normal b, whose share of zeros is fixed
+%   by the mean and the standard deviation and is not a parameter.
+% SpikeAt = 0; where the mass is, one value or one per attribute, on the scale of
+%   the coefficient itself: after exp() for Dist = 1, a WTP in WTP-space.
+% SpikeStart = [.05 .2 .5]; without starting logits the model is estimated from
+%   each of these shares and the highest likelihood is kept (Results.Spike.Starts).
+% o parameters - the logit of each share, at the end of b0/bhat in the order of the
+%   attributes: share = 1/(1+exp(-b)). b0 may have them or not. Without b0 or a
+%   backup the same model in Results_old (MXL_d or, with FullCov = 1, MXL), with or
+%   without masses, gives the starting values.
+% o likelihood - the sum over all 2^J combinations of J masses on the same draws,
+%   so an evaluation takes 2^J times as long as in MXL. Masses are independent of
+%   each other and of the draws; Xm shifts only the continuous part.
+% o scope - Dist -1, 0 and 1 for all attributes, 0 or 1 for the ones with a mass;
+%   FullCov 0 and 1; in WTP-space not for the cost. CPU only; no NLTVariables,
+%   ImportanceSampling or exact Hessian; Scores only with respondent-specific Xm.
+%   The other models of the package ignore these options.
+% o results - Results.Spike: Share, SE (delta method), CI95 (through the logit) and
+%   Test, the likelihood ratio test against the same MXL without masses when it is
+%   in Results_old. A share of 0 is on the boundary, so shares have no stars and
+%   the test uses 0.5*chi2(J-1)+0.5*chi2(J): exact for J = 1, conservative for
+%   more. Means, standard deviations and correlations describe the continuous
+%   part only. Results.SpikeScores: posterior probabilities by respondent.
+%   A share below 0.1% is reported without SE, with a warning.
+% o draws - with too few draws the simulation error itself is absorbed by the mass,
+%   which is integrated exactly, and the LR test finds masses that do not exist,
+%   the more so the more choices per respondent. Compare the share and LR at a few
+%   times more draws (NRep) before interpreting them. In simulated data without a
+%   mass (500 respondents, 16 choices) the 5% test rejected in 5 of 8 samples with
+%   200 draws, 3 of the same 8 with 1000 and 1 of 7 with 4000. The estimated share
+%   alone is no evidence of a mass: with 1000 draws it averaged 12% in such data and
+%   17% with 8 choices.
 
 
 % �	FullCov = 0; set to 1 for correlated random parameters, 0 if not
@@ -330,6 +367,8 @@ elseif size(EstimOpt.NamesA,1) ~= NVarA
     EstimOpt.NamesA = EstimOpt.NamesA';
 end
 
+[EstimOpt,NVarSpike] = spikeOptions(EstimOpt); % estimated probability masses
+
 if EstimOpt.NVarM > 0
     if isfield(EstimOpt,'NamesM') == 0 || isempty(EstimOpt.NamesM)|| length(EstimOpt.NamesM) ~= EstimOpt.NVarM
         EstimOpt.NamesM = (1:EstimOpt.NVarM)';
@@ -352,6 +391,12 @@ if ~isfield(EstimOpt,'ExpB')
     EstimOpt.ExpB = [];
 elseif ~isempty(EstimOpt.ExpB)
     EstimOpt.ExpB = EstimOpt.ExpB(:);
+    if NVarSpike > 0 && size(EstimOpt.ExpB,1) == NVar+NVarSpike
+        if any(EstimOpt.ExpB(NVar+1:end))
+            error('MXL:SpikeSpecification','EstimOpt.ExpB does not apply to the logits of the probability masses (EstimOpt.Spike)')
+        end
+        EstimOpt.ExpB(NVar+1:end) = [];
+    end
     if size(EstimOpt.ExpB,1) == 1
         EstimOpt.ExpB = EstimOpt.ExpB.*ones(NVar,1);
     elseif size(EstimOpt.ExpB,1) ~= NVar
@@ -365,11 +410,15 @@ end
 
 %% Starting values
 
+% NVar parameters of MXL, followed by the logits of the probability masses
+[Results_old,massOld] = splitMasses(Results_old);
+massStart = NaN(NVarSpike,1);
+
 if EstimOpt.FullCov == 0
     if isfield(Results_old,'MXL_d') && isfield(Results_old.MXL_d,'b0') % starting values provided
         Results_old.MXL_d.b0_old = Results_old.MXL_d.b0(:);
         Results_old.MXL_d = rmfield(Results_old.MXL_d,'b0');
-        if length(Results_old.MXL_d.b0_old) ~= NVarA*2 + EstimOpt.NVarM*NVarA + EstimOpt.NVarS + EstimOpt.NVarNLT + 2*EstimOpt.Johnson
+        if ~any(length(Results_old.MXL_d.b0_old) == NVar+[0 NVarSpike])
             cprintf(rgb('DarkOrange'),'WARNING: Incorrect no. of starting values or model specification \n')
             Results_old.MXL_d = rmfield(Results_old.MXL_d,'b0_old');
         else
@@ -377,9 +426,13 @@ if EstimOpt.FullCov == 0
             disp('Using provided MXL_d starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && size(B_backup,1) == NVarA*(2+EstimOpt.NVarM) + EstimOpt.NVarS + EstimOpt.NVarNLT + 2*EstimOpt.Johnson
+    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && any(size(B_backup,1) == NVar+[0 NVarSpike])
         b0 = B_backup(:);
         disp('Using the starting values from Backup')
+    end
+    if ~exist('b0','var') && NVarSpike > 0
+        [bNested,massStart] = nestedStart(Results_old,massOld,'MXL_d',EstimOpt,NVar);
+        if ~isempty(bNested), b0 = bNested; end
     end
     if ~exist('b0','var')
         disp('Using MNL results as starting values')
@@ -489,7 +542,7 @@ else % EstimOpt.FullCov == 1
     if isfield(Results_old,'MXL') && isfield(Results_old.MXL,'b0') % starting values provided
         Results_old.MXL.b0_old = Results_old.MXL.b0(:);
         Results_old.MXL = rmfield(Results_old.MXL,'b0');
-        if length(Results_old.MXL.b0_old) ~= NVarA*(1+EstimOpt.NVarM) + sum(1:NVarA) + EstimOpt.NVarS + EstimOpt.NVarNLT + 2*EstimOpt.Johnson
+        if ~any(length(Results_old.MXL.b0_old) == NVar+[0 NVarSpike])
             cprintf(rgb('DarkOrange'),'WARNING: Incorrect no. of starting values or model specification \n')
             Results_old.MXL = rmfield(Results_old.MXL,'b0_old');
         else
@@ -497,13 +550,20 @@ else % EstimOpt.FullCov == 1
             disp('Using provided MXL starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && size(B_backup,1) == NVarA*(1+EstimOpt.NVarM) + sum(1:NVarA) + EstimOpt.NVarS + EstimOpt.NVarNLT + 2*EstimOpt.Johnson
+    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && any(size(B_backup,1) == NVar+[0 NVarSpike])
         b0 = B_backup(:);
         disp('Using the starting values from Backup')
+    end
+    if ~exist('b0','var') && NVarSpike > 0
+        [bNested,massStart] = nestedStart(Results_old,massOld,'MXL',EstimOpt,NVar);
+        if ~isempty(bNested), b0 = bNested; end
     end
     if ~exist('b0','var')
         if isfield(Results_old,'MXL_d') && isfield(Results_old.MXL_d,'bhat') && length(Results_old.MXL_d.bhat) == ((2+EstimOpt.NVarM)*NVarA + EstimOpt.NVarS + EstimOpt.NVarNLT + 2*EstimOpt.Johnson)
             disp('Using MXL_d results as starting values')
+            if NVarSpike > 0 && isfield(massOld,'MXL_d')
+                massStart = massOld.MXL_d(EstimOpt.Spike == 1);
+            end
             Results_old.MXL_d.bhat = Results_old.MXL_d.bhat(:);
             if sum(EstimOpt.Dist >= 3) > 0
                 vc_tmp = Results_old.MXL_d.bhat(NVarA+1:NVarA*2);
@@ -586,6 +646,22 @@ else % EstimOpt.FullCov == 1
     end
 end
 
+% Starting logits of the masses: the ones provided, otherwise the model is estimated
+% from each share in EstimOpt.SpikeStart and the highest likelihood is kept, because
+% a mass that starts low can stop at a local maximum at zero
+b0Starts = b0(:);
+massChosen = false(NVarSpike,1);
+if NVarSpike > 0 && length(b0) == NVar
+    massChosen = ~(abs(massStart(:)) < log(99)); % not given, or a mass that had vanished
+    if any(massChosen)
+        b0Starts = repmat([b0(:);massStart(:)],1,numel(EstimOpt.SpikeStart));
+        b0Starts(NVar+find(massChosen),:) = repmat(log(EstimOpt.SpikeStart(:)'./(1-EstimOpt.SpikeStart(:)')),sum(massChosen),1);
+    else
+        b0Starts = [b0(:);massStart(:)];
+    end
+    b0 = b0Starts(:,1);
+end
+
 % Constant parameters (Dist == -1) have no dispersion: zero their standard
 % deviations (FullCov == 0) or all Cholesky loadings in their rows and
 % columns (FullCov == 1), whatever the source of the starting values.
@@ -593,10 +669,12 @@ if any(EstimOpt.Dist == -1)
     fixed = EstimOpt.Dist(:) == -1;
     if EstimOpt.FullCov == 0
         b0(NVarA+find(fixed)) = 0;
+        b0Starts(NVarA+find(fixed),:) = 0;
     else
         fixedLoadings = tril(fixed | fixed');
         cholIdx = NVarA + find(fixedLoadings(tril(true(NVarA))));
         b0(cholIdx) = 0;
+        b0Starts(cholIdx,:) = 0;
     end
 end
 
@@ -606,6 +684,14 @@ if isfield(EstimOpt,'BActive')
     EstimOpt.BActive = EstimOpt.BActive(:)';
 else
     EstimOpt.BActive = ones(1,length(b0));
+end
+if NVarSpike > 0
+    if length(EstimOpt.BActive) == NVar % constraints on the parameters of MXL only
+        EstimOpt.BActive = [EstimOpt.BActive,ones(1,NVarSpike)];
+    end
+    if ~isempty(EstimOpt.BActive) && any(massChosen(:)' & EstimOpt.BActive(NVar+1:end) == 0)
+        error('MXL:SpikeSpecification','A probability mass held by EstimOpt.BActive needs its logit in the starting values (b0)')
+    end
 end
 
 if sum(EstimOpt.Dist == -1) > 0
@@ -670,6 +756,9 @@ if useIS
         useIS = logical(mode);
         EstimOpt.ISMethod = 'adaptive';  % published numeric option
     end
+end
+if useIS && NVarSpike > 0
+    error('MXL:ISSpecification','IS does not support estimated probability masses (EstimOpt.Spike).');
 end
 if useIS
     kept = repelem(~EstimOpt.MissingCT(:),EstimOpt.NAlt);
@@ -806,6 +895,10 @@ if EstimOpt.NVarNLT > 0 && (EstimOpt.ApproxHess == 0 || EstimOpt.HessEstFix == 4
     EstimOpt = hessSettingsOff(EstimOpt,'exact Hessian not available for models with non-linear transformation(s) of variable(s)');
 end
 
+if NVarSpike > 0 && (EstimOpt.ApproxHess == 0 || EstimOpt.HessEstFix == 4)
+    EstimOpt = hessSettingsOff(EstimOpt,'exact Hessian not available for models with estimated probability masses');
+end
+
 if any(INPUT.W ~= 1) && ((EstimOpt.ApproxHess == 0 && EstimOpt.NumGrad == 0) || EstimOpt.HessEstFix == 4)
     error('MXL:WeightsWithAnalyticalHessian', ...
         ['Weights are not supported with the analytical Hessian (EstimOpt.ApproxHess = %d, ', ...
@@ -920,6 +1013,10 @@ else
     end
 end
 
+if NVarSpike > 0 && EstimOpt.mCT ~= 0 && EstimOpt.Scores ~= 0
+    error('MXL:SpikeSpecification','Individual scores (EstimOpt.Scores) are not available with EstimOpt.Spike when Xm varies between choice tasks or alternatives')
+end
+
 err_mtx = err_mtx';
 % change err_mtx from NRep*NP x NVarA to NP*NRep x NVarA (incrasing the no. of draws only adds new draws for each respondent, does not change all draws per individual)
 % err_mtx = reshape(permute(reshape(err_mtx,EstimOpt.NP,EstimOpt.NRep,NVarA),[2,1,3]),EstimOpt.NP*EstimOpt.NRep,NVarA)';
@@ -976,35 +1073,60 @@ end
 
 LLfun = @(B) LL_mxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,err_mtx,INPUT.W,EstimOpt,OptimOpt,B);
 
-if EstimOpt.ConstVarActive == 0
-    
-    if EstimOpt.HessEstFix == 0
-        [Results.bhat,LL,Results.exitf,Results.output,Results.g,Results.hess] = fminunc(LLfun,b0,OptimOpt);
-    else
-        [Results.bhat,LL,Results.exitf,Results.output,Results.g] = fminunc(LLfun,b0,OptimOpt);
+Best = struct('LL',Inf);
+for s = 1:size(b0Starts,2) % several starts only for probability masses
+    b0 = b0Starts(:,s);
+    if NVarSpike > 0
+        disp(['Starting probability masses: ',num2str(1./(1+exp(-b0(NVar+1:end)')),'%8.3f')])
     end
 
-    %         options_tmp = optimset('MaxFunEvals',1e100,'MaxIter',1e3,'TolFun',1e-6,'TolX',1e-6,'OutputFcn',@outputf);
-    %
-    %         [Results.beta, LL,Results.exitf,Results.output] = fminsearch(LLfun, b0,options_tmp);
-    %
-    %         save tmp1
+    if EstimOpt.ConstVarActive == 0
     
-    %     [x,fval,exitflag,output,lambda,grad,hessian] = knitromatlab(fun,x0,A,b,Aeq,beq,lb,ub,nonlcon,extendedFeatures,options,KNITROOptions)
-    %     [Results.bhat,LL,Results.exitf,Results.output,Results.lambda,Results.g,Results.hess] = knitromatlab(LLfun,b0,[],[],[],[],[],[],[],[],[],'knitro.opt'); %
-    %     [Results.bhat,LL,Results.exitf,Results.output,Results.lambda,Results.g,Results.hess] = knitromatlab(LLfun,b0,[],[],[],[],[],[],[],[],OptimOpt,'knitro.opt'); %
+        if EstimOpt.HessEstFix == 0
+            [Results.bhat,LL,Results.exitf,Results.output,Results.g,Results.hess] = fminunc(LLfun,b0,OptimOpt);
+        else
+            [Results.bhat,LL,Results.exitf,Results.output,Results.g] = fminunc(LLfun,b0,OptimOpt);
+        end
 
-elseif EstimOpt.ConstVarActive == 1 % equality constraints
-    EstimOpt.CONS1 = diag(1 - EstimOpt.BActive);
-    EstimOpt.CONS1(sum(EstimOpt.CONS1,1)==0,:) = [];
-    EstimOpt.CONS2 = zeros(size(EstimOpt.CONS1,1),1);
-    %     EstimOpt.CONS1 = sparse(EstimOpt.CONS1);
-    %     EstimOpt.CONS2 = sparse(EstimOpt.CONS2);
-    if EstimOpt.HessEstFix == 0
-        [Results.bhat,LL,Results.exitf,Results.output,Results.lambda,Results.g,Results.hess] = fmincon(LLfun,b0,[],[],EstimOpt.CONS1,EstimOpt.CONS2,[],[],[],OptimOpt);
-    else
-        [Results.bhat,LL,Results.exitf,Results.output,Results.lambda,Results.g] = fmincon(LLfun,b0,[],[],EstimOpt.CONS1,EstimOpt.CONS2,[],[],[],OptimOpt);
+        %         options_tmp = optimset('MaxFunEvals',1e100,'MaxIter',1e3,'TolFun',1e-6,'TolX',1e-6,'OutputFcn',@outputf);
+        %
+        %         [Results.beta, LL,Results.exitf,Results.output] = fminsearch(LLfun, b0,options_tmp);
+        %
+        %         save tmp1
+
+        %     [x,fval,exitflag,output,lambda,grad,hessian] = knitromatlab(fun,x0,A,b,Aeq,beq,lb,ub,nonlcon,extendedFeatures,options,KNITROOptions)
+        %     [Results.bhat,LL,Results.exitf,Results.output,Results.lambda,Results.g,Results.hess] = knitromatlab(LLfun,b0,[],[],[],[],[],[],[],[],[],'knitro.opt'); %
+        %     [Results.bhat,LL,Results.exitf,Results.output,Results.lambda,Results.g,Results.hess] = knitromatlab(LLfun,b0,[],[],[],[],[],[],[],[],OptimOpt,'knitro.opt'); %
+
+    elseif EstimOpt.ConstVarActive == 1 % equality constraints
+        EstimOpt.CONS1 = diag(1 - EstimOpt.BActive);
+        EstimOpt.CONS1(sum(EstimOpt.CONS1,1)==0,:) = [];
+        EstimOpt.CONS2 = zeros(size(EstimOpt.CONS1,1),1);
+        %     EstimOpt.CONS1 = sparse(EstimOpt.CONS1);
+        %     EstimOpt.CONS2 = sparse(EstimOpt.CONS2);
+        if EstimOpt.HessEstFix == 0
+            [Results.bhat,LL,Results.exitf,Results.output,Results.lambda,Results.g,Results.hess] = fmincon(LLfun,b0,[],[],EstimOpt.CONS1,EstimOpt.CONS2,[],[],[],OptimOpt);
+        else
+            [Results.bhat,LL,Results.exitf,Results.output,Results.lambda,Results.g] = fmincon(LLfun,b0,[],[],EstimOpt.CONS1,EstimOpt.CONS2,[],[],[],OptimOpt);
+        end
     end
+
+
+    if NVarSpike > 0
+        disp(['LL = ',num2str(-LL,'%.4f'),', probability masses: ',num2str(1./(1+exp(-Results.bhat(NVar+1:end)')),'%8.3f')])
+        Best.Starts(s,:) = [1./(1+exp(-b0(NVar+1:end)')),-LL,Results.exitf,1./(1+exp(-Results.bhat(NVar+1:end)'))];
+    end
+    if s == 1 || isnan(Best.LL) || LL < Best.LL
+        Best.LL = LL;
+        Best.b0 = b0;
+        Best.Results = Results;
+    end
+end
+Results = Best.Results;
+LL = Best.LL;
+b0 = Best.b0;
+if size(b0Starts,2) > 1
+    B_backup = Results.bhat(:);
 end
 
 
@@ -1057,6 +1179,9 @@ if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
     Results.hess = Results.jacobian'*Results.jacobian;
 end
 EstimOpt.BLimit = (all(Results.hess == 0,1) & EstimOpt.BActive == 1);
+if NVarSpike > 0
+    EstimOpt.BLimit = EstimOpt.BLimit | massLimit(Results.bhat,EstimOpt,NVar); % a mass that vanished
+end
 EstimOpt.BActive(EstimOpt.BLimit == 1) = 0; % zero curvature: report without SE, invert the rest
 Results.hess = Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1);
 [Results.ihess, Results.HessDiagnostics] = hessianInverse(Results.hess,'MXL',true);
@@ -1111,7 +1236,11 @@ else
 end
 
 if EstimOpt.Scores ~= 0
-    Results.Scores = BayesScoresMXL(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,err_mtx,EstimOpt,Results.bhat);
+    if NVarSpike > 0
+        [Results.Scores,Results.SpikeScores] = BayesScoresMXL(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,err_mtx,EstimOpt,Results.bhat);
+    else
+        Results.Scores = BayesScoresMXL(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,err_mtx,EstimOpt,Results.bhat);
+    end
 end
 
 % save out_MXL1
@@ -1635,6 +1764,10 @@ elseif EstimOpt.FullCov == 1
     Results.DetailsVcor = corrcov(Results.DetailsVcov);
 end
 
+if NVarSpike > 0
+    [Results,SpikeTail] = spikeResults(Results,Results_old,EstimOpt,INPUT,NVar,Best.Starts);
+end
+
 EstimOpt.params = length(b0) - sum(EstimOpt.BActive == 0) + sum(EstimOpt.BLimit == 1);
 Results.stats = [Results.LL;Results_old.MNL0.LL;1-Results.LL/Results_old.MNL0.LL;R2;((2*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];
 
@@ -1697,6 +1830,15 @@ if EstimOpt.NVarS > 0
 end
 
 
+if NVarSpike > 0
+    Template1{end+1,1} = 'DetailsSpike';
+    Template2{end+1,1} = 'DetailsSpike';
+    Names.DetailsSpike = EstimOpt.NamesA(EstimOpt.Spike == 1);
+    Heads.DetailsSpike = {'Probability masses';'tb'};
+    ST{end+1} = 'DetailsSpike';
+    EstimOpt.NoSigRows.DetailsSpike = Inf; % a mass of zero is on the boundary: no stars, see the LR test
+end
+
 if EstimOpt.FullCov
     pairs = Results.LatentCorrelations;
     normal = ismember(EstimOpt.Dist(:),[0 1]);
@@ -1720,6 +1862,9 @@ if EstimOpt.FullCov == 0
     Head(1,1) = {'MXL (no correlations)'};
 else
     Head(1,1) = {'MXL (with correlations)'};
+end
+if NVarSpike > 0
+    Head{1,1} = [Head{1,1}(1:end-1),', probability masses)'];
 end
 
 if EstimOpt.WTP_space > 0
@@ -1828,6 +1973,9 @@ end
 if exist('SimDiagnosticsTail','var') && ~isempty(SimDiagnosticsTail)
     Tail = [Tail; SimDiagnosticsTail];
 end
+if NVarSpike > 0
+    Tail = [Tail; SpikeTail];
+end
 
 
 %% Tworzenie ResultsOut, drukowanie na ekran i do pliku .xlsx
@@ -1872,6 +2020,207 @@ elseif isprop(OptimOpt,'HessianApproximation')
 else
     label = char(OptimOpt.Hessian);
 end
+end
+
+function [EstimOpt,NVarSpike] = spikeOptions(EstimOpt)
+% Checks EstimOpt.Spike, SpikeAt and SpikeStart and expands them to NVarA elements.
+NVarSpike = 0;
+if ~isfield(EstimOpt,'Spike') || all(EstimOpt.Spike(:) == 0), return; end
+K = EstimOpt.NVarA;
+id = 'MXL:SpikeSpecification';
+spike = double(EstimOpt.Spike(:)');
+if numel(spike) ~= K || any(~ismember(spike,[0 1]))
+    error(id,'EstimOpt.Spike needs one 0 or 1 for each of the %d attributes',K)
+end
+if ~isfield(EstimOpt,'SpikeAt') || isempty(EstimOpt.SpikeAt), EstimOpt.SpikeAt = 0; end
+at = double(EstimOpt.SpikeAt(:)');
+if isscalar(at), at = at*ones(1,K); end
+if numel(at) ~= K || any(~isfinite(at(spike == 1)))
+    error(id,'EstimOpt.SpikeAt needs one finite value, or one for each of the %d attributes',K)
+end
+if ~isfield(EstimOpt,'SpikeStart') || isempty(EstimOpt.SpikeStart), EstimOpt.SpikeStart = [.05 .2 .5]; end
+if ~all(EstimOpt.SpikeStart(:) > 0 & EstimOpt.SpikeStart(:) < 1)
+    error(id,'EstimOpt.SpikeStart lists starting shares between 0 and 1')
+end
+if any(~ismember(EstimOpt.Dist,[-1 0 1]))
+    error(id,'EstimOpt.Spike works only when all coefficients are constant, normal or lognormal (EstimOpt.Dist -1, 0 or 1)')
+end
+if any(EstimOpt.Dist(spike == 1) == -1)
+    error(id,'A probability mass needs a normal or lognormal coefficient (EstimOpt.Dist 0 or 1), not a constant one')
+end
+if EstimOpt.NVarNLT > 0
+    error(id,'EstimOpt.Spike does not work with transformed variables (EstimOpt.NLTVariables)')
+end
+W = EstimOpt.WTP_space;
+if W > 0 && any(spike(K-W+1:K))
+    error(id,'In WTP-space the cost coefficient scales the utility and cannot have a probability mass (EstimOpt.Spike)')
+end
+NVarSpike = sum(spike);
+EstimOpt.Spike = spike;
+EstimOpt.SpikeAt = at;
+names = cellstr(string(EstimOpt.NamesA(:)));
+for k = find(spike)
+    fprintf('with an estimated probability mass at %g: %s\n',at(k),strtrim(names{k}));
+end
+if NVarSpike > 4
+    warning('MXL:SpikePatterns','%d probability masses: each likelihood evaluation sums over %d patterns.',NVarSpike,2^NVarSpike);
+end
+if W == 0 && spike(K) == 1 && at(K) == 0
+    warning('MXL:SpikeCost',['The last attribute (%s) has a probability mass at 0. If it is the cost, WTP is not ', ...
+        'defined for that share of respondents.'],strtrim(names{K}));
+end
+if isfield(EstimOpt,'GPU') && (isequal(EstimOpt.GPU,1) || strcmpi(string(EstimOpt.GPU),'gpu'))
+    cprintf(rgb('DarkOrange'),'WARNING: Using the CPU - estimated probability masses are not supported by the GPU path \n')
+end
+end
+
+function [Results_old,mass] = splitMasses(Results_old)
+% Earlier MXL results with probability masses: bhat keeps the parameters of MXL,
+% mass.(model) the logits by attribute (NaN without a mass).
+mass = struct();
+for model = {'MXL_d','MXL'}
+    name = model{1};
+    if ~isfield(Results_old,name) || ~all(isfield(Results_old.(name),{'bhat','EstimOpt'})), continue; end
+    idx = mxl_spike_setup(Results_old.(name).EstimOpt);
+    if isempty(idx), continue; end
+    b = Results_old.(name).bhat(:);
+    mass.(name) = NaN(Results_old.(name).EstimOpt.NVarA,1);
+    mass.(name)(idx) = b(end-numel(idx)+1:end);
+    Results_old.(name).bhat = b(1:end-numel(idx));
+end
+end
+
+function [b,massStart] = nestedStart(Results_old,massOld,name,EstimOpt,NVar)
+% Starting values from an earlier estimate of the same MXL, with or without masses.
+b = [];
+massStart = NaN(sum(EstimOpt.Spike),1);
+if ~isfield(Results_old,name) || ~all(isfield(Results_old.(name),{'bhat','EstimOpt'})), return; end
+old = Results_old.(name);
+if numel(old.bhat) ~= NVar || ~isempty(differentSetting(old.EstimOpt,EstimOpt,{'FullCov','Dist','WTP_space','WTP_matrix','NVarM','NVarS','ExpB'}))
+    return
+end
+b = old.bhat(:);
+disp(['Using ',name,' results as starting values'])
+if isfield(massOld,name), massStart = massOld.(name)(EstimOpt.Spike == 1); end
+end
+
+function atLimit = massLimit(b,EstimOpt,NVar)
+% Masses below 0.1%: no curvature to speak of, so no standard error; the rest of
+% the Hessian is inverted without them, as for the other parameters at a limit.
+atLimit = false(1,numel(b));
+names = cellstr(string(EstimOpt.NamesA(EstimOpt.Spike == 1)));
+share = 1./(1+exp(-b(NVar+1:end)));
+for j = 1:numel(share)
+    if share(j) < .001 && EstimOpt.BActive(NVar+j) == 1
+        atLimit(NVar+j) = true;
+        warning('MXL:SpikeAtZero',['The probability mass of %s went to zero (%.2g): the data do not support it. ', ...
+            'It is reported without a standard error.'],strtrim(names{j}),share(j));
+    elseif share(j) > .999
+        warning('MXL:SpikeAtOne',['The probability mass of %s is %.4f: its mean and standard deviation describe almost ', ...
+            'no respondents and are not identified.'],strtrim(names{j}),share(j));
+    end
+end
+end
+
+function [Results,Tail] = spikeResults(Results,Results_old,EstimOpt,INPUT,NVar,Starts)
+% Shares with delta-method standard errors, intervals through the logit and the
+% likelihood ratio test against the MXL without masses.
+[idx,at] = mxl_spike_setup(EstimOpt);
+J = numel(idx);
+rows = NVar+(1:J);
+logit = Results.bhat(rows);
+se = Results.std(rows);
+share = 1./(1+exp(-logit));
+z = norminv(.975);
+bounds = 1./(1+exp(-[logit-z*se,logit+z*se]));
+Results.DetailsSpike = [share,zeros(J,1),share.*(1-share).*se,NaN(J,1)];
+Results.Spike = struct('Attribute',idx(:),'At',at(:),'Share',share,'SE',Results.DetailsSpike(:,3), ...
+    'CI95',bounds,'Logit',logit,'LogitSE',se,'Starts',array2table(Starts(:,[1:J,J+3:end,J+1,J+2]), ...
+    'VariableNames',[compose('Start%d',1:J),compose('Share%d',1:J),{'LL','ExitFlag'}]));
+names = strtrim(cellstr(string(EstimOpt.NamesA(idx))));
+Tail = {'','';'Probability masses','share of respondents with the coefficient exactly at the stated value; the means, standard deviations and correlations describe the other respondents'};
+for j = 1:J
+    if isnan(se(j))
+        note = 'no standard error';
+    else
+        note = sprintf('s.e. %.4f, 95%% interval [%.4f, %.4f]',Results.DetailsSpike(j,3),bounds(j,:));
+    end
+    Tail(end+1,:) = {['  ',names{j}],sprintf('%.4f at %g (%s)',share(j),at(j),note)}; %#ok<AGROW>
+end
+name = 'MXL_d';
+if EstimOpt.FullCov == 1, name = 'MXL'; end
+Test = struct('LR',NaN,'df',J,'p',NaN,'LLNested',NaN,'Note','');
+if ~isfield(Results_old,name) || ~all(isfield(Results_old.(name),{'LL','bhat','EstimOpt'}))
+    Test.Note = ['estimate the same model without EstimOpt.Spike first and pass it as Results.',name];
+else
+    old = Results_old.(name);
+    Test.Note = differentModel(old,Results,EstimOpt,INPUT,NVar);
+    if isempty(Test.Note)
+        Test.LLNested = old.LL;
+        Test.LR = 2*(Results.LL-old.LL);
+        if Test.LR <= 0
+            Test.p = 1;
+        elseif J == 1
+            Test.p = .5*chi2cdf(Test.LR,1,'upper');
+        else
+            Test.p = .5*chi2cdf(Test.LR,J-1,'upper')+.5*chi2cdf(Test.LR,J,'upper');
+        end
+        if Results.LL < old.LL-1e-4
+            warning('MXL:SpikeBelowNested',['LL %.4f is below %.4f of the same model without the probability masses: ', ...
+                'a local maximum. Try other starting values (b0 or EstimOpt.SpikeStart).'],Results.LL,old.LL);
+        end
+    end
+end
+Results.Spike.Test = Test;
+if isempty(Test.Note)
+    stars = star_sig_cell(Test.p);
+    text = sprintf('LR = %.4f, p = %.4f%s, null distribution 0.5*chi2(%d)+0.5*chi2(%d)',Test.LR,Test.p,strtrim(stars{1}),J-1,J);
+    if J > 1, text = [text,' (conservative)']; end
+    if any(INPUT.W ~= 1), text = [text,'; approximate with weights']; end
+else
+    text = ['not available - ',Test.Note];
+end
+Tail(end+1,:) = {'LR test, no masses',text};
+end
+
+function note = differentModel(old,Results,EstimOpt,INPUT,NVar)
+% Why an earlier MXL is not the same model without the masses; '' if it is.
+note = '';
+if ~isempty(mxl_spike_setup(old.EstimOpt))
+    note = 'the earlier model has probability masses itself';
+    return
+end
+name = differentSetting(old.EstimOpt,EstimOpt,{'FullCov','Dist','WTP_space','WTP_matrix','NVarM','NVarS','ExpB', ...
+    'NP','NObs','NRep','Draws','Seed1','HaltonSkip','HaltonLeap','HaltonShift','SobolLayout','RealMin'});
+if ~isempty(name)
+    note = ['the model without masses has a different EstimOpt.',name];
+    return
+end
+if isfield(old,'INPUT')
+    name = differentSetting(old.INPUT,INPUT,{'Y','Xa','Xm','Xs','W'});
+    if ~isempty(name)
+        note = ['the model without masses has a different INPUT.',name];
+        return
+    end
+end
+free = EstimOpt.BActive == 1 | EstimOpt.BLimit == 1;
+if ~all(free(NVar+1:end))
+    note = 'some of the masses are not estimated';
+    return
+end
+oldFree = old.EstimOpt.BActive == 1 | old.EstimOpt.BLimit == 1;
+if ~isequal(oldFree,free(1:NVar)) || any(abs(old.bhat(~oldFree)-Results.bhat([~oldFree,false(1,numel(free)-NVar)])) > 0)
+    note = 'the model without masses has different constraints';
+end
+end
+
+function name = differentSetting(A,B,fields)
+% First of the fields that is not the same in both structures.
+for k = 1:numel(fields)
+    name = fields{k};
+    if isfield(A,name) ~= isfield(B,name) || (isfield(A,name) && ~isequaln(A.(name),B.(name))), return; end
+end
+name = '';
 end
 
 function g = mxlGradient(LLfun,W,b)
