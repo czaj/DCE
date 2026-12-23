@@ -617,6 +617,10 @@ end
 
 
 LLfun = @(B) LL_lcmxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.XXc,INPUT.Xs,err_sliced,INPUT.W,EstimOpt,OptimOpt,B);
+if exist('trial_points','file') ~= 2
+    addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
+end
+OptimOpt = trial_points('begin','LCMXL',OptimOpt);
 if EstimOpt.ConstVarActive == 0
 
     if EstimOpt.HessEstFix == 0
@@ -641,6 +645,7 @@ end
 %% Output
 
 
+Results = trial_points('finish','LCMXL',Results,LL);
 Results.LL = -LL;
 Results.LLdetailed = LL_lcmxl(INPUT.YY,INPUT.XXa,INPUT.XXc,INPUT.Xs,err_sliced,EstimOpt,Results.bhat);
 Results.LLdetailed = Results.LLdetailed.*INPUT.W;

@@ -87,6 +87,8 @@ else
 end
 
 sigma = reshape(sigma',[1,NRep*NP]);
+base = zeros(NVarA,0); % coefficients before exp, kept only if exp overflows in some draws
+scaleDraw = zeros(1,0);
 
 if sum(Dist > 0) == 0  % Normal
     if Gamma0 == 0
@@ -102,6 +104,7 @@ if sum(Dist > 0) == 0  % Normal
 elseif sum(Dist == 1) > 0  % Log - normal
     if Gamma0 == 0
         b_mtx  = b0n + VC*err(1:end-1,:);
+        [base,scaleDraw] = keep_base(b_mtx,sigma,Dist);
         b_mtx(Dist == 1,:) = exp(b_mtx(Dist == 1,:));
         if any(Dist == 2)
             b_mtx(Dist == 2,:) = max(b_mtx(Dist == 2,:),0);
@@ -114,12 +117,14 @@ elseif sum(Dist == 1) > 0  % Log - normal
         b_mtx = sigma.*b_mtx;  % NVarA x NRep*NP
     elseif Gamma0 == 1
         b_mtx = sigma.*b0n + VC*err(1:end-1,:);
+        [base,scaleDraw] = keep_base(b_mtx,ones(size(sigma)),Dist);
         b_mtx(Dist == 1,:) = exp(b_mtx(Dist == 1,:));
         if any(Dist == 2)
             b_mtx(Dist == 2,:) = max(b_mtx(Dist == 2,:),0);
         end
     else
         b_mtx = sigma.*(b0n + (1 - gamma)*VC*err(1:end-1,:)) + gamma*VC*err(1:end-1,:);
+        [base,scaleDraw] = keep_base(b_mtx,ones(size(sigma)),Dist);
         b_mtx(Dist == 1,:) = exp(b_mtx(Dist == 1,:));
         if any(Dist == 2)
             b_mtx(Dist == 2,:) = max(b_mtx(Dist == 2,:),0);
@@ -167,6 +172,8 @@ cs = reshape(exp(XXs*b0s),[NAlt*NCT,1,NP]);
 XXa = XXa.*cs;
 
 b_mtx = reshape(b_mtx,[NVarA,NRep,NP]);
+base = reshape(base,NVarA,[],NP);
+scaleDraw = reshape(scaleDraw,1,[],NP);
 
 p0 = zeros(NP,1);
 
@@ -179,7 +186,8 @@ if nargout == 1 % function value only
             U_sum = reshape(sum(U,1),[NCT,NRep]);
             YYy_n = YYy(:,n);
             U_selected = reshape(U(YYy_n(:,ones(NRep,1))),[NCT,NRep]);
-            p0(n) = mean(prod(U_selected./U_sum,1),2);
+            U_prod = panel_limit(prod(U_selected./U_sum,1),YY(:,n),XXa(:,:,n),base(:,:,n),scaleDraw(:,:,n),EstimOpt);
+            p0(n) = mean(U_prod,2);
         end
     else  % this works only if NAlt is constant for each respondent and if missing ALT is not the first in NCT
         parfor n = 1:NP
@@ -190,7 +198,8 @@ if nargout == 1 % function value only
             U_sum = reshape(sum(U,1),[NCTMiss(n),NRep]);
             YYy_n = YY(:,n) == 1;
             U_selected = reshape(U(YYy_n(YnanInd,ones(NRep,1))),[NCTMiss(n),NRep]);
-            p0(n) = mean(prod(U_selected./U_sum,1),2);
+            U_prod = panel_limit(prod(U_selected./U_sum,1),YY(:,n),XXa_n,base(:,:,n),scaleDraw(:,:,n),EstimOpt);
+            p0(n) = mean(U_prod,2);
         end
     end
 else
@@ -230,6 +239,7 @@ else
             U_prob = U./sum(U,1); % NAlt x NCT x NRep
             YYy_n = YYy(:,n);
             U_prod = prod(reshape(U_prob(YYy_n(:,ones(NRep,1))),[NCT,NRep]),1);  % 1 x NRep
+            U_prod = panel_limit(U_prod,YY(:,n),XXa_n,base(:,:,n),scaleDraw(:,:,n),EstimOpt);
             p0(n) = mean(U_prod);
 
             % Calculations for gradient
@@ -280,26 +290,26 @@ else
             VC2tmp = (1 - gamma)*(VC2(:,:,n).*sigma_n) + gamma*VC2(:,:,n);
             if FullCov == 0
                 sumVC2tmp = sumFsqueezed.*VC2tmp;  % NVarA x NRep
-                gtmp = -mean([sumBeta.*U_prod;sumVC2tmp.*U_prod],2)./p0(n);
+                gtmp = -mean(weighted([sumBeta;sumVC2tmp],U_prod),2)./p0(n);
             else % FullCov = 1
                 sumVC2tmp = sumFsqueezed(indx1,:).*VC2tmp(indx2,:);
-                gtmp = -mean([sumBeta.*U_prod;sumVC2tmp.*U_prod],2)./p0(n);
+                gtmp = -mean(weighted([sumBeta;sumVC2tmp],U_prod),2)./p0(n);
             end
             if NVarS > 0
-                gtmp = [gtmp;-mean(FScale.*U_prod,2)./p0(n)];
+                gtmp = [gtmp;-mean(weighted(FScale,U_prod),2)./p0(n)];
             end
 
             sumTau = sum(sumFsqueezed2.*DerTau,1); %1 x NRep
             if Gamma0 ~= 0 && Gamma0 ~= 1% gradient for gamma
                 sumGam = sum(sumFsqueezed.*DerGam,1);
-                gtmp2 = -mean([sumTau.*U_prod;sumGam.*U_prod],2)./p0(n);
+                gtmp2 = -mean(weighted([sumTau;sumGam],U_prod),2)./p0(n);
             else
-                gtmp2 = -mean(sumTau.*U_prod,2)./p0(n);
+                gtmp2 = -mean(weighted(sumTau,U_prod),2)./p0(n);
             end
             if NVarT > 0
                 sumCovTau = sumFsqueezed2(indx3,:).*DerCovTau;
                 sumCovTau = reshape(sum(reshape(sumCovTau,[NVarA,NVarT,NRep]),1),[NVarT,NRep]);
-                gtmp2 = [-mean(sumCovTau.*U_prod,2)./p0(n);gtmp2];
+                gtmp2 = [-mean(weighted(sumCovTau,U_prod),2)./p0(n);gtmp2];
             end
             gtmp = [gtmp;gtmp2];
             g(n,:) = gtmp';
@@ -315,6 +325,7 @@ else
             U_prob = U./sum(U,1); % NAlt x NCT x NRep
             YYy_n = YYy(:,n);
             U_prod = prod(reshape(U_prob(YYy_n(YnanInd,ones(NRep,1))),[NCTMiss(n),NRep]),1);  % 1 x NRep
+            U_prod = panel_limit(U_prod,YY(:,n),XXa_n,base(:,:,n),scaleDraw(:,:,n),EstimOpt);
             p0(n) = mean(U_prod);
 
             % Calculations for gradient
@@ -362,26 +373,26 @@ else
             VC2tmp = (1 - gamma)*(VC2(:,:,n).*sigma_n) + gamma*VC2(:,:,n);
             if FullCov == 0
                 sumVC2tmp = sumFsqueezed.*VC2tmp;  % NVarA x NRep
-                gtmp = -mean([sumBeta.*U_prod;sumVC2tmp.*U_prod],2)./p0(n);
+                gtmp = -mean(weighted([sumBeta;sumVC2tmp],U_prod),2)./p0(n);
             else % FullCov = 1
                 sumVC2tmp = sumFsqueezed(indx1,:).*VC2tmp(indx2,:);
-                gtmp =  -mean([sumBeta.*U_prod;sumVC2tmp.*U_prod],2)./p0(n);
+                gtmp = -mean(weighted([sumBeta;sumVC2tmp],U_prod),2)./p0(n);
             end
             if NVarS > 0
-                gtmp = [gtmp;-mean(FScale.*U_prod,2)./p0(n)];
+                gtmp = [gtmp;-mean(weighted(FScale,U_prod),2)./p0(n)];
             end
 
             sumTau = sum(sumFsqueezed2.*DerTau,1); %1 x NRep
             if Gamma0 ~= 0 && Gamma0 ~= 1% gradient for gamma
                 sumGam = sum(sumFsqueezed.*DerGam,1);
-                gtmp2 = -mean([sumTau.*U_prod;sumGam.*U_prod],2)./p0(n);
+                gtmp2 = -mean(weighted([sumTau;sumGam],U_prod),2)./p0(n);
             else
-                gtmp2 = -mean(sumTau.*U_prod,2)./p0(n);
+                gtmp2 = -mean(weighted(sumTau,U_prod),2)./p0(n);
             end
             if NVarT > 0
                 sumCovTau = sumFsqueezed2(indx3,:).*DerCovTau;
                 sumCovTau = reshape(sum(reshape(sumCovTau,[NVarA,NVarT,NRep]),1),[NVarT,NRep]);
-                gtmp2 = [-mean(sumCovTau.*U_prod,2)./p0(n);gtmp2];
+                gtmp2 = [-mean(weighted(sumCovTau,U_prod),2)./p0(n);gtmp2];
             end
             gtmp = [gtmp;gtmp2];
             g(n,:) = gtmp';
@@ -401,4 +412,38 @@ if RealMin == 1
     f = -log(max(p0,realmin));
 else
     f = -log(p0);
+end
+end
+
+function [base,scaleDraw] = keep_base(b_mtx,sigma,Dist)
+% Coefficients before exp and their scale, or empty if exp cannot overflow.
+if any(b_mtx(Dist == 1,:) > 600,'all')
+    base = b_mtx;
+    base(Dist == 2,:) = max(base(Dist == 2,:),0);
+    scaleDraw = sigma;
+else
+    base = zeros(size(b_mtx,1),0);
+    scaleDraw = zeros(1,0);
+end
+end
+
+function panel = panel_limit(panel,Y,X,base,scaleDraw,EstimOpt)
+% Limits 0 and 1 of the panel probabilities in draws with an overflow, as in MXL.
+if isempty(base) || ~anynan(panel), return; end
+if exist('mxl_panel_limit','file') ~= 2
+    addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
+end
+EstimOpt.WTP_space = 0;
+EstimOpt.WTP_matrix = [];
+panel = mxl_panel_limit(panel,Y,X,base,zeros(0,1),zeros(EstimOpt.NVarA,0),EstimOpt,scaleDraw);
+end
+
+function S = weighted(S,panel)
+% Scores times the panel probability. At its limit, 0 or 1, the probability does
+% not react to the parameters, also when the score itself overflows.
+settled = panel == 0 | panel == 1;
+S = S.*panel;
+if any(settled)
+    S(~isfinite(S) & settled) = 0;
+end
 end

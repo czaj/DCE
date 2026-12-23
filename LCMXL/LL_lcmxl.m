@@ -141,7 +141,7 @@ if nargout == 1 % function value only
     Pclass = exp(Pclass - max(Pclass,[],2));
     Pclass = Pclass./sum(Pclass,2); % NP x NClass
     
-    f = -log(max(sum(p.*Pclass,2),realmin));
+    f = -log(max(sum(p.*Pclass,2),realmin,'includenan')); % NaN stays NaN: the optimizer rejects the point
     
 elseif nargout == 2 % function value + gradient
     
@@ -187,7 +187,7 @@ elseif nargout == 2 % function value + gradient
             YYy_n = YYy(:,n);
             U_prod = prod(reshape(U_prob(YYy_n(:,ones(1,NRep),ones(1,1,NClass))),[NCT,NRep,NClass]),1); % 1 x NRep x NClass
             p(n,:) = mean(U_prod,2);
-            f(n) = max(sum(p(n,:).*Pclass(n,:),2),realmin);
+            f(n) = max(sum(p(n,:).*Pclass(n,:),2),realmin,'includenan');
             U_prob = reshape(U_prob,[NAlt*NCT,1,NRep,NClass]); % NAlt*NCT x NVarA x NRep x NClass
             if WTP_space == 0
                 if NVarS > 0
@@ -314,7 +314,7 @@ elseif nargout == 2 % function value + gradient
             YYy_n = YY(:,n) == 1;
             U_prod = prod(reshape(U_prob(YYy_n(YnanInd,ones(1,NRep),ones(1,1,NClass))),[NCTMiss(n),NRep,NClass]),1); % 1 x NRep x NClass
             p(n,:) = mean(U_prod,2);
-            f(n) = max(sum(p(n,:).*Pclass(n,:),2),realmin);
+            f(n) = max(sum(p(n,:).*Pclass(n,:),2),realmin,'includenan');
             U_prob = reshape(U_prob,[NAltMiss(n)*NCTMiss(n),1,NRep,NClass]); % NAlt*NCT x NVarA x NRep x NClass
             if WTP_space == 0
                 if NVarS > 0
@@ -449,6 +449,7 @@ membership = reshape([B((K+Q+SCount)*C+1:end);zeros(opt.NVarC,1)],...
     [opt.NVarC,C]);
 VC = zeros(K,K,C);
 covIndex = find(tril(ones(K)));
+if opt.FullCov, [rowsV,colsV] = ind2sub([K,K],covIndex); else, rowsV = (1:K)'; colsV = rowsV; end
 for c = 1:C
     if opt.FullCov
         tmp = zeros(K);
@@ -503,6 +504,9 @@ parfor (n = 1:NP,nWorkers)
             else
                 gv = -mean((score.*E).*panel,2);
             end
+            if ~all(isfinite(gv)) % score.*E overflows in draws whose panel probability is 0
+                gv = -mean(weighted(rowsV,:).*E(colsV,:),2);
+            end
             gs = -mean(scaleScore.*panel,2);
             negativeDP(:,c) = [gm;gv;gs];
         else
@@ -512,7 +516,7 @@ parfor (n = 1:NP,nWorkers)
         end
     end
     mixture = sum(pi.*p);
-    denominator = max(mixture,realmin);
+    denominator = max(mixture,realmin,'includenan'); % NaN stays NaN: the optimizer rejects the point
     f(n) = -log(denominator);
     if needGradient
         classGradient = negativeDP.*(pi/denominator);

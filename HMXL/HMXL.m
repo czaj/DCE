@@ -1111,6 +1111,10 @@ end
 
 if EstimOpt.HybridFitOnly, fprintf('Screening only: final Hessian and inference tables are omitted.\n'); end
 LLfun = @(B) LL_hmxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,INPUT.W,EstimOpt,OptimOpt,B);
+if exist('trial_points','file') ~= 2
+    addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
+end
+OptimOpt = trial_points('begin','HMXL',OptimOpt);
 try
     if EstimOpt.HybridOptimize == 1
         if EstimOpt.HessEstFix == 0 && ~EstimOpt.HybridFitOnly
@@ -1135,6 +1139,7 @@ try
         end
     end
 catch ME
+    if strcmp(ME.identifier,'HMXL:NonFiniteStart'), rethrow(ME); end
     Results.OptimizationError = ME;
     Results.exitf = -999;
     Results.output.message = ME.message;
@@ -1166,6 +1171,7 @@ catch ME
     return
 end
 
+Results = trial_points('finish','HMXL',Results,LL);
 if exist('HMXL_OPT_STATE','var') && isstruct(HMXL_OPT_STATE)
     Results.OptimizationDiagnostics = HMXL_OPT_STATE;
 end

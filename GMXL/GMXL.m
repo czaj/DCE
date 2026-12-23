@@ -664,6 +664,10 @@ end
 %% Estimation
 
 LLfun = @(B) LL_gmxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,INPUT.XXt,err_sliced,INPUT.W,EstimOpt,OptimOpt,B);
+if exist('trial_points','file') ~= 2
+    addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
+end
+OptimOpt = trial_points('begin','GMXL',OptimOpt);
 
 if EstimOpt.ConstVarActive == 0
     if EstimOpt.HessEstFix == 0
@@ -688,6 +692,7 @@ end
 
 %% Output
 
+Results = trial_points('finish','GMXL',Results,LL);
 Results.LL = -LL;
 Results.b0 = b0;
 

@@ -38,6 +38,25 @@
   the CPU for such points. Regression test: `tests/test_mxl_nonfinite_points.m`
   (exact probabilities at overflow; an estimation that aborted before; fails on
   the previous code).
+- GMXL, HMNL, HMXL and LCMXL treat trial points without a finite likelihood as MXL
+  does. In draws in which a lognormal coefficient overflows the panel
+  probability is set to its limit, 0 or 1, where it is certain (`mxl_choice`,
+  used through the new `mxl_panel_limit`) and its score to 0; at a point that is
+  still not finite the likelihood is NaN, and the optimizer rejects the step and
+  shortens it. Before, GMXL and LCMXL aborted with "Supplied function ... returned
+  NaN", and HMNL and HMXL stopped with `exitf = -999` and returned the last finite
+  point. The common part is `MXL/trial_points.m`: `Results.RejectedEvaluations`,
+  the warnings, and the errors `<model>:NonFiniteStart` and
+  `<model>:NonFiniteSolution`. In HMNL and HMXL a trial point with a parameter
+  above `EstimOpt.MaxAbsB` is now rejected in the same way, unless
+  `EstimOpt.RealMin >= 2` asks for finite penalties; the penalty of 1e50 could
+  keep the line search from ending. Finite likelihoods, gradients, estimates and
+  the meaning of `EstimOpt.RealMin` are unchanged. LCMXL no longer replaces an
+  undefined (NaN) probability of a respondent by `realmin`, a log-likelihood of
+  -708.4 that looked finite; a probability of zero still has this limit.
+  Its covariance scores no longer become NaN in draws whose panel probability is
+  zero, which alone aborted some estimations.
+  Regression test: `tests/test_nonfinite_points.m` (fails on the previous code).
 - Tools: `EstimOpt.HaltonShift = 1` randomizes Halton draws (`Draws` 3 or 4)
   by one seeded uniform shift per dimension, modulo 1, so fits with different
   `Seed1` use independent randomized Halton nets, as repeated-fit studies of

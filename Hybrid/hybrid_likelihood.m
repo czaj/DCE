@@ -68,6 +68,10 @@ try
         [f,g] = gpu();
     end
     backend = 'gpu';
+    if any(strcmp(model,{'HMNL','HMXL'})) && ~all(isfinite([f(:);g(:)])) % overflow in some draws: only the CPU takes the limit
+        [f,g] = cpu();
+        backend = 'cpu';
+    end
 catch exception
     if ~startsWith(exception.identifier,'parallel:gpu:') && ~startsWith(exception.identifier,'gpuArray:') &&...
             ~ismember(exception.identifier,{'MATLAB:nomem','MATLAB:OutOfMemory'})
