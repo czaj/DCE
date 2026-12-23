@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- MXL estimation no longer aborts with "Supplied function ... returned NaN" when
+  the optimizer tries a point at which a lognormal coefficient overflows in some
+  draws (0*Inf or Inf-Inf in the utilities). In those draws the panel probability
+  is set to its limit, 0 or 1, found from the coefficients in logs, and its score
+  to 0; where the limit is not certain the likelihood stays NaN. For a trial point that is still
+  not finite the optimizer now rejects the step and shortens it (MXL runs the
+  optimizer with `FunValCheck` off), with no substitute value or gradient.
+  `Results.RejectedEvaluations` counts such points; MXL prints a warning if there
+  were any and a second one if the optimizer stopped at them, and stops with
+  `MXL:NonFiniteStart` or `MXL:NonFiniteSolution` if the starting values or the
+  solution have no finite likelihood or gradient. Finite likelihoods, gradients
+  and the meaning of `EstimOpt.RealMin` are unchanged; the GPU path falls back to
+  the CPU for such points. Regression test: `tests/test_mxl_nonfinite_points.m`
+  (exact probabilities at overflow; an estimation that aborted before; fails on
+  the previous code).
 - Tools: `EstimOpt.HaltonShift = 1` randomizes Halton draws (`Draws` 3 or 4)
   by one seeded uniform shift per dimension, modulo 1, so fits with different
   `Seed1` use independent randomized Halton nets, as repeated-fit studies of

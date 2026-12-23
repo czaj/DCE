@@ -973,6 +973,14 @@ end
 %% Estimation
 
 
+% FunValCheck = 'on' would abort at the first trial point without a finite
+% likelihood; without it the optimizer rejects the point and shortens the step.
+OptimOpt.FunValCheck = 'off';
+global MXL_OPT_STATE %#ok<GVMIS,TLEV>
+if ~isstruct(MXL_OPT_STATE), MXL_OPT_STATE = struct(); end
+MXL_OPT_STATE.at_start = true; % non-finite starting values are an error
+MXL_OPT_STATE.n_rejected = 0;
+
 LLfun = @(B) LL_mxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,err_mtx,INPUT.W,EstimOpt,OptimOpt,B);
 
 if EstimOpt.ConstVarActive == 0
@@ -1012,6 +1020,17 @@ end
 
 % save tmp1
 % return
+
+if ~isfinite(LL) || any(~isfinite(Results.g(:)))
+    error('MXL:NonFiniteSolution','The optimizer returned a point at which the MXL log-likelihood or its gradient is not finite.')
+end
+Results.RejectedEvaluations = MXL_OPT_STATE.n_rejected; % trial points without a finite likelihood
+if Results.RejectedEvaluations > 0
+    cprintf(rgb('DarkOrange'),'WARNING: %d trial point(s) without a finite likelihood were rejected by the optimizer.\n',Results.RejectedEvaluations)
+    if strcmp(MXL_OPT_STATE.last_status,'rejected')
+        cprintf(rgb('DarkOrange'),'WARNING: The optimizer stopped because its last steps had no finite likelihood - do not treat this solution as converged.\n')
+    end
+end
 
 Results.LL = -LL;
 Results.b0_old = b0;
