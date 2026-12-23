@@ -1,4 +1,15 @@
-function Score = BayesScoresMXL(YY,XXa,XXm,Xs,err,EstimOpt,b0)
+function [Score,Mass] = BayesScoresMXL(YY,XXa,XXm,Xs,err,EstimOpt,b0)
+% Individual (posterior) means of the coefficients. With estimated probability
+% masses (EstimOpt.Spike) they include the mass, and Mass (NP x number of masses)
+% is each respondent's posterior probability of having the coefficient there.
+% A lognormal coefficient is scored in logs, before exp(), unless it has a mass:
+% then the score is the mean of the coefficient itself.
+
+Mass = [];
+if ~isempty(mxl_spike_setup(EstimOpt))
+    [Score,Mass] = spikeScores(YY,XXa,XXm,Xs,err,EstimOpt,b0);
+    return
+end
 
 % save LL_mxl
 % return
@@ -856,4 +867,49 @@ else
         Score(:,j) = mean(p0.*bx,2)./fx;
     end
 
+end
+
+function [Score,Mass] = spikeScores(YY,XXa,XXm,Xs,err,opt,b)
+b = b(:);
+if ~isempty(opt.ExpB), b(opt.ExpB) = exp(b(opt.ExpB)); end
+if opt.mCT ~= 0
+    error('MXL:SpikeSpecification','Individual scores need respondent-specific Xm with EstimOpt.Spike.')
+end
+K = opt.NVarA;
+R = opt.NRep;
+T = opt.NAlt*opt.NCT;
+mu = b(1:K);
+if opt.FullCov == 0
+    VC = diag(b(K+1:2*K));
+    last = 2*K;
+else
+    VC = tril(ones(K));
+    VC(VC == 1) = b(K+1:K+K*(K+1)/2);
+    last = K+K*(K+1)/2;
+end
+bm = reshape(b(last+1:last+K*opt.NVarM),K,opt.NVarM);
+last = last+K*opt.NVarM;
+bs = b(last+1:last+opt.NVarS);
+[~,~,inMass,held] = mxl_spike_setup(opt);
+w = mxl_spike_weights(b(last+opt.NVarS+1:end),inMass);
+inExp = opt.Dist(:) == 1 & opt.Spike(:) == 1;
+Score = zeros(opt.NP,K);
+Mass = zeros(opt.NP,size(inMass,1));
+for n = 1:opt.NP
+    E = err(:,(n-1)*R+(1:R));
+    if opt.NVarM > 0, M = XXm(:,n); else, M = zeros(0,1); end
+    if opt.NVarS > 0, scaleX = Xs((n-1)*T+(1:T),:); else, scaleX = zeros(T,0); end
+    beta = mu+bm*M+VC*E;
+    beta(inExp,:) = exp(beta(inExp,:));
+    p = zeros(numel(w),1);
+    for m = 1:numel(w)
+        panel = w(m).*mxl_choice(YY(:,n),XXa(:,:,n),M,scaleX,E,opt,mu,bm,VC,bs,[],[],held(:,m));
+        p(m) = mean(panel);
+        means = beta*panel'/R;
+        fixed = ~isnan(held(:,m));
+        means(fixed) = held(fixed,m)*p(m);
+        Score(n,:) = Score(n,:)+means';
+    end
+    Score(n,:) = Score(n,:)/sum(p);
+    Mass(n,:) = (double(inMass)*p)'/sum(p);
 end

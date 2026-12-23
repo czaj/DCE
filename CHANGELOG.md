@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- MXL: `EstimOpt.Spike` (0/1 for each attribute) estimates the share of
+  respondents whose coefficient is exactly zero, or `EstimOpt.SpikeAt`, while
+  the others follow the normal or lognormal distribution (zero-inflated
+  coefficients). Preference and WTP space, `FullCov` 0 and 1, `Xm`, `Xs`,
+  weights and missing data; the likelihood sums over all combinations of masses
+  on common draws and has an analytical gradient. The logits of the shares are
+  the last elements of `b0`/`bhat`; without them the model is estimated from
+  each share in `EstimOpt.SpikeStart` and the best optimum is kept.
+  `Results.Spike` and the output have the shares with delta-method SEs, logit
+  95% intervals and a likelihood ratio test for zero shares on the boundary.
+  `Dist = 2` (`max(b,0)`) is unchanged, and so are all models without the
+  option. CPU only; not with other distributions, `NLTVariables`,
+  `ImportanceSampling` or the exact Hessian. Regression test:
+  `tests/test_mxl_spike.m`.
 - MXL estimation no longer aborts with "Supplied function ... returned NaN" when
   the optimizer tries a point at which a lognormal coefficient overflows in some
   draws (0*Inf or Inf-Inf in the utilities). In those draws the panel probability

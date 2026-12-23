@@ -1,7 +1,8 @@
 function test_mxl_nonfinite_points(outDir)
 % Trial points at which exp of a lognormal coefficient overflows.
 % 1. Panel probabilities of the overflowing draws equal an independent
-%    computation from utility differences in logs, and their scores are 0.
+%    computation from utility differences in logs, and their scores are finite;
+%    also with coefficients held at a probability mass (EstimOpt.Spike).
 % 2. MXL estimation from starting values whose line search meets points without
 %    a finite likelihood reaches the same optimum as ordinary starting values
 %    (before the fix: 'Supplied function ... returned NaN', estimation aborted).
@@ -15,6 +16,7 @@ rng(20261223,'twister');
 NAlt = 3; NCT = 4; R = 2000; K = 3;
 for wtp = 0:1
     for tasks = [1 NCT]                       % covariates of means: per person or per task
+    for held = {[],[0;NaN;NaN],[0;.7;NaN]}    % coefficients at a mass
         X = randi([0 2],NAlt*NCT,K);          % many zeros: 0*Inf
         X(:,3) = -repmat([1;2;4],NCT,1);      % the lognormal attribute has no ties
         Y = zeros(NAlt*NCT,1); Y((0:NCT-1)*NAlt+randi(NAlt,1,NCT)) = 1;
@@ -22,13 +24,14 @@ for wtp = 0:1
         E = randn(K,R); E(3,1:200) = linspace(1.6,1.9,200); mu = [1;-.5;2]; bm = [.2;.1;.3]; VC = diag([1 .8 400]);
         opt = struct('NVarA',K,'NRep',R,'WTP_space',wtp,'WTP_matrix',[3 3],'Dist',[0 0 1],'NAlt',NAlt,'NCT',NCT);
         if wtp == 0, opt.WTP_matrix = []; end
-        [p,S,Sm] = mxl_choice(Y,X,M,zeros(NCT*NAlt,0),E,opt,mu,bm,VC,[]);
-        [exact,big] = pairwise(Y,X,M,E,mu,bm,VC,wtp,NAlt,NCT);
+        [p,S,Sm] = mxl_choice(Y,X,M,zeros(NCT*NAlt,0),E,opt,mu,bm,VC,[],[],[],held{1});
+        [exact,big] = pairwise(Y,X,M,E,mu,bm,VC,wtp,NAlt,NCT,held{1});
         assert(nnz(big) > 5 && nnz(~big) > 5,'The case must mix ordinary and overflowing draws.');
         assert(all(isfinite([p(:);S(:);Sm(:)])),'Non-finite probabilities or scores: WTP %d, tasks %d.',wtp,tasks);
         assert(max(abs(p-exact)) < 1e-12,'Probabilities differ from the exact ones: WTP %d, tasks %d.',wtp,tasks);
-        assert(isequal(p,mxl_choice(Y,X,M,zeros(NCT*NAlt,0),E,opt,mu,bm,VC,[])),'Value-only call differs.');
-        fprintf('MXL_OVERFLOW_PASS WTP=%d tasks=%d overflowing draws %d of %d, max difference %.1e\n',wtp,tasks,nnz(big),R,max(abs(p-exact)));
+        assert(isequal(p,mxl_choice(Y,X,M,zeros(NCT*NAlt,0),E,opt,mu,bm,VC,[],[],[],held{1})),'Value-only call differs.');
+        fprintf('MXL_OVERFLOW_PASS WTP=%d tasks=%d held %d overflowing draws %d of %d, max difference %.1e\n',wtp,tasks,nnz(~isnan(held{1})),nnz(big),R,max(abs(p-exact)));
+    end
     end
 end
 % A tie in the overflowing attribute is decided by coefficients that are lost: no made-up value.
@@ -79,13 +82,14 @@ global B_backup %#ok<GVMIS>
 B_backup = kept;
 end
 
-function [p,big] = pairwise(Y,X,M,E,mu,bm,VC,wtp,NAlt,NCT)
+function [p,big] = pairwise(Y,X,M,E,mu,bm,VC,wtp,NAlt,NCT,held)
 % prod over tasks of 1/sum(exp(V-Vchosen)), the differences formed before the
 % lognormal coefficient is applied, which is then used only through its log.
 R = size(E,2); K = size(X,2); base = mu+VC*E; logp = zeros(1,R); big = false(1,R);
 for t = 1:NCT
     rows = (t-1)*NAlt+(1:NAlt); c = rows(Y(rows) == 1);
     a = base+bm*M(:,min(rows(1),size(M,2)));
+    for k = find(~isnan(held(:)')), a(k,:) = held(k); end
     D = X(rows,:)-X(c,:);
     if wtp
         s = D(:,1:K-1)*a(1:K-1,:)+D(:,K); V = sign(s).*exp(a(K,:)+log(abs(s)));

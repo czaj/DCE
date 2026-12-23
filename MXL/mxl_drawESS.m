@@ -19,16 +19,20 @@ function [ess,ll] = mxl_drawESS(INPUT,EstimOpt,err,b0)
 %              ess_i = R means every draw contributes equally, ess_i = 1 means
 %              a single draw carries all the weight. This statistic measures
 %              weight concentration for both random and quasi-random draws.
+%              With estimated probability masses (EstimOpt.Spike) every
+%              pattern of masses uses the same draws, so the weight of a draw
+%              is its sum over the patterns, sum_m w_m*P_i(beta_ir^m).
 %    ll      - the simulated log-likelihood recomputed here. Used by the tests
 %              to prove that this function integrates the same thing LL_mxl
 %              does; it is not meant to replace the module's own value.
 %
 % Supported specifications: normal and lognormal random parameters, diagonal
 % or full covariance, preference space or WTP space, whole choice tasks
-% missing. Everything else (other distributions, covariates of means or scale,
-% transformed variables, alternative-level missing data) raises an error, which
-% the caller reports as the diagnostic being unavailable. The loop runs one
-% respondent at a time, so it needs no NP x NRep workspace.
+% missing, estimated probability masses. Everything else (other distributions,
+% covariates of means or scale, transformed variables, alternative-level
+% missing data) raises an error, which the caller reports as the diagnostic
+% being unavailable. The loop runs one respondent at a time, so it needs no
+% NP x NRep workspace.
 
 NAlt = EstimOpt.NAlt;
 NCT = EstimOpt.NCT;
@@ -66,6 +70,10 @@ else
     VC = tril(ones(NVarA));
     VC(VC == 1) = b0(NVarA+1:NVarA+sum(1:NVarA));
 end
+[spiked,~,inMass,held] = mxl_spike_setup(EstimOpt);
+if ~isempty(spiked)
+    [~,~,logw] = mxl_spike_weights(b0(end-numel(spiked)+1:end),inMass);
+end
 
 XXa = INPUT.XXa;
 YY = INPUT.YY;
@@ -94,12 +102,26 @@ for n = 1:NP
 
     B = b0a + VC*err(:,(n-1)*NRep+1:n*NRep);     % NVarA x NRep
     B(Dist == 1,:) = exp(B(Dist == 1,:));
-    if WTP_space == 1
-        costs = optField(EstimOpt,'WTP_matrix',NVarA);
-        B(1:NVarA-1,:) = B(1:NVarA-1,:).*B(costs,:);
+    costs = optField(EstimOpt,'WTP_matrix',NVarA);
+    if isempty(spiked)
+        if WTP_space == 1
+            B(1:NVarA-1,:) = B(1:NVarA-1,:).*B(costs,:);
+        end
+        logP = mxl_log_panel(Xn(rows,:),yn(rows)==1,B,NAlt);
+    else
+        logPm = zeros(numel(logw),NRep);
+        for k = 1:numel(logw)
+            Bk = B;
+            fixed = ~isnan(held(:,k));
+            Bk(fixed,:) = repmat(held(fixed,k),1,NRep);
+            if WTP_space == 1
+                Bk(1:NVarA-1,:) = Bk(1:NVarA-1,:).*Bk(costs,:);
+            end
+            logPm(k,:) = logw(k)+mxl_log_panel(Xn(rows,:),yn(rows)==1,Bk,NAlt);
+        end
+        top = max(logPm,[],1);
+        logP = top+log(sum(exp(logPm-top),1));
     end
-
-    logP = mxl_log_panel(Xn(rows,:),yn(rows)==1,B,NAlt);
     m = max(logP);
     if any(isnan(logP)) || ~isfinite(m)
         error('mxl_drawESS:Nonfinite','No finite log-panel integral for respondent %d.',n);
