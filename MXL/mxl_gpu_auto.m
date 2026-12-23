@@ -115,6 +115,10 @@ try
         [f,g] = evaluate(resident,b,blockSize,needGradient,device);
     end
     backend = 'gpu';
+    if ~all(isfinite([f(:);g(:)])) % overflow in some draws: only the CPU path takes the limit
+        [f,g] = cpu();
+        backend = 'cpu';
+    end
 catch exception
     if ~gpu_failure(exception), rethrow(exception); end
     resident = [];

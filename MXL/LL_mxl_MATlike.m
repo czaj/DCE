@@ -1,6 +1,11 @@
 function [f,g,h]= LL_mxl_MATlike(YY,XXa,XXm,Xs,err,W,EstimOpt,OptimOpt,b0)
 % Function calculating loglikelihood function value (f), its gradient (g)
 % and hessian (h).
+%
+% A trial point at which the likelihood or its gradient is not finite is returned
+% as f = NaN (EstimOpt.RealMin < 2), which makes the optimizer reject the step and
+% try a shorter one; there is no substitute value or gradient. MXL counts such
+% points and stops with an error if the starting values are one of them.
 
 global MXL_OPT_STATE
 
@@ -18,6 +23,8 @@ if ~isfield(MXL_OPT_STATE,'eval_count') || isempty(MXL_OPT_STATE.eval_count)
     MXL_OPT_STATE.eval_count = 0;
 end
 MXL_OPT_STATE.eval_count = MXL_OPT_STATE.eval_count + 1;
+atStart = isfield(MXL_OPT_STATE,'at_start') && isequal(MXL_OPT_STATE.at_start,true);
+MXL_OPT_STATE.at_start = false;
 
 LLfun = @(B) LL_mxl(YY,XXa,XXm,Xs,err,EstimOpt,B);
 evalTimer = tic;
@@ -103,8 +110,20 @@ if ~isfinite(f) || any(~isfinite(g))
     end
 end
 
+status = 'normal';
+if ~isfinite(f) || ~isreal(f) || any(~isfinite(g)) || ~isreal(g)
+    f = NaN;
+    status = 'rejected';
+end
 diagInfo.elapsed_seconds = toc(evalTimer);
-local_register_eval(b0,f,g,fv,diagInfo,EstimOpt,'normal');
+local_register_eval(b0,f,g,fv,diagInfo,EstimOpt,status);
+if strcmp(status,'rejected') && atStart
+    bad = find(~isfinite(fv));
+    if isempty(bad) && EstimOpt.NumGrad == 0, bad = find(any(~isfinite(j),2)); end
+    error('MXL:NonFiniteStart',['The MXL log-likelihood or its gradient is not finite at the starting values '...
+        '(%d of %d respondents, first: %s). Use other starting values or rescale the attributes.'],...
+        numel(bad),numel(fv),mat2str(bad(1:min(end,5))'));
+end
 end
 
 function EstimOpt = local_defaults(EstimOpt)
@@ -186,6 +205,8 @@ MXL_OPT_STATE.last_B = b(:);
 MXL_OPT_STATE.last_LL = f;
 MXL_OPT_STATE.last_g = g;
 MXL_OPT_STATE.last_status = status;
+if ~isfield(MXL_OPT_STATE,'n_rejected') || isempty(MXL_OPT_STATE.n_rejected), MXL_OPT_STATE.n_rejected = 0; end
+MXL_OPT_STATE.n_rejected = MXL_OPT_STATE.n_rejected + strcmp(status,'rejected');
 MXL_OPT_STATE.last_f = fv;
 MXL_OPT_STATE.last_diag = diagInfo;
 if isfinite(f) && all(isfinite(g))

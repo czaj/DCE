@@ -11,7 +11,7 @@ mapping = opt.WTP_matrix;
 lognormal = opt.Dist(:) == 1;
 if nargin < 11 || isempty(meanDraw), meanDraw = 0; end
 if nargin < 12 || isempty(scaleDraw), scaleDraw = 1; end
-if nargin < 13 || isempty(heldAt), held = false(K,1); else, held = ~isnan(heldAt(:)); end
+if nargin < 13 || isempty(heldAt), heldAt = NaN(K,1); held = false(K,1); else, held = ~isnan(heldAt(:)); end
 anyHeld = any(held);
 available = ~isnan(Y);
 chosen = Y == 1;
@@ -60,17 +60,22 @@ else
     V = V.*scaleDraw;
 end
 V(~available,:) = 0;
-U = V;
-U(~available,:) = -Inf;
-U = reshape(U,[opt.NAlt,opt.NCT,R]);
-missingTask = ~any(reshape(available,[opt.NAlt,opt.NCT]),1);
-shift = max(U,[],1);
-shift(:,missingTask,:) = 0;
-U = exp(U-shift);
-denominator = sum(U,1);
-denominator(:,missingTask,:) = 1;
-P = reshape(U./denominator,[opt.NAlt*opt.NCT,R]);
+P = choiceProbabilities(V,available,opt);
 panel = prod(P(chosen,:),1);
+overflow = isnan(panel);
+if any(overflow) && any(lognormal)
+    % A lognormal coefficient, or its product with a WTP, is beyond realmax in these
+    % draws and the utilities are 0*Inf or Inf-Inf. The other draws are left as they are.
+    VLimit = utilitiesAtLimit(X,base(:,overflow),bm*M,lognormal,W,mapping,heldAt);
+    PLimit = choiceProbabilities(VLimit,available,opt);
+    panelLimit = prod(PLimit(chosen,:),1);
+    % Only 0 and 1 are certain limits. With a tie in the overflowing attribute the
+    % smaller coefficients decide and are lost here: leave NaN, the point is rejected.
+    unsure = panelLimit > 0 & panelLimit < 1;
+    if ~isscalar(scaleDraw), unsure = unsure | ~(scaleDraw(overflow) > 1e-100); end % also NaN
+    panelLimit(unsure) = NaN;
+    panel(overflow) = panelLimit;
+end
 if nargout == 1, return; end
 Ss = zeros(size(Xs,2),R);
 Su = [];
@@ -115,4 +120,51 @@ else
         Sm(k:K:end,:) = M*A;
     end
 end
+% At its limit, 0 or 1, a panel probability does not react to the parameters. The scores
+% can overflow there also when the utilities do not.
+settled = (panel == 0 | panel == 1) & ~all(isfinite([S;Sm;Ss;Su]),1);
+if any(settled)
+    S(:,settled) = 0;
+    Sm(:,settled) = 0;
+    Ss(:,settled) = 0;
+    if ~isempty(Su), Su(settled) = 0; end
+end
+end
+
+function P = choiceProbabilities(V,available,opt)
+% Logit probabilities of the alternatives (rows) in every draw (columns).
+R = size(V,2);
+U = V;
+U(~available,:) = -Inf;
+U = reshape(U,[opt.NAlt,opt.NCT,R]);
+missingTask = ~any(reshape(available,[opt.NAlt,opt.NCT]),1);
+shift = max(U,[],1);
+shift(:,missingTask,:) = 0;
+U = exp(U-shift);
+denominator = sum(U,1);
+denominator(:,missingTask,:) = 1;
+P = reshape(U./denominator,[opt.NAlt*opt.NCT,R]);
+end
+
+function V = utilitiesAtLimit(X,base,fit,lognormal,W,mapping,heldAt)
+% Utilities of draws in which exp overflows, divided by a common factor per draw so
+% that the largest coefficient is 1e100. The coefficients keep their proportions,
+% computed in logs, and differences of this size give the same choice probabilities,
+% 0 or 1, as the utilities themselves. NaN in the parameters or draws stays NaN.
+[K,R] = size(base);
+a = reshape(base,[1,K,R]) + fit'; % one row, or one per alternative
+signs = ones(size(a));
+signs(:,~lognormal,:) = sign(a(:,~lognormal,:));
+logs = a;
+logs(:,~lognormal,:) = log(abs(a(:,~lognormal,:)));
+heldAt = heldAt(:)';
+held = ~isnan(heldAt);
+signs(:,held,:) = repmat(sign(heldAt(held)),[size(a,1),1,R]);
+logs(:,held,:) = repmat(log(abs(heldAt(held))),[size(a,1),1,R]);
+if W > 0
+    signs(:,1:K-W,:) = signs(:,1:K-W,:).*signs(:,mapping,:);
+    logs(:,1:K-W,:) = logs(:,1:K-W,:) + logs(:,mapping,:);
+end
+largest = max(max(logs,[],1),[],2);
+V = reshape(sum(X.*signs.*exp(logs-largest+log(1e100)),2),[size(X,1),R]);
 end

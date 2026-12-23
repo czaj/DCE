@@ -1071,6 +1071,12 @@ end
 %% Estimation
 
 
+% FunValCheck = 'on' would abort at the first trial point without a finite
+% likelihood; without it the optimizer rejects the point and shortens the step.
+OptimOpt.FunValCheck = 'off';
+global MXL_OPT_STATE %#ok<GVMIS,TLEV>
+if ~isstruct(MXL_OPT_STATE), MXL_OPT_STATE = struct(); end
+
 LLfun = @(B) LL_mxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,err_mtx,INPUT.W,EstimOpt,OptimOpt,B);
 
 Best = struct('LL',Inf);
@@ -1080,6 +1086,8 @@ for s = 1:size(b0Starts,2) % several starts only for probability masses
         disp(['Starting probability masses: ',num2str(1./(1+exp(-b0(NVar+1:end)')),'%8.3f')])
     end
 
+    MXL_OPT_STATE.at_start = true; % non-finite starting values are an error
+    MXL_OPT_STATE.n_rejected = 0;
     if EstimOpt.ConstVarActive == 0
     
         if EstimOpt.HessEstFix == 0
@@ -1112,6 +1120,8 @@ for s = 1:size(b0Starts,2) % several starts only for probability masses
     end
 
 
+    Results.RejectedEvaluations = MXL_OPT_STATE.n_rejected; % trial points without a finite likelihood
+    stopped = strcmp(MXL_OPT_STATE.last_status,'rejected');
     if NVarSpike > 0
         disp(['LL = ',num2str(-LL,'%.4f'),', probability masses: ',num2str(1./(1+exp(-Results.bhat(NVar+1:end)')),'%8.3f')])
         Best.Starts(s,:) = [1./(1+exp(-b0(NVar+1:end)')),-LL,Results.exitf,1./(1+exp(-Results.bhat(NVar+1:end)'))];
@@ -1120,6 +1130,7 @@ for s = 1:size(b0Starts,2) % several starts only for probability masses
         Best.LL = LL;
         Best.b0 = b0;
         Best.Results = Results;
+        Best.Stopped = stopped;
     end
 end
 Results = Best.Results;
@@ -1135,6 +1146,16 @@ end
 
 % save tmp1
 % return
+
+if ~isfinite(LL) || any(~isfinite(Results.g(:)))
+    error('MXL:NonFiniteSolution','The optimizer returned a point at which the MXL log-likelihood or its gradient is not finite.')
+end
+if Results.RejectedEvaluations > 0
+    cprintf(rgb('DarkOrange'),'WARNING: %d trial point(s) without a finite likelihood were rejected by the optimizer.\n',Results.RejectedEvaluations)
+    if Best.Stopped
+        cprintf(rgb('DarkOrange'),'WARNING: The optimizer stopped because its last steps had no finite likelihood - do not treat this solution as converged.\n')
+    end
+end
 
 Results.LL = -LL;
 Results.b0_old = b0;
