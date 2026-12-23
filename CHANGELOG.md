@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Tools/MXL: `Draws = 7` gives modified Latin hypercube draws (MLHS of
+  Hess, Train and Polak 2006, as in Biogeme): for each respondent and
+  dimension R equally spaced points with one uniform shift, in random order,
+  from respondent substreams of a stream seeded by `Seed1`. `DataCleanDCE`
+  accepts the new type (before, any type outside 1–6 silently became 6).
+  Documented in [DRAWS.md](DRAWS.md); tested in Tools'
+  `tests/test_dceQuasiDraws.m`.
 - Tools: `EstimOpt.HaltonShift = 1` randomizes Halton draws (`Draws` 3 or 4)
   by one seeded uniform shift per dimension, modulo 1, so fits with different
   `Seed1` use independent randomized Halton nets, as repeated-fit studies of

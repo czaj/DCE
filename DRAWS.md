@@ -154,6 +154,15 @@ which repeated-fit comparisons of simulation error need, as in Czajkowski and
 Budziński (2019). The default `HaltonShift = 0` keeps the plain sequence, so
 earlier Halton fits are unchanged; Sobol draws ignore the option.
 
+Modified Latin hypercube sampling (`Draws=7`, MLHS of Hess, Train and Polak
+2006, as in Biogeme) gives each respondent and dimension the R points
+(r-1+ξ)/R, r = 1..R, with one uniform shift ξ, in random order. Respondent
+position i uses substream i of a `mrg32k3a` stream seeded by `Seed1`, so the
+draws do not depend on NP or on block evaluation, and different seeds give
+independent draw sets. Skip, leap and `HaltonShift` do not apply. `Draws=2`
+(Latin hypercube through `lhsnorm`) differs: each point has its own position
+within its stratum, and it uses the global stream.
+
 Output retains R consecutive rows per respondent and the existing dimension
 order. Exact uniform endpoints become `eps/2` and `1-eps/2` before inverse-CDF
 transforms; interior points are unchanged. This keeps the first Sobol point

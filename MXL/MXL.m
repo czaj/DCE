@@ -121,6 +121,7 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	4 - Halton RR scrambled, 
 % o	5 - Sobol, 
 % o	6 - Sobol MAO scrambled
+% o	7 - modified Latin hypercube (MLHS, Hess, Train and Polak 2006; as in Biogeme)
 % �	NRep = 1024; Sobol default (1000 for other rules); specify no. of draws for numerical simulation
 % �	RealMin = by default 0, can be set to 1
 % �	NSdSim = 1e4; number of draws for simulating standard deviations
@@ -1760,6 +1761,8 @@ switch EstimOpt.Draws
     case 6
         Tail(14,2) = {[num2str(EstimOpt.NRep),' ','Sobol draws with random linear scramble and random digital shift (skip = ',num2str(EstimOpt.HaltonSkip),'; leap = ',num2str(EstimOpt.HaltonLeap),')']};
         Tail{14,2} = [Tail{14,2} '; layout = ' char(EstimOpt.SobolLayout)];
+    case 7
+        Tail(14,2) = {[num2str(EstimOpt.NRep),' ','modified Latin hypercube (MLHS) draws']};
 end
 
 Tail(15,2) = {OptimOpt.Algorithm;};
