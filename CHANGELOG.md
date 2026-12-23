@@ -9,6 +9,13 @@
   accepts the new type (before, any type outside 1–6 silently became 6).
   Documented in [DRAWS.md](DRAWS.md); tested in Tools'
   `tests/test_dceQuasiDraws.m`.
+- Tests: `test_mxl_memory` and `test_vce_demand` check the default draws
+  (Tools since 27.10.2026: a separate Sobol scramble for each respondent, skip
+  0) against new baselines computed with independent code. The historical checks
+  stay, with the old draws set explicitly: the published CH log-likelihood
+  -4793.8164 (case `CH_published`, also used by the `'estimate'` mode) and
+  the demand functions from before the block version. Tolerances and model code
+  are unchanged.
 - MXL: `EstimOpt.Spike` (0/1 for each attribute) estimates the share of
   respondents whose coefficient is exactly zero, or `EstimOpt.SpikeAt`, while
   the others follow the normal or lognormal distribution (zero-inflated

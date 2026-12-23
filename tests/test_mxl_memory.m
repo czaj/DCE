@@ -1,7 +1,12 @@
 function [report,raw] = test_mxl_memory(outDir,workers,mode,replicationRoot,caseNames,baselineDir)
 % Compare dd6f704 with working-tree LL_mxl on identical inputs and draws.
-% test_mxl_memory(outDir,[0 3],'compare') checks six cases, no optimizer.
+% test_mxl_memory(outDir,[0 3],'compare') checks seven cases, no optimizer.
 % test_mxl_memory(outDir,3,'estimate') re-estimates CH from published bhat.
+% CH and pooled use the default draws and are checked against the LL in
+% defaultDrawsLL below. CH_published sets the draws of the published estimates
+% explicitly (Sobol, NRep 1000, skip 1, one sequence for all respondents) and
+% must give the published LL; 'estimate' uses it too, because the published
+% estimates are an optimum on those draws only.
 % Optional replicationRoot and baselineDir keep all output outside the paper.
 global B_backup
 repo = fileparts(fileparts(mfilename('fullpath')));
@@ -11,7 +16,7 @@ if nargin < 3 || isempty(mode), mode = 'compare'; end
 if nargin < 4, replicationRoot = []; end
 if nargin < 5 || isempty(caseNames)
     caseNames = {'demo_pref_diag','demo_pref_full','demo_wtp_diag',...
-        'demo_wtp_full','CH','pooled'};
+        'demo_wtp_full','CH','CH_published','pooled'};
 end
 if nargin < 6 || isempty(baselineDir), baselineDir = fullfile(outDir,'baseline'); end
 if ischar(caseNames) || isstring(caseNames), caseNames = cellstr(caseNames); end
@@ -44,7 +49,7 @@ if strcmp(mode,'estimate')
         pool = parpool('Processes',workers);
         closePool = onCleanup(@() deletePool(pool));
     end
-    C = mxl_memory_case('CH',replicationRoot);
+    C = mxl_memory_case('CH_published',replicationRoot);
     oldDir = cd(outDir);
     restoreDir = onCleanup(@() cd(oldDir));
     E = C.EstimOpt;
@@ -157,13 +162,28 @@ for nWorkers = workers(:)'
         assert(max(abs(f0-v0)) <= 1e-8*max(1,max(abs(f0))) &&...
             max(abs(f1-v1)) <= 1e-8*max(1,max(abs(f1))),...
             'Value-only and gradient branches differ: %s',C.Name);
-        if strcmp(C.Name,'CH')
+        if strcmp(C.Name,'CH_published')
             assert(abs(LL0-(-4793.8164)) <= 5e-5,...
                 'CH likelihood does not match published -4793.8164.');
+        elseif ismember(C.Name,{'CH','pooled'})
+            assert(abs(LL0-defaultDrawsLL(C.Name)) <= 5e-5,...
+                '%s likelihood does not match the baseline for the default draws.',C.Name);
         end
     end
     testSupplemental(outDir,nWorkers);
     if nWorkers > 0, clear closePool; end
+end
+end
+
+function LL = defaultDrawsLL(name)
+% LL at the published parameters with the default draws since Tools d4510b6
+% (27.10.2026): scrambled Sobol, a separate scramble for each respondent, skip 0,
+% NRep 1000, Seed1 179424673. Computed on 23.12.2026 with code independent of
+% LL_mxl and dceQuasiDraws (draws from sobolset and scramble, a loop over
+% respondents); it agreed with LL_mxl to 1.2e-14 for each respondent.
+switch name
+    case 'CH',     LL = -5081.4494922691;
+    case 'pooled', LL = -80740.2112906650;
 end
 end
 

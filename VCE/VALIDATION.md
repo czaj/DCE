@@ -114,7 +114,7 @@ maxNumCompThreads(2);
 test_vce_memory('output/checks','baseline',3);
 test_vce_gpu('output/checks/vce.mat','output/gpu'); % supported NVIDIA device
 test_vce_estimators('output/public');
-test_vce_demand('baseline','output/demand');
+test_vce_demand('baseline','output/demand'); % the baseline at its own draws, the default draws at stored values
 test_vce_routing;
 test_mdcev_mmdcev;
 ```
