@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- LCMXL with `Dist = 2` (`max(b,0)`) works with quasi-random draws, the default
+  included. Before, it stopped before the estimation with a size mismatch,
+  because only `Dist < 2` was transformed to normal draws; it worked only with
+  `Draws = 1`. `Draws = 2` (LHS) works in LCMXL for any `Dist`; before, the draws
+  were reshaped to the wrong number of columns and it always stopped.
+- GMXL accepts `HessEstFix = 5` (central differences of the analytical
+  gradient) and changes 4 to 3 (numerical Hessian) with a warning, as LCMXL does;
+  5 also becomes 3 if the gradient is numerical. HLC, which has no analytical
+  gradient, changes 4 and 5 to 3 with a warning. Before, both models stopped
+  after the estimation with `Unrecognized field name "hess"` and returned
+  nothing. Results of settings that worked are identical. Regression test:
+  `tests/test_draws_hessian_options.m` (likelihood, gradient and Hessians against
+  independent computations; fails on the previous code).
 - Tools/MXL: `Draws = 7` gives modified Latin hypercube draws (MLHS of
   Hess, Train and Polak 2006, as in Biogeme): for each respondent and
   dimension R equally spaced points with one uniform shift, in random order,

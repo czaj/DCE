@@ -459,13 +459,13 @@ if EstimOpt.Draws == 1
 elseif EstimOpt.Draws == 2 % LHS
     cprintf('*blue','Latin Hypercube Sampling '); cprintf('Draws \n');
     err_mtx = lhsnorm(zeros((EstimOpt.NClass*EstimOpt.NVarA)*EstimOpt.NP,1),diag(ones((EstimOpt.NClass*EstimOpt.NVarA)*EstimOpt.NP,1)),EstimOpt.NRep);
-    err_mtx = reshape(err_mtx,[EstimOpt.NRep*EstimOpt.NP,EstimOpt.NVarA+1]);
+    err_mtx = reshape(err_mtx,[EstimOpt.NRep*EstimOpt.NP,EstimOpt.NClass*EstimOpt.NVarA]);
 elseif EstimOpt.Draws >= 3 % Quasi random Draws
     fprintf('QMC draws (type %d; skip = %g; leap = %g)\n',EstimOpt.Draws,EstimOpt.HaltonSkip,EstimOpt.HaltonLeap);
     err_mtx = dceQuasiDraws(EstimOpt,EstimOpt.NClass*EstimOpt.NVarA);
 
     if EstimOpt.NP*EstimOpt.NRep < 3e+7
-        err_mtx(:,EstimOpt.Dist < 3) = icdf('Normal',err_mtx(:,EstimOpt.Dist < 2),0,1); %to be cut down later
+        err_mtx(:,EstimOpt.Dist < 3) = icdf('Normal',err_mtx(:,EstimOpt.Dist < 3),0,1); %to be cut down later
     else % this is for very large number of Draws * variables
         for i = 1:EstimOpt.NClass*EstimOpt.NVarA
             if EstimOpt.Dist(i) < 3

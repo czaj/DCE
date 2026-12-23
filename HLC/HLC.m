@@ -58,7 +58,7 @@ function Results = HLC(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	1 - use jacobian-based (BHHH) Hessian,
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian,
-% o	4 - use analytical Hessian
+% o	4, 5 - analytical Hessian, central differences of the analytical gradient: not available for HLC, changed to 3
 %
 % After estimation Results.diagnostics holds the quality checks of the
 % covariance matrix: the median SE(BHHH)/SE(H), the smallest eigenvalue of
@@ -678,6 +678,8 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
             cprintf('*Black','ex-post calculated numerically \n')
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
+        case 5
+            cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -700,6 +702,8 @@ else
             cprintf('*Black','ex-post calculated numerically \n')
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
+        case 5
+            cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
     end
 end
 
@@ -740,6 +744,10 @@ elseif EstimOpt.HessEstFix == 2
 elseif EstimOpt.HessEstFix == 3
     % the numerical Hessian goes into Results.hess; assigning it to
     % Results.jacobian left Results.hess unset and failed below
+    Results.hess = hessian(@(B) sum(INPUT.W.*LL_hlc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat);
+elseif EstimOpt.HessEstFix == 4 || EstimOpt.HessEstFix == 5
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from %d to 3 - analytical gradient and Hessian not available for HLC \n',EstimOpt.HessEstFix)
+    EstimOpt.HessEstFix = 3;
     Results.hess = hessian(@(B) sum(INPUT.W.*LL_hlc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat);
 end
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
