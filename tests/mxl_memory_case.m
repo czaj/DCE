@@ -1,6 +1,8 @@
 function C = mxl_memory_case(name,replicationRoot)
 % Shared input for correctness checks and allocation benchmarks.
-% Names: demo_pref_diag, demo_pref_full, demo_wtp_diag, demo_wtp_full, CH, pooled.
+% Names: demo_pref_diag, demo_pref_full, demo_wtp_diag, demo_wtp_full, CH, pooled,
+% CH_published. CH and pooled take the default draws of the toolbox; CH_published
+% sets the draws of the published estimates (the defaults until 27.10.2026).
 repo = fileparts(fileparts(mfilename('fullpath')));
 if nargin < 2 || isempty(replicationRoot)
     replicationRoot = fullfile(fileparts(fileparts(fileparts(repo))),...
@@ -52,12 +54,12 @@ if startsWith(name,'demo_')
             -.2353464620237843;.3358189295279997;.8981782979719334];
     end
 else
-    assert(ismember(name,{'CH','pooled'}),'Unknown forest case: %s',name);
+    assert(ismember(name,{'CH','CH_published','pooled'}),'Unknown forest case: %s',name);
     addpath(fullfile(replicationRoot,'code'));
     DATA = load_forest_data(fullfile(replicationRoot,'data','forest_dce_data.mat'));
     S = load(fullfile(replicationRoot,'results','published','estimates_published.mat'),'PUB');
     filter = DATA.estim_sample;
-    if strcmp(name,'CH')
+    if startsWith(name,'CH')
         filter = filter & DATA.country_model == "CH";
         C.Published = S.PUB.CH.MXL;
         expectedNP = 644;
@@ -73,6 +75,13 @@ else
     E.NAlt = 3;
     E.NP = numel(INPUT.Y)/(E.NCT*E.NAlt);
     E.Display = 0;
+    if strcmp(name,'CH_published')
+        E.Draws = 6;
+        E.HaltonSkip = 1;
+        E.HaltonLeap = 0;
+        E.SobolLayout = 'global';
+        E.Seed1 = 179424673;
+    end
     [INPUT,C.Results,E,C.OptimOpt] = DataCleanDCE(INPUT,E);
     assert(E.NP == expectedNP,'Unexpected estimation sample: %s',name);
     E.FullCov = 1;
