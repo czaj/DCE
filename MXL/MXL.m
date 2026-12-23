@@ -30,7 +30,7 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	0 - normal
 % o	1 - lognormal
 % o	2 - spike
-% o	3 - Triangular
+% o	3 - Triangular          (mode, upper end; the lower end is EstimOpt.Triang = 0, one value or one for each such attribute)
 % o	4 - Weibull             (lambda - scale, k - shape)         (lambda>0 & k>0)        support x: [0,+infty) 
 % o	5 - Sinh-Arcsinh
 % o	6 - Johnson Sb
@@ -38,12 +38,14 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o 9 - Uni-Log/Reciprocal  (a - lower bond, b - upper bond)    (0<a<b)                 support x: [a,b]
 % o 10 - Pareto             (xm - scale, alpha - shape)         (xm>0 & alpha>0)        support x: [xm,+infty)
 % o 11 - Lomax              (alpha - shape, lambda - scale)     (alpha>0 & lambda>0)    support x: [0,+infty)
-% o 12 - Logistic           (mi - location, s - scale)          (s>0)                   support x: (-infty,+infty)
+% o 12 - Logistic           (mi - location, s - scale)          (mi>0 & s>0)             support x: (-infty,+infty)
 % o 13 - Log-Logistic       (alpha - scale, beta - shape)       (alpha>0 & beta>0)      support x: [0,+infty)
-% o 14 - Gumbel             (mi - location, beta - scale)       (beta>0)                support x: (-infty,+infty)
-% o 15 - Cauchy             (x0 - location, gamma - scale)      (gamma>0)               support x: (-infty,+infty)
+% o 14 - Gumbel             (mi - location, beta - scale)       (mi>0 & beta>0)          support x: (-infty,+infty)
+% o 15 - Cauchy             (x0 - location, gamma - scale)      (x0>0 & gamma>0)         support x: (-infty,+infty)
 % o 16 - Rayleigh           (sigma - scale)                     (sigma>0)               support x: [0,+infty)
-% o 17 - Exponential        (lambda - scale)                    (lambda>0)              support x: [0,+infty)
+% o 17 - Exponential        (lambda - rate)                     (lambda>0)              support x: [0,+infty)
+%   bhat has the logarithms of the parameters of 3, 4 and 9-17 (for 3 of mode-Triang and upper end-mode), so a location in 12, 14 and 15 is always positive
+%   16 and 17 do not use their second parameter: fix it with BActive = 0, or the default HessEstFix = 0 and 3 give no standard errors
 %
 % Estimated probability mass at a point (zero-inflated coefficients):
 % Spike = zeros(1,NVarA); set to 1 for each attribute whose coefficient equals
@@ -300,7 +302,7 @@ else
         error('Incorrect no. of random parameters'' distributions provided')
     end
 end
-if isfield(EstimOpt,'Triang') == 0 || length(EstimOpt.Triang) ~= sum(EstimOpt.Dist == 3,2) % Needed only if any parameter has triangular distribution
+if isfield(EstimOpt,'Triang') == 0 || ~any(length(EstimOpt.Triang) == [1,sum(EstimOpt.Dist == 3,2)]) % Needed only if any parameter has triangular distribution
     EstimOpt.Triang = zeros(1,sum(EstimOpt.Dist == 3,2));
 elseif length(EstimOpt.Triang) == 1
     EstimOpt.Triang = EstimOpt.Triang*ones(1,sum(EstimOpt.Dist == 3,2));
@@ -468,7 +470,7 @@ if EstimOpt.FullCov == 0
         
         if sum(EstimOpt.Dist == 3) > 0 % Triangular
             indx = find(EstimOpt.Dist == 3);
-            b0([indx;indx+NVarA]) = [log(b0(indx) - EstimOpt.Triang');log(b0(indx) - EstimOpt.Triang')];
+            b0([indx,indx+NVarA]) = [log(b0(indx) - EstimOpt.Triang');log(b0(indx) - EstimOpt.Triang')];
         end
         
         if sum(EstimOpt.Dist == 4) > 0 % Weibull
@@ -828,7 +830,7 @@ end
 % end
 
 
-if (any(EstimOpt.Dist > 1) && ~any(EstimOpt.Dist == 4))  && ~any(EstimOpt.Dist == 9)  && ~any(EstimOpt.Dist == 10) && ~any(EstimOpt.Dist == 11) && ~any(EstimOpt.Dist == 12) && ~any(EstimOpt.Dist == 13) && ~any(EstimOpt.Dist == 14) && ~any(EstimOpt.Dist == 15) && ~any(EstimOpt.Dist == 16) && ~any(EstimOpt.Dist == 17) && EstimOpt.NumGrad == 0
+if any(EstimOpt.Dist > 1 & ~ismember(EstimOpt.Dist,[4 9:17])) && EstimOpt.NumGrad == 0 % one such coefficient is enough
     EstimOpt.NumGrad = 1;
     OptimOpt.GradObj = 'off';
     cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied gradient off - analytical gradient available for normally, lognormally, Weibull, Uni-Log (Reciprocal), Pareto, Lomax, Logistic, Log-Logistic, Gumbel, Cauchy, Rayleigh or Exponential distributed parameters only \n')
@@ -1190,7 +1192,7 @@ elseif EstimOpt.HessEstFix == 4
     [Results.LLdetailed,~,Results.hess] = LLfun2(Results.bhat);
     % no weighting?
 elseif EstimOpt.HessEstFix == 5
-    if ~isempty(EstimOpt.ExpB) || (any(EstimOpt.Dist > 1) && ~any(ismember(EstimOpt.Dist,[4 9:17])))
+    if ~isempty(EstimOpt.ExpB) || any(EstimOpt.Dist > 1 & ~ismember(EstimOpt.Dist,[4 9:17]))
         cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - analytical gradient not available for this specification \n')
         EstimOpt.HessEstFix = 3;
         Results.LLdetailed = LLfun2(Results.bhat);

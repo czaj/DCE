@@ -309,6 +309,7 @@ else
     
     VC = tril(ones(NVarA));
     VC(VC == 1) = b0v;
+    VClength = sqrt(sum(VC(Dist == 4 | (Dist >= 9 & Dist <= 17),:).^2,2)); % for the gradient
     
     if any(Dist >= 3 & Dist <= 5 | Dist == 9 | Dist == 10 | Dist == 11 | Dist == 12 | Dist == 13 | Dist == 14 | Dist == 15 | Dist == 16 | Dist == 17)
         tmp = sqrt(sum(VC(Dist >= 3 & Dist <= 5 | Dist == 9 | Dist == 10 | Dist == 11 | Dist == 12 | Dist == 13 | Dist == 14 | Dist == 15 | Dist == 16 | Dist == 17,:).^2,2));
@@ -417,6 +418,17 @@ else
     
 end
 %% Transformations for other distributions
+otherDist = Dist == 4 | (Dist >= 9 & Dist <= 17); % the gradient needs the derivatives of these transformations
+if nargout == 2 && any(otherDist)
+    zOther = reshape(b_mtx(otherDist,:),[],NRep,NP); % standard normal, b0a = 0 and unit variance
+    if FullCov == 0
+        thetaB = b0(NVarA+1:2*NVarA);
+    else
+        thetaB = b0(NVarA+DiagIndex(:));
+        VCother = VC(tril(true(NVarA)));
+        VCother(~otherDist(indx1)) = 0;
+    end
+end
 if sum(Dist == 1) > 0 % Log-normal
     b_mtx(Dist == 1,:) = exp(b_mtx(Dist == 1,:));
 end
@@ -426,6 +438,7 @@ end
 if sum(Dist == 3) > 0 % Triangular
     tmp = normcdf(b_mtx(Dist == 3,:));
     Triang = Triang(ones(NRep*NP,1),:)';
+    b0triang_b = b0triang_b(:,ones(1,NRep*NP)); % one column per draw, as Triang: indexed below
     Ftriang = (b0triang_c - Triang)./(b0triang_b - Triang);
     bmtx_triang = zeros(size(tmp));
     tmp2 = (b0triang_b - Triang).*(b0triang_c - Triang);
@@ -438,12 +451,6 @@ end
 if sum(Dist == 4) > 0 % Weibull
     tmpWeib = -log(1-normcdf(b_mtx(Dist == 4,:)));
     b_mtx(Dist == 4,:) = b0weibA.*(tmpWeib.^b0weibB);   % inverse CDF function
-    
-    if EstimOpt.NumGrad == 0
-        tmpWeib = reshape(tmpWeib, [], NRep, NP);
-    end
-else
-    tmpWeib = double.empty(0, 0, NP); % initialize variable for parfor loop (even thoough it is not used)
 end
 if sum(Dist >= 5) > 0 % Johnson
     if sum(Dist == 5) > 0 % Sinh-Arcsinh
@@ -465,91 +472,46 @@ end
 if sum(Dist == 9) > 0 % Uni-Log
     tmpUniLog = normcdf(b_mtx(Dist == 9,:));
     b_mtx(Dist == 9,:) = exp(log(b0UniLogA)+tmpUniLog.*(log(b0UniLogB)-log(b0UniLogA)));   % inverse CDF function (dziala)
-    if EstimOpt.NumGrad == 0
-        tmpUniLog = reshape(tmpUniLog, [], NRep, NP);
-    end
-else
-    tmpUniLog = double.empty(0, 0, NP); % initialize variable for parfor loop (even thoough it is not used)
 end
 
 if sum(Dist == 10) > 0 % Pareto
     tmpPareto = normcdf(b_mtx(Dist == 10,:));
     b_mtx(Dist == 10,:) = b0ParetoA./((1-tmpPareto).^(1./b0ParetoB));   % inverse CDF function
-    if EstimOpt.NumGrad == 0
-        tmpPareto = reshape(tmpPareto, [], NRep, NP);
-    end
-else
-    tmpPareto = double.empty(0, 0, NP); % initialize variable for parfor loop (even thoough it is not used)
 end
 
 if sum(Dist == 11) > 0 % Lomax
     tmpLomax = normcdf(b_mtx(Dist == 11,:));
     b_mtx(Dist == 11,:) = b0LomaxB.*(((1./(1-tmpLomax)).^(1./b0LomaxA))-1);   % inverse CDF function
-    if EstimOpt.NumGrad == 0
-        tmpLomax = reshape(tmpLomax, [], NRep, NP);
-    end
-else
-    tmpLomax = double.empty(0, 0, NP); % initialize variable for parfor loop (even thoough it is not used)
 end
 
 if sum(Dist == 12) > 0 % Logistic
     tmpLog = normcdf(b_mtx(Dist == 12,:));
     b_mtx(Dist == 12,:) = b0LogA+b0LogB.*log(tmpLog./(1-tmpLog));   % inverse CDF function
-    if EstimOpt.NumGrad == 0
-        tmpLog = reshape(tmpLog, [], NRep, NP);
-    end
-else
-    tmpLog = double.empty(0, 0, NP); % initialize variable for parfor loop (even thoough it is not used)
 end
 
 if sum(Dist == 13) > 0 % Log-Logistic
     tmpLogL = normcdf(b_mtx(Dist == 13,:));
     b_mtx(Dist == 13,:) = b0LogLA.*(1./((1./tmpLogL)-1)).^(1./b0LogLB);   % inverse CDF function
-    if EstimOpt.NumGrad == 0
-        tmpLogL = reshape(tmpLogL, [], NRep, NP);
-    end
-else
-    tmpLogL = double.empty(0, 0, NP); % initialize variable for parfor loop (even thoough it is not used)
 end
 
 if sum(Dist == 14) > 0 % Gumbel
     tmpGum = normcdf(b_mtx(Dist == 14,:));
     b_mtx(Dist == 14,:) = b0GumA+b0GumB.*log(1./log(1./tmpGum));   % inverse CDF function
-    if EstimOpt.NumGrad == 0
-        tmpGum = reshape(tmpGum, [], NRep, NP);
-    end
-else
-    tmpGum = double.empty(0, 0, NP); % initialize variable for parfor loop (even thoough it is not used)
 end
 
 if sum(Dist == 15) > 0 % Cauchy
     tmpCauc = normcdf(b_mtx(Dist == 15,:));
     b_mtx(Dist == 15,:) = b0CaucA+b0CaucB.*tan(pi.*(tmpCauc-1/2));   % inverse CDF function
-    if EstimOpt.NumGrad == 0
-        tmpCauc = reshape(tmpCauc, [], NRep, NP);
-    end
-else
-    tmpCauc = double.empty(0, 0, NP); % initialize variable for parfor loop (even thoough it is not used)
 end
 
 if sum(Dist == 16) > 0 % Rayleigh
     tmpRay = normcdf(b_mtx(Dist == 16,:));
     b_mtx(Dist == 16,:) = (2.*(b0RayA.^2).*log(1./(1-tmpRay))).^(1/2);   % inverse CDF function
-    if EstimOpt.NumGrad == 0
-        tmpRay = reshape(tmpRay, [], NRep, NP);
-    end
-else
-    tmpRay = double.empty(0, 0, NP); % initialize variable for parfor loop (even thoough it is not used)
 end
 
 if sum(Dist == 17) > 0 % Exponential
     tmpExp = normcdf(b_mtx(Dist == 17,:));
     b_mtx(Dist == 17,:) = (log(1./(1-tmpExp))).*(1./b0ExpA);   % inverse CDF function
-    if EstimOpt.NumGrad == 0
-        tmpExp = reshape(tmpExp, [], NRep, NP);
-    end
-else
-    tmpExp = double.empty(0, 0, NP); % initialize variable for parfor loop (even thoough it is not used)
 end
 
 if WTP_space > 0
@@ -916,113 +878,35 @@ elseif nargout == 2 %% function value + gradient
                 end
             end
             
+            if any(otherDist) % derivatives of the coefficients that are not normal or lognormal
+                if WTP_space > 0
+                    bOther = b_mtx_grad_n(otherDist,:);
+                else
+                    bOther = b_mtx_n(otherDist,:);
+                end
+                [dA,dB,dZ] = mxl_dist_derivatives(Dist(otherDist),b0(otherDist),thetaB(otherDist),zOther(:,:,n),bOther);
+            end
             if FullCov == 0
                 sumVC2tmp = sumFsqueezed.*VC2(:,:,n);  % NVarA x NRep
-                gtmp = -mean([sumFsqueezed.*U_prod;sumVC2tmp.*U_prod],2)./p0(n);
-                sumFtmp1 = ones(NVarA, NRep);
-                sumVC2tmp2 = ones(NVarA, NRep);
-                
-                % check which attributes has normal/lognormal or weibull distribution
-                normDist = logical(sum([Dist == 0; Dist == 1], 1));
-                weibDist = (Dist == 4);
-                UniLogDist = (Dist == 9);
-                ParetoDist = (Dist == 10);
-                LomaxDist = (Dist == 11);
-                LogDist = (Dist == 12);
-                LogLDist = (Dist == 13);
-                GumDist = (Dist == 14);
-                CaucDist = (Dist == 15);
-                RayDist = (Dist == 16);
-                ExpDist = (Dist == 17);
-                IfDist = (Dist == 4 | Dist == 9 | Dist == 10 | Dist == 11 | Dist == 12 | Dist == 13 | Dist == 14 | Dist == 15 | Dist == 16 | Dist == 17);
-                
-                % calculations for gradient columns for normal and lognormal distributions
-                if any(normDist ~= 0)
-                    sumFtmp1(normDist, :) = sumFsqueezed(normDist, :);
-                    sumVC2tmp2(normDist, :) = ...
-                        sumFsqueezed(normDist, :).*VC2(normDist,:,n);  % NVarA x NRep
+                if any(otherDist)
+                    sumVC2tmp(otherDist,:) = sumFsqueezed(otherDist,:).*dB;
                 end
-                
-                % calculations for gradient columns for Weibull distr.
-                if any(weibDist ~= 0)
-                    tmpWeib_n = tmpWeib(:, :, n);
-                    sumFtmp1(weibDist, :) = sumFsqueezed(weibDist, :).*b0weibA.*tmpWeib_n.^b0weibB;
-                    sumVC2tmp2(weibDist, :) = ...
-                        sumFsqueezed(weibDist, :).*(-b_mtx_n(Dist == 4,:).*b0weibA.*b0weibB.*log(tmpWeib_n).*tmpWeib_n.^(b0weibB)); 
-                end                
-                
-                if any(UniLogDist ~= 0)
-                    tmpUniLog_n = tmpUniLog(:, :, n);
-                    sumFtmp1(UniLogDist, :) = sumFsqueezed(UniLogDist, :).*(1-tmpUniLog_n).*(b0UniLogB.^tmpUniLog_n).*(b0UniLogA.^(1-tmpUniLog_n));
-                    sumVC2tmp2(UniLogDist, :) = ...
-                        sumFsqueezed(UniLogDist, :).*(b_mtx_n(Dist == 9,:)).*tmpUniLog_n.*(b0UniLogA.^(1-tmpUniLog_n)).*(b0UniLogB.^tmpUniLog_n);
-                end
-                                
-                if any(ParetoDist ~= 0)
-                    tmpPareto_n = tmpPareto(:, :, n);
-                    sumFtmp1(ParetoDist, :) = sumFsqueezed(ParetoDist, :).*b0ParetoA.*(1./((1-tmpPareto_n).^(1./b0ParetoB)));
-                    sumVC2tmp2(ParetoDist, :) = ...
-                        sumFsqueezed(ParetoDist, :).*(b_mtx_n(Dist == 10,:)).*b0ParetoA.*(1./b0ParetoB).*log(1-tmpPareto_n).*(1./((1-tmpPareto_n).^(1./b0ParetoB)));
-                end
-                
-                if any(LomaxDist ~= 0)
-                    tmpLomax_n = tmpLomax(:, :, n);
-                    sumFtmp1(LomaxDist, :) = sumFsqueezed(LomaxDist, :).*(-b0LomaxB./b0LomaxA).*log(1./(1-tmpLomax_n)).*((1./(1-tmpLomax_n)).^(1./b0LomaxA));
-                    sumVC2tmp2(LomaxDist, :) = ...
-                        sumFsqueezed(LomaxDist, :).*(b_mtx_n(Dist == 11,:)).*b0LomaxB.*(((1./(1-tmpLomax_n)).^(1./b0LomaxA))-1);
-                end
-                
-                if any(LogDist ~= 0)
-                    tmpLog_n = tmpLog(:, :, n);
-                    sumFtmp1(LogDist, :) = sumFsqueezed(LogDist, :).*b0LogA;
-                    sumVC2tmp2(LogDist, :) = ...
-                        sumFsqueezed(LogDist, :).*(b_mtx_n(Dist == 12,:)).*(b0LogB).*log(tmpLog_n./(1-tmpLog_n));
-                end
-                
-                if any(LogLDist ~= 0)
-                    tmpLogL_n = tmpLogL(:, :, n);
-                    sumFtmp1(LogLDist, :) = sumFsqueezed(LogLDist, :).*b0LogLA.*((1./((1./tmpLogL_n)-1)).^(1./b0LogLB));
-                    sumVC2tmp2(LogLDist, :) = ...
-                        sumFsqueezed(LogLDist, :).*(b_mtx_n(Dist == 13,:)).*(-1).*b0LogLA.*(1./b0LogLB).*log(1./((1./tmpLogL_n)-1)).*((1./((1./tmpLogL_n)-1)).^(1./b0LogLB)); 
-                end
-
-                if any(GumDist ~= 0)
-                    tmpGum_n = tmpGum(:, :, n);
-                    sumFtmp1(GumDist, :) = sumFsqueezed(GumDist, :).*b0GumA;
-                    sumVC2tmp2(GumDist, :) = ...
-                        sumFsqueezed(GumDist, :).*(b_mtx_n(Dist == 14,:)).*b0GumB.*log(1./log(1./tmpGum_n)); 
-                end 
-                
-                if any(CaucDist ~= 0)
-                    tmpCauc_n = tmpCauc(:, :, n);
-                    sumFtmp1(CaucDist, :) = sumFsqueezed(CaucDist, :).*b0CaucA;
-                    sumVC2tmp2(CaucDist, :) = ...
-                        sumFsqueezed(CaucDist, :).*(b_mtx_n(Dist == 15,:)).*(-1).*b0CaucB.*(1./(tan(pi.*tmpCauc_n)));
-                        %sumFsqueezed(CaucDist, :).*(b_mtx_n(Dist == 15,:)).*b0CaucB.*tan(pi.*tmpCauc_n-pi./2);
-                end
-                
-                if any(RayDist ~= 0)
-                    tmpRay_n = tmpRay(:, :, n);
-                    sumFtmp1(RayDist, :) = sumFsqueezed(RayDist, :).*((2.*(b0RayA.^2).*log(1./(1-tmpRay_n))).^(1/2));
-                    sumVC2tmp2(RayDist, :) = ...
-                        sumFsqueezed(RayDist, :).*(b_mtx_n(Dist == 16,:)).*0;
-                end
-                
-                if any(ExpDist ~= 0)
-                    tmpExp_n = tmpExp(:, :, n);
-                    sumFtmp1(ExpDist, :) = sumFsqueezed(ExpDist, :).*(-1).*(1./b0ExpA).*log(1./(1-tmpExp_n));
-                    sumVC2tmp2(ExpDist, :) = ...
-                        sumFsqueezed(ExpDist, :).*(b_mtx_n(Dist == 17,:)).*0;
-                end
-
-                
-                gtmp2 = -mean([sumFtmp1.*U_prod;sumVC2tmp2.*U_prod],2)./p0(n);
-                gtmp(IfDist,:) = gtmp2(IfDist,:);
-                
             else % FullCov = 1
-                sumVC2tmp = sumFsqueezed(indx1,:).*VC2f(indx2,:,n);
-                gtmp = -mean([sumFsqueezed.*U_prod;sumVC2tmp.*U_prod],2)./p0(n);
+                if any(otherDist) % row of VC divided by its length: dz/dVC = (err - z*VC)/length
+                    sumFz = sumFsqueezed;
+                    sumFz(otherDist,:) = sumFz(otherDist,:).*dZ./VClength;
+                    z_n = zeros(NVarA,NRep);
+                    z_n(otherDist,:) = zOther(:,:,n);
+                    sumVC2tmp = sumFz(indx1,:).*(VC2f(indx2,:,n) - z_n(indx1,:).*VCother);
+                    sumVC2tmp(DiagIndex(otherDist),:) = sumFsqueezed(otherDist,:).*dB; % second parameters
+                else
+                    sumVC2tmp = sumFsqueezed(indx1,:).*VC2f(indx2,:,n);
+                end
             end
+            if any(otherDist)
+                sumFsqueezed(otherDist,:) = sumFsqueezed(otherDist,:).*dA;
+            end
+            gtmp = -mean([sumFsqueezed.*U_prod;sumVC2tmp.*U_prod],2)./p0(n);
             if NVarS > 0
                 gtmp = [gtmp;-mean(FScale.*U_prod,2)./p0(n)];
             end
@@ -1245,12 +1129,23 @@ elseif nargout == 2 %% function value + gradient
                     F2 = pX(YYy_n(YnanInd) == 1,:,:) - X_hat2;
                 else
                     if mCT == 0
-                        pX = zeros(NCTMiss(n)*NAltMiss(n),WTP_space,NRep);
+                        pX = zeros(sum(YnanInd),WTP_space,NRep);
                         for i = 1:WTP_space
                             pX(:,i,:) = XXa_n(YnanInd,NVarA-WTP_space+i) + XXa_n(YnanInd,WTP_matrix == NVarA-WTP_space+i)*b_mtx_grad_n(WTP_matrix == NVarA-WTP_space+i,:);
                         end
-                        X_hat2 = sum(reshape(U_prob.*pX,[NAltMiss(n),NCTMiss(n),WTP_space,NRep]),1);
-                        F2 = pX(YYy_n(YnanInd) == 1,:,:) - reshape(X_hat2,[NCTMiss(n),WTP_space,NRep]);
+                        TaskSize = NAltMissInd(MissingCT(:,n) == 0,n);
+                        if all(TaskSize == TaskSize(1))
+                            X_hat2 = sum(reshape(U_prob.*pX,[NAltMiss(n),NCTMiss(n),WTP_space,NRep]),1);
+                            X_hat2 = reshape(X_hat2,[NCTMiss(n),WTP_space,NRep]);
+                        else % choice tasks with different numbers of alternatives
+                            X_hat2 = zeros(NCTMiss(n),WTP_space,NRep);
+                            LastRow = cumsum(TaskSize);
+                            for t = 1:NCTMiss(n)
+                                TaskRows = LastRow(t)-TaskSize(t)+1:LastRow(t);
+                                X_hat2(t,:,:) = sum(U_prob(TaskRows,:,:).*pX(TaskRows,:,:),1);
+                            end
+                        end
+                        F2 = pX(YYy_n(YnanInd) == 1,:,:) - X_hat2;
                     else
                         F2 = pX(YYy_n(YnanInd) == 1,:,:) - X_hat2;
                     end
@@ -1286,113 +1181,35 @@ elseif nargout == 2 %% function value + gradient
                 end
             end
             
+            if any(otherDist) % derivatives of the coefficients that are not normal or lognormal
+                if WTP_space > 0
+                    bOther = b_mtx_grad_n(otherDist,:);
+                else
+                    bOther = b_mtx_n(otherDist,:);
+                end
+                [dA,dB,dZ] = mxl_dist_derivatives(Dist(otherDist),b0(otherDist),thetaB(otherDist),zOther(:,:,n),bOther);
+            end
             if FullCov == 0
                 sumVC2tmp = sumFsqueezed.*VC2(:,:,n);  % NVarA x NRep
-                gtmp = -mean([sumFsqueezed.*U_prod;sumVC2tmp.*U_prod],2)./p0(n);
-                sumFtmp1 = ones(NVarA, NRep);
-                sumVC2tmp2 = ones(NVarA, NRep);
-                
-                % check which attributes has normal/lognormal or weibull distribution
-                normDist = logical(sum([Dist == 0; Dist == 1], 1));
-                weibDist = (Dist == 4);
-                UniLogDist = (Dist == 9);
-                ParetoDist = (Dist == 10);
-                LomaxDist = (Dist == 11);
-                LogDist = (Dist == 12);
-                LogLDist = (Dist == 13);
-                GumDist = (Dist == 14);
-                CaucDist = (Dist == 15);
-                RayDist = (Dist == 16);
-                ExpDist = (Dist == 17);
-                IfDist = (Dist == 4 | Dist == 9 | Dist == 10 | Dist == 11 | Dist == 12 | Dist == 13 | Dist == 14 | Dist == 15 | Dist == 16 | Dist == 17);
-                
-                % calculations for gradient columns for normal and lognormal distributions
-                if any(normDist ~= 0)
-                    sumFtmp1(normDist, :) = sumFsqueezed(normDist, :);
-                    sumVC2tmp2(normDist, :) = ...
-                        sumFsqueezed(normDist, :).*VC2(normDist,:,n);  % NVarA x NRep
+                if any(otherDist)
+                    sumVC2tmp(otherDist,:) = sumFsqueezed(otherDist,:).*dB;
                 end
-                
-                % calculations for gradient columns for Weibull distr.
-                if any(weibDist ~= 0)
-                    tmpWeib_n = tmpWeib(:, :, n);
-                    sumFtmp1(weibDist, :) = sumFsqueezed(weibDist, :).*b0weibA.*tmpWeib_n.^b0weibB;
-                    sumVC2tmp2(weibDist, :) = ...
-                        sumFsqueezed(weibDist, :).*(-b_mtx_n(Dist == 4,:).*b0weibA.*b0weibB.*log(tmpWeib_n).*tmpWeib_n.^(b0weibB)); 
-                end                
-
-                if any(UniLogDist ~= 0)
-                    tmpUniLog_n = tmpUniLog(:, :, n);
-                    sumFtmp1(UniLogDist, :) = sumFsqueezed(UniLogDist, :).*(1-tmpUniLog_n).*(b0UniLogB.^tmpUniLog_n).*(b0UniLogA.^(1-tmpUniLog_n));
-                    sumVC2tmp2(UniLogDist, :) = ...
-                        sumFsqueezed(UniLogDist, :).*(b_mtx_n(Dist == 9,:)).*tmpUniLog_n.*(b0UniLogA.^(1-tmpUniLog_n)).*(b0UniLogB.^tmpUniLog_n);
-                end
-                                
-                if any(ParetoDist ~= 0)
-                    tmpPareto_n = tmpPareto(:, :, n);
-                    sumFtmp1(ParetoDist, :) = sumFsqueezed(ParetoDist, :).*b0ParetoA.*(1./((1-tmpPareto_n).^(1./b0ParetoB)));
-                    sumVC2tmp2(ParetoDist, :) = ...
-                        sumFsqueezed(ParetoDist, :).*(b_mtx_n(Dist == 10,:)).*b0ParetoA.*(1./b0ParetoB).*log(1-tmpPareto_n).*(1./((1-tmpPareto_n).^(1./b0ParetoB)));
-                end
-                
-                if any(LomaxDist ~= 0)
-                    tmpLomax_n = tmpLomax(:, :, n);
-                    sumFtmp1(LomaxDist, :) = sumFsqueezed(LomaxDist, :).*(-b0LomaxB./b0LomaxA).*log(1./(1-tmpLomax_n)).*((1./(1-tmpLomax_n)).^(1./b0LomaxA));
-                    sumVC2tmp2(LomaxDist, :) = ...
-                        sumFsqueezed(LomaxDist, :).*(b_mtx_n(Dist == 11,:)).*b0LomaxB.*(((1./(1-tmpLomax_n)).^(1./b0LomaxA))-1);
-                end
-                
-                if any(LogDist ~= 0)
-                    tmpLog_n = tmpLog(:, :, n);
-                    sumFtmp1(LogDist, :) = sumFsqueezed(LogDist, :).*b0LogA;
-                    sumVC2tmp2(LogDist, :) = ...
-                        sumFsqueezed(LogDist, :).*(b_mtx_n(Dist == 12,:)).*(b0LogB).*log(tmpLog_n./(1-tmpLog_n));
-                end
-                
-                if any(LogLDist ~= 0)
-                    tmpLogL_n = tmpLogL(:, :, n);
-                    sumFtmp1(LogLDist, :) = sumFsqueezed(LogLDist, :).*b0LogLA.*((1./((1./tmpLogL_n)-1)).^(1./b0LogLB));
-                    sumVC2tmp2(LogLDist, :) = ...
-                        sumFsqueezed(LogLDist, :).*(b_mtx_n(Dist == 13,:)).*(-1).*b0LogLA.*(1./b0LogLB).*log(1./((1./tmpLogL_n)-1)).*((1./((1./tmpLogL_n)-1)).^(1./b0LogLB)); 
-                end
-
-                if any(GumDist ~= 0)
-                    tmpGum_n = tmpGum(:, :, n);
-                    sumFtmp1(GumDist, :) = sumFsqueezed(GumDist, :).*b0GumA;
-                    sumVC2tmp2(GumDist, :) = ...
-                        sumFsqueezed(GumDist, :).*(b_mtx_n(Dist == 14,:)).*b0GumB.*log(1./log(1./tmpGum_n)); 
-                end 
-                
-                if any(CaucDist ~= 0)
-                    tmpCauc_n = tmpCauc(:, :, n);
-                    sumFtmp1(CaucDist, :) = sumFsqueezed(CaucDist, :).*b0CaucA;
-                    sumVC2tmp2(CaucDist, :) = ...
-                        sumFsqueezed(CaucDist, :).*(b_mtx_n(Dist == 15,:)).*(-1).*b0CaucB.*(1./(tan(pi.*tmpCauc_n)));
-                        %sumFsqueezed(CaucDist, :).*(b_mtx_n(Dist == 15,:)).*b0CaucB.*tan(pi.*tmpCauc_n-pi./2);
-                end
-                
-                if any(RayDist ~= 0)
-                    tmpRay_n = tmpRay(:, :, n);
-                    sumFtmp1(RayDist, :) = sumFsqueezed(RayDist, :).*((2.*(b0RayA.^2).*log(1./(1-tmpRay_n))).^(1/2));
-                    sumVC2tmp2(RayDist, :) = ...
-                        sumFsqueezed(RayDist, :).*(b_mtx_n(Dist == 16,:)).*0;
-                end
-                
-                if any(ExpDist ~= 0)
-                    tmpExp_n = tmpExp(:, :, n);
-                    sumFtmp1(ExpDist, :) = sumFsqueezed(ExpDist, :).*(-1).*(1./b0ExpA).*log(1./(1-tmpExp_n));
-                    sumVC2tmp2(ExpDist, :) = ...
-                        sumFsqueezed(ExpDist, :).*(b_mtx_n(Dist == 17,:)).*0;
-                end
-
-                
-                gtmp2 = -mean([sumFtmp1.*U_prod;sumVC2tmp2.*U_prod],2)./p0(n);
-                gtmp(IfDist,:) = gtmp2(IfDist,:);
-                
             else % FullCov = 1
-                sumVC2tmp = sumFsqueezed(indx1,:).*VC2f(indx2,:,n);
-                gtmp = -mean([sumFsqueezed.*U_prod;sumVC2tmp.*U_prod],2)./p0(n);
+                if any(otherDist) % row of VC divided by its length: dz/dVC = (err - z*VC)/length
+                    sumFz = sumFsqueezed;
+                    sumFz(otherDist,:) = sumFz(otherDist,:).*dZ./VClength;
+                    z_n = zeros(NVarA,NRep);
+                    z_n(otherDist,:) = zOther(:,:,n);
+                    sumVC2tmp = sumFz(indx1,:).*(VC2f(indx2,:,n) - z_n(indx1,:).*VCother);
+                    sumVC2tmp(DiagIndex(otherDist),:) = sumFsqueezed(otherDist,:).*dB; % second parameters
+                else
+                    sumVC2tmp = sumFsqueezed(indx1,:).*VC2f(indx2,:,n);
+                end
             end
+            if any(otherDist)
+                sumFsqueezed(otherDist,:) = sumFsqueezed(otherDist,:).*dA;
+            end
+            gtmp = -mean([sumFsqueezed.*U_prod;sumVC2tmp.*U_prod],2)./p0(n);
             if NVarS > 0
                 gtmp = [gtmp;-mean(FScale.*U_prod,2)./p0(n)];
             end
@@ -1621,6 +1438,40 @@ parfor (n = 1:NP,nWorkers)
         gmm = -mean(Sm.*panel,2)./p;
         gs = -mean(Ss.*panel,2)./p;
         g(n,:) = [gm;gv;gmm;gs]';
+    end
+end
+end
+
+function [dA,dB,dZ] = mxl_dist_derivatives(Dist,thetaA,thetaB,z,b)
+% Derivatives of the coefficients b (rows: Dist 4 and 9-17, columns: draws) from standard normal z:
+% dA and dB with respect to the parameters in b0, A = exp(thetaA) and B = exp(thetaB); dZ with
+% respect to z, for the covariances (FullCov = 1). Rayleigh and Exponential do not use B.
+dA = zeros(size(z)); dB = dA; dZ = dA;
+for k = 1:numel(Dist)
+    x = b(k,:); u = normcdf(z(k,:)); pdf = normpdf(z(k,:));
+    A = exp(thetaA(k)); B = exp(thetaB(k));
+    switch Dist(k)
+        case 4 % Weibull, A*w^(1/B)
+            w = -log(1-u);
+            dA(k,:) = x; dB(k,:) = -x.*log(w)/B; dZ(k,:) = x./(B*w).*pdf./(1-u);
+        case 9 % Uni-Log, A^(1-u)*B^u
+            dA(k,:) = x.*(1-u); dB(k,:) = x.*u; dZ(k,:) = x*(thetaB(k)-thetaA(k)).*pdf;
+        case 10 % Pareto, A*(1-u)^(-1/B)
+            dA(k,:) = x; dB(k,:) = x.*log(1-u)/B; dZ(k,:) = x/B.*pdf./(1-u);
+        case 11 % Lomax, B*((1-u)^(-1/A)-1)
+            dA(k,:) = (x+B).*log(1-u)/A; dB(k,:) = x; dZ(k,:) = (x+B)/A.*pdf./(1-u);
+        case 12 % Logistic, A+B*log(u/(1-u))
+            dA(k,:) = A; dB(k,:) = x-A; dZ(k,:) = B*pdf./(u.*(1-u));
+        case 13 % Log-Logistic, A*(u/(1-u))^(1/B)
+            dA(k,:) = x; dB(k,:) = -x.*log(u./(1-u))/B; dZ(k,:) = x/B.*pdf./(u.*(1-u));
+        case 14 % Gumbel, A-B*log(-log(u))
+            dA(k,:) = A; dB(k,:) = x-A; dZ(k,:) = -B*pdf./(u.*log(u));
+        case 15 % Cauchy, A+B*tan(pi*(u-1/2))
+            dA(k,:) = A; dB(k,:) = x-A; dZ(k,:) = pi*B*(1+((x-A)/B).^2).*pdf;
+        case 16 % Rayleigh, A*sqrt(-2*log(1-u))
+            dA(k,:) = x; dZ(k,:) = A^2./x.*pdf./(1-u);
+        case 17 % Exponential, -log(1-u)/A
+            dA(k,:) = -x; dZ(k,:) = pdf./(1-u)/A;
     end
 end
 end

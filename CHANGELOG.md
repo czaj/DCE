@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+- MXL with `Dist = 4` or `9`-`17` (Weibull, Uni-Log, Pareto, Lomax, Logistic,
+  Log-Logistic, Gumbel, Cauchy, Rayleigh, Exponential): the analytical gradient,
+  used by default, was wrong and is corrected. The likelihood was right and is
+  identical. With `FullCov = 0` the gradient of the second parameter was that
+  of a normal coefficient since April 2022 (bc377ee), and before that, since
+  September 2021 (ce4d999), it had an extra factor (not in Rayleigh and
+  Exponential). With `FullCov = 1` it was wrong for both parameters and the
+  covariances. The optimizer could therefore stop early, typically with
+  `exitflag = 5`, below the maximum; standard errors based on this gradient
+  (`HessEstFix = 1` and `5`) and on the optimizer's Hessian (`0`) were wrong as
+  well. **Re-estimate earlier results with these distributions unless they were
+  obtained with `NumGrad = 1`.** In simulated data (150
+  respondents, 8 tasks, two samples for each distribution) the maximum was
+  missed by 5-45 log-likelihood points with Weibull, Uni-Log, Pareto and
+  Log-Logistic, by up to 2.2 with Lomax, Rayleigh and Exponential and by at most
+  0.13 with Logistic, Gumbel and Cauchy (`FullCov = 0`); with `FullCov = 1` by
+  up to 120 with the first seven and at most 0.05 with the last three.
+  Rayleigh and Exponential do not use their second parameter; the header says
+  how to obtain standard errors.
+- MXL with `Dist = 2`, `3` or `5`-`7` next to `4` or `9`-`17` uses the numerical
+  gradient, with a warning; before, it kept an analytical gradient that does not
+  cover them. With these distributions, two cost coefficients in WTP space and
+  choice tasks of different size the gradient no longer stops with a size
+  mismatch.
+- MXL with `Dist = 3` (triangular) works again; since June 2026 (3509c0d) it
+  always stopped. It also works with more than one triangular coefficient, which
+  stopped in earlier versions too, and then one value of `Triang` applies to all
+  of them. The header describes `Triang` and the parameters as they are estimated.
+- MDCEV with the default options (`Display = 1`, `NumGrad = 0`) returns
+  estimates again. Since October 2026 (8c49be4), when it received an analytical
+  gradient, it printed that the gradient is not supported and returned nothing.
+- Regression tests: `tests/test_mxl_distributions.m` (likelihoods against the
+  quantile functions of the Statistics Toolbox, gradients against finite
+  differences, estimation) and the part `'mdcev'` of
+  `tests/test_draws_hessian_options.m`. Both fail on the previous code. Results
+  of normal, lognormal and constant coefficients are identical.
 - LCMXL with `Dist = 2` (`max(b,0)`) works with quasi-random draws, the default
   included. Before, it stopped before the estimation with a size mismatch,
   because only `Dist < 2` was transformed to normal draws; it worked only with

@@ -266,9 +266,7 @@ if EstimOpt.Display ~= 0
     cprintf('Opmization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
     if strcmp(OptimOpt.GradObj,'on')
         if EstimOpt.NumGrad == 0
-            cprintf('*Red', 'Analytical gradient not supported at the moment.')
-            return
-            % cprintf('Gradient: '); cprintf('*Black','user-supplied, analytical \n')
+            cprintf('Gradient: '); cprintf('*Black','user-supplied, analytical \n')
         else
             cprintf('Gradient: '); cprintf('*Black',['user-supplied, numerical, ' OptimOpt.FinDiffType '\n'])
         end

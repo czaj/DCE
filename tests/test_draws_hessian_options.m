@@ -14,7 +14,9 @@ function test_draws_hessian_options(parts)
 % 'vce'    MDCEV and MMDCEV: the same for 4.
 % 'lml'    LML: 4 (gives 3) and 5, equal to finite differences of its gradient.
 % 'mxl'    MXL: 5 gives 3 where there is no analytical gradient (Dist = 2, 5-7, ExpB).
-if nargin < 1, parts = {'lcmxl','gmxl','hlc','hybrid','vce','lml','mxl'}; end
+% 'mdcev'  MDCEV and MMDCEV with the default Display and NumGrad, with which MDCEV returned
+%          empty results: the same estimates as with Display = 0 and as with NumGrad = 1.
+if nargin < 1, parts = {'lcmxl','gmxl','hlc','hybrid','vce','lml','mxl','mdcev'}; end
 settings = parallel.Settings; previous = settings.Pool.AutoCreate;
 restorePool = onCleanup(@() restore(settings,previous)); %#ok<NASGU>
 settings.Pool.AutoCreate = false;
@@ -177,6 +179,30 @@ for m = {'MDCEV','MMDCEV'}
     E.HessEstFix = 5; c = estimate(m{1},c.b,I,R,E,O); gap = max(abs(c.hess-r.hess),[],'all')/max(abs(r.hess),[],'all');
     assert(gap < 1e-5,'%s: Hessians with HessEstFix 4 and 5 differ by %.2g.',m{1},gap);
     fprintf('%s_HESSIAN_PASS LL %.4f, Hessian difference between 4 and 5 %.1e\n',m{1},r.LL,gap);
+end
+end
+
+%% MDCEV, MMDCEV with the default options
+function part_mdcev()
+for m = {'MDCEV','MMDCEV'}
+    c = vce_fixture(m{1},3,0,0,1,30,16,3,3); e = c.opt; I = c.data; I.Y = I.Y(:); I.priceMat = I.priceMat(:); I.I = 2000*ones(numel(I.Y),1); I = rmfield(I,'W');
+    if strcmp(m{1},'MMDCEV')
+        I.Xa = reshape(permute(I.Xa,[1 3 2]),e.NAlt*e.NCT*e.NP,e.NVarA); I.Xm = repelem(I.Xm',e.NAlt*e.NCT,1); I = rmfield(I,'err');
+    else
+        I.Xm = repelem(I.Xm,e.NAlt,1);
+    end
+    I.Xu = repelem(I.Xu(:,2:end),e.NAlt,1); r = cell(1,3);
+    for k = 1:3 % defaults, Display = 0, NumGrad = 1
+        E = struct('NP',e.NP,'NCT',e.NCT,'NAlt',e.NAlt,'Profile',e.Profile,'SpecProfile',e.SpecProfile,'SaveTxtOutput',0,'OutputDir',tempdir,'ProjectName',['defaults_' m{1}]);
+        if k == 2, E.Display = 0; end
+        [~,J,R,E,O] = evalc('DataCleanDCE_MDCEV(I,E)'); O.MaxIter = 200; R.(m{1}) = struct('b0',c.b); R.([m{1} '_d']) = R.(m{1}); E.NRep = 16; if k == 3, E.NumGrad = 1; end
+        [r{k},text] = estimate(m{1},c.b,J,R,E,O);
+        assert(numel(r{k}.bhat) == numel(c.b),'%s, Display %d, NumGrad %d: no estimates.',m{1},E.Display,E.NumGrad);
+        assert(k > 1 || (E.Display ~= 0 && E.NumGrad == 0 && contains(text,'user-supplied, analytical')),'%s: the default options or the printed gradient.',m{1});
+    end
+    assert(isequal(r{1}.bhat,r{2}.bhat) && isequal(r{1}.LL,r{2}.LL),'%s: the default options give other results than Display = 0.',m{1});
+    assert(abs(r{1}.LL-r{3}.LL) < 1e-5,'%s: LL %.8f, with NumGrad = 1 %.8f.',m{1},r{1}.LL,r{3}.LL);
+    fprintf('%s_DEFAULTS_PASS LL %.6f, difference from NumGrad = 1 %.1e\n',m{1},r{1}.LL,r{1}.LL-r{3}.LL);
 end
 end
 
