@@ -4,7 +4,8 @@ function [LL,g,h] = LL_hmnl_MATlike(Y,Xa,Xm,Xs,X_str,X_mea,Xmea_exp,err_sliced,W
 % Robustness additions:
 %   - keeps a global record of the last/best finite evaluation;
 %   - turns non-finite line-search probes into finite penalties when
-%     EstimOpt.RealMin >= 2;
+%     EstimOpt.RealMin >= 2; otherwise returns NaN, which makes the optimizer
+%     reject the step and try a shorter one (trial_points.m);
 %   - reports whether the problem came from f, the Jacobian, or parameters;
 %   - guards against absurd parameter values before LL_hmnl is called.
 
@@ -39,9 +40,15 @@ end
 [maxAbsB,idxMaxB] = max(abs(b0));
 if any(~isfinite(b0)) || maxAbsB > EstimOpt.MaxAbsB
     [LL,g,h] = local_parameter_penalty(b0,EstimOpt,OptimOpt);
+    action = 'penalty';
+    if EstimOpt.RealMin < 2 % the optimizer rejects the point, there is no substitute value
+        LL = NaN;
+        action = 'point rejected';
+    end
+    LL = trial_points('check','HMNL',LL,g,[],[]);
     local_register_eval(b0,LL,g,[],[],EstimOpt,'parameter_limit');
     if EstimOpt.ReportOptimizationDiagnostics ~= 0
-        local_warn_once(sprintf('HMNL objective penalty: parameter %d reached %.4g (limit %.4g).',idxMaxB,maxAbsB,EstimOpt.MaxAbsB),EstimOpt);
+        local_warn_once(sprintf('HMNL objective %s: parameter %d reached %.4g (limit %.4g).',action,idxMaxB,maxAbsB,EstimOpt.MaxAbsB),EstimOpt);
     end
     return
 end
@@ -116,7 +123,10 @@ diagInfo.elapsed_seconds = toc(evalTimer);
 if EstimOpt.DebugOptimizationEval ~= 0 && (mod(HMNL_OPT_STATE.eval_count-1,EstimOpt.DebugEvalEvery) == 0)
     local_progress_msg(sprintf('HMNL eval %d finished in %.2fs: LL=%.6g, max|g|=%.4g.',HMNL_OPT_STATE.eval_count,diagInfo.elapsed_seconds,LL,max(abs(g))));
 end
-local_register_eval(b0,LL,g,f,diagInfo,EstimOpt,'normal');
+status = 'normal';
+LL = trial_points('check','HMNL',LL,g,f,j);
+if isnan(LL), status = 'rejected'; end
+local_register_eval(b0,LL,g,f,diagInfo,EstimOpt,status);
 
 end
 

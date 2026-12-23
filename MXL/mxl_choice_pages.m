@@ -57,6 +57,17 @@ P4 = U./denominator;
 selected = reshape(P4,[T,R,count]);
 selected(~repmat(chosen,[1,R,1])) = 1;
 panel = prod(selected,1);
+atLimit = ~isa(panel,'gpuArray') && ~isempty(lognormal) && anynan(panel);
+if atLimit
+    % A lognormal coefficient is beyond realmax in some draws: limits as in mxl_choice.
+    % On a GPU they stay NaN and the caller repeats the evaluation on the CPU.
+    if ~varying && MCount == 0, M = zeros(0,1,count); end
+    scaleAll = repmat(scaleDraw,[1,R,count]./[size(scaleDraw,1:2),size(scaleDraw,3)]);
+    for n = find(reshape(any(isnan(panel),2),1,[]))
+        Y = double(chosen(:,1,n)); Y(~available(:,1,n)) = NaN;
+        panel(1,:,n) = mxl_panel_limit(panel(1,:,n),Y,X(:,:,n),base(:,:,n),M(:,:,n),bm,opt,scaleAll(1,:,n));
+    end
+end
 if nargout == 1, return; end
 P = reshape(P4,[T,R,count]);
 Su = sum((chosen-P).*V,1);
@@ -98,6 +109,17 @@ else
         score(k,:,:) = sum(A,1);
         meanScore = pagemtimes(M,A);
         Sm(k:K:end,:,:) = meanScore;
+    end
+end
+if ~isa(panel,'gpuArray') && ~isempty(lognormal)
+    % At its limit, 0 or 1, a panel probability does not react to the parameters.
+    settled = panel == 0 | panel == 1;
+    if any(settled,'all')
+        settled = settled & ~(all(isfinite(score),1) & all(isfinite(Sm),1) & all(isfinite(Ss),1) & isfinite(Su));
+        score(repmat(settled,[K,1,1])) = 0;
+        Sm(repmat(settled,[size(Sm,1),1,1])) = 0;
+        Ss(repmat(settled,[SCount,1,1])) = 0;
+        Su(settled) = 0;
     end
 end
 end
