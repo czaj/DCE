@@ -350,6 +350,10 @@ if isfield(EstimOpt,'ConstVarActive') == 0
     EstimOpt.ConstVarActive = 0;
 end    
 
+if EstimOpt.ConstVarActive ~= 0 % stop before the lines that read fminunc options: DataCleanDCE_MDCEV has prepared fmincon ones
+    error('MMDCEV:ConstraintsUnsupported','Constrained MMDCEV optimization is not supported; use BActive with a user-supplied gradient.')
+end
+
 if EstimOpt.ConstVarActive == 1
     if ~isfield(EstimOpt,'BActive') || isempty(EstimOpt.BActive) || sum(EstimOpt.BActive == 0) == 0
         error ('Are there any constraints on model parameters (EstimOpt.ConstVarActive)? Constraints not provided (EstimOpt.BActive).')
