@@ -12,16 +12,16 @@ function Results = LC(INPUT,Results_old,EstimOpt,OptimOpt)
 %    values
 %
 % EstimOpt Options:
-% Set them by e.g. Estimopt.DataFile = 'Project'
+% Set them by e.g. EstimOpt.ProjectName = 'Project'
 %
 % LC model assumes that parameter vectors are distributed among individuals with discrete distribution. The analyst does not know from the data which observation is in which class, hence the name latent classes:
 % •	NClass = 2; number of latent classes
 % •	NamesC – names of classes
-% •	BActiveClass vector of 0; for each class set it to 1 to constrain parameters of the attributes with zeros equal between classes
+% •	BActiveClass = vector of 1 (one entry per attribute); set an entry to 0 to make the parameter of that attribute equal in all classes
 %
 %
 % General basics:
-% •	DataFile – path/name of the .mat data file
+% •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
 % •	Display – 1; shows output, set to 0 to hide it
 % •	ProjectName – Name of the project/model
 % •	WTP_space – set to 1 for estimation in WTP space. If missing or set to 0, MNL uses Preference Space
@@ -31,7 +31,7 @@ function Results = LC(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 %
 % Variables options:
-% •	NamesA – Names of variables in list e.g. {'-Opt out';’-Cost (EUR)'}
+% •	NamesA – Names of variables in list e.g. {'-Opt out';'-Cost (EUR)'}
 % •	NamesS – Names of variables of Scale
 %
 % Numbers of variables are set automatically; you can check them in the following fields:
@@ -40,7 +40,7 @@ function Results = LC(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 %
 % Parameters options:
-% •	BActive = vector of 0; for each parameter set it to 1 to constrain model parameters to their initial values
+% •	BActive = vector of 1; set an entry to 0 to fix that parameter at its starting value
 % •	ConstVarActive = 0; set to 1 to constrain model parameters to its initial values
 %
 %
@@ -85,7 +85,7 @@ function Results = LC(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	eps = 1.e-6; overall precision level
 % •	Otherwise:
 % o	FunctionTolerance - df / gradient precision level
-% o	TolX - step precision level
+% o	StepTolerance - step precision level
 % o	OptimalityTolerance - dB precision level
 %
 %

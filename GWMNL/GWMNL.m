@@ -12,7 +12,7 @@ function Results = GWMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 %    values
 %
 % EstimOpt Options:
-% Set them by e.g. Estimopt.DataFile = 'Project'
+% Set them by e.g. EstimOpt.ProjectName = 'Project'
 %
 % GWMNL uses bandwidth:
 % •	BandType = 1; by default uses global bandwidth, set to 2 for spatially varying bandwidth, set to 3 for square root of spatially varying bandwidth
@@ -27,7 +27,7 @@ function Results = GWMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 %
 % General basics:
-% •	DataFile – path/name of the .mat data file
+% •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
 % •	Display – 1; shows output, set to 0 to hide it
 % •	ProjectName – Name of the project/model
 % •	WTP_space – set to 1 for estimation in WTP space. If missing or set to 0, MNL uses Preference Space
@@ -37,7 +37,7 @@ function Results = GWMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 %
 % Variables options:
-% •	NamesA – Names of variables in list e.g. {'-Opt out';’-Cost (EUR)'}
+% •	NamesA – Names of variables in list e.g. {'-Opt out';'-Cost (EUR)'}
 % •	ConstVarActive = 0; set to 1 to constrain model parameters to its initial values
 %
 %

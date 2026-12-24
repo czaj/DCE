@@ -12,7 +12,7 @@ function Results = HLC(INPUT,Results_old,EstimOpt,OptimOpt)
 %    values
 %
 % EstimOpt Options:
-% Set them by e.g. Estimopt.DataFile = 'Project'
+% Set them by e.g. EstimOpt.ProjectName = 'Project'
 %
 % HLC is LC that allows for hidden (latent) variable.
 % The user should define variables to structural and measurement equations by setting them in INPUT.Xstr and INPUT.Xmea accordingly.
@@ -24,7 +24,7 @@ function Results = HLC(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 %
 % General basics:
-% •	DataFile – path/name of the .mat data file
+% •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
 % •	Display – 1; shows output, set to 0 to hide it
 % •	ProjectName – Name of the project/model
 % •	WTP_space – set to 1 for estimation in WTP space. If missing or set to 0, MNL uses Preference Space
@@ -34,14 +34,11 @@ function Results = HLC(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 %
 % Variables options:
-% •	NamesA – Names of variables in list e.g. {'-Opt out';’-Cost (EUR)'}
-% •	NamesM – Names of variables of means of random parameters
-% •	NamesS – Names of variables of Scale
+% •	NamesA – Names of variables in list e.g. {'-Opt out';'-Cost (EUR)'}
+% •	INPUT.Xm and INPUT.Xs (covariates of means and of scale) are not used by HLC; if given, they are ignored
 %
 % Numbers of variables are set automatically; you can check them in the following fields:
 % o	NVarA - Number of attributes
-% o	NVarM - Number of covariates of means of random parameters
-% o	NVarS - Number of covariates of scale
 %
 %
 % Parameters options:
@@ -96,7 +93,7 @@ function Results = HLC(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	eps = 1.e-6; overall precision level
 % •	Otherwise:
 % o	FunctionTolerance - df / gradient precision level
-% o	TolX - step precision level
+% o	StepTolerance - step precision level
 % o	OptimalityTolerance - dB precision level
 %
 %

@@ -17,7 +17,7 @@ function Results = MIMIC(INPUT,Results_old,EstimOpt,OptimOpt)
 % All are opt-in; see Hybrid/ESTIMATION.md for the staged workflow.
 %
 % EstimOpt Options:
-% Set them by e.g. Estimopt.DataFile = 'Project'
+% Set them by e.g. EstimOpt.ProjectName = 'Project'
 %
 % The user should define variables to structural and measurement equations by setting them in INPUT.Xstr and INPUT.Xmea accordingly.
 % •	MeaMatrix – matrix of measurement equations, by default model is assuming that every latent variable is in every measurement equation
@@ -26,7 +26,7 @@ function Results = MIMIC(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 %
 % General basics:
-% •	DataFile – path/name of the .mat data file
+% •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
 % •	Display – 1; shows output, set to 0 to hide it
 % •	ProjectName – Name of the project/model
 % •	NCT - Number of choice tasks per person
@@ -87,7 +87,7 @@ function Results = MIMIC(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	eps = 1.e-6; overall precision level
 % •	Otherwise:
 % o	FunctionTolerance - df / gradient precision level
-% o	TolX - step precision level
+% o	StepTolerance - step precision level
 % o	OptimalityTolerance - dB precision level
 %
 %

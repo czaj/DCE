@@ -12,7 +12,7 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 %    values
 %
 % EstimOpt Options:
-% Set them by e.g. Estimopt.DataFile = 'Project'
+% Set them by e.g. EstimOpt.ProjectName = 'Project'
 %
 % LML is a model with a flexible distribution of WTPs and the price/scale coefficient.
 %
@@ -38,7 +38,7 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 %
 % General basics:
-% •	DataFile – path/name of the .mat data file
+% •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
 % •	Display – 1; shows output, set to 0 to hide it
 % •	ProjectName – Name of the project/model
 % •	WTP_space – set to 1 for estimation in WTP space. If missing or set to 0, MNL uses Preference Space
@@ -48,7 +48,7 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 %
 % Variables options:
-% •	NamesA – Names of variables in list e.g. {'-Opt out';’-Cost (EUR)'}
+% •	NamesA – Names of variables in list e.g. {'-Opt out';'-Cost (EUR)'}
 %
 % Numbers of variables are set automatically; you can check them in the following fields:
 % o	NVarA - Number of attributes
@@ -100,7 +100,7 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	eps = 1.e-6; overall precision level
 % •	Otherwise:
 % o	FunctionTolerance - df / gradient precision level
-% o	TolX - step precision level
+% o	StepTolerance - step precision level
 % o	OptimalityTolerance - dB precision level
 %
 %
