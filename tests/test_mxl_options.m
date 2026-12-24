@@ -9,6 +9,7 @@ function test_mxl_options(parts)
 %               standard errors of the observed Hessian. Before, the difference of a numerical
 %               gradient (noise, usually no standard errors), the quasi-Newton approximation of
 %               fmincon, and an error after the estimation with L-BFGS.
+% 'trust'       a parameter with BActive = 0 stays with trust-region and the built-in Hessian (it moved).
 % 'weights'     HessEstFix = 1 with weights and a numerical gradient (NumGrad = 1, Dist 7). Before,
 %               weighted twice and differenced against unweighted values.
 % 'scores'      Results.jacobian and RobustStd = 1 where MXL has no analytical gradient (Dist 3 and
@@ -36,7 +37,7 @@ function test_mxl_options(parts)
 %               points gave a wrong optimum or an error of the optimizer.
 % 'expb'        ExpB: the tables show the parameters of the model, not their logarithms.
 % 'backup'      a matrix in the global B_backup, as GWMNL leaves it, is not taken for starting values.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit','expb','backup'}; end
+if nargin < 1, parts = {'hessian','optimizer','trust','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit','expb','backup'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -63,6 +64,12 @@ F.BActive = [1 1 1 1 0 1]; b = [a.bhat(1:4);.4;a.bhat(6)]; h = estimate(D,F,b); 
 assert(k.bhat(5) == .4 && abs(k.LL-h.LL) < 1e-4 && gap(2) < 5e-3 && k.EstimOpt.HessEstFix == 5,'MXL, ConstVarActive = 1: held parameter %.4f, LL %.4f instead of %.4f, SE differ by %.2g.',k.bhat(5),k.LL,h.LL,gap(2));
 F = struct('Dist',[0 0 1],'HessianApproximation','lbfgs'); c = estimate(D,F,a.bhat); gap(3) = se(c,a); assert(gap(3) < 5e-3 && c.EstimOpt.HessEstFix == 5,'MXL, L-BFGS: SE differ by %.2g.',gap(3));
 fprintf('MXL_OPTIMIZER_HESSIAN_PASS SE differ by %.1e with NumGrad = 1, %.1e with ConstVarActive = 1, %.1e with L-BFGS\n',gap);
+end
+
+function part_trust()
+D = choices(2,120); b = [.9;.7;-.8;1.2;.7;.6]; F = struct('Dist',[0 0 0],'HessEstFix',5,'BActive',[1 1 1 1 0 1]); F.Algorithm = 'trust-region'; c = estimate(D,F,b); F = rmfield(F,'Algorithm'); b(1:6 ~= 5) = c.bhat(1:6 ~= 5); a = estimate(D,F,b);
+assert(a.bhat(5) == .7 && c.bhat(5) == .7 && abs(c.LL-a.LL) < 1e-3,'MXL, trust-region: the parameter held at 0.7 ended at %.4f, LL %.4f, with quasi-newton %.4f.',c.bhat(5),c.LL,a.LL);
+fprintf('MXL_TRUST_REGION_HELD_PASS LL %.4f and %.4f\n',a.LL,c.LL);
 end
 
 function part_weights()

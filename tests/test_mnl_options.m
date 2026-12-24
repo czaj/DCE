@@ -11,6 +11,7 @@ function test_mnl_options(parts)
 % 'robust'      RobustStd = 1 with a numerical gradient. Before, standard errors of the order of 1e7.
 % 'held'        ExpB with BActive = 0 or ConstVarActive = 1: the parameter stays at its starting value
 %               (before, it was estimated); a negative regression coefficient gives a real start.
+% 'trust'       a parameter with BActive = 0 stays with trust-region and the built-in Hessian (it moved).
 % 'wtp'         Results.WTP has the non-monetary attributes also with Xm and Xs. Before, the cost and
 %               the interactions as well, without the last parameters.
 % 'zeros'       zeros in one of two Box-Cox attributes are shifted.
@@ -19,7 +20,7 @@ function test_mnl_options(parts)
 % 'expb'        ExpB: the table shows the coefficients of the model, not their logarithms.
 % 'labels'      the output names the Hessian the standard errors come from.
 % 'backup'      a matrix in the global B_backup, as GWMNL leaves it, is not taken for starting values.
-if nargin < 1, parts = {'underflow','optimizer','robust','held','wtp','zeros','checks','expb','labels','backup'}; end
+if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -62,6 +63,14 @@ assert(abs(d.bhat(3)-.3) < 1e-10 && abs(d.LL-a.LL) < 1e-5,'MNL, ExpB with ConstV
 D.Xa(:,3) = -D.Xa(:,3); r = estimate(D,struct('ExpB',[0 0 1 0],'HessEstFix',5)); % negative coefficient of attribute 3
 assert(isreal(r.b0_old) && r.b0_old(3) == 1 && isreal(r.bhat),'MNL, ExpB: starting value %s for a negative regression coefficient.',num2str(r.b0_old(3)));
 fprintf('MNL_EXPB_HELD_PASS held at %.2f, LL %.4f\n',c.bhat(3),c.LL);
+end
+
+function part_trust()
+for k = 1:2
+    D = choices(k,200); F = struct('BActive',[1 1 0 1],'HessEstFix',4); b = [.1;.1;.3;.1]; a = estimate(D,F,b); F.Algorithm = 'trust-region'; c = estimate(D,F,b);
+    assert(c.bhat(3) == .3 && abs(c.LL-a.LL) < 1e-3,'MNL, trust-region, sample %d: the parameter held at 0.3 ended at %.4f, LL %.4f instead of %.4f.',k,c.bhat(3),c.LL,a.LL);
+end
+fprintf('MNL_TRUST_REGION_HELD_PASS\n');
 end
 
 function part_wtp()

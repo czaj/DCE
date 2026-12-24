@@ -536,6 +536,10 @@ end
 
 
 LLfun = @(B) LL_mnl_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xm,INPUT.Xs,INPUT.W,EstimOpt,OptimOpt,B);
+held = EstimOpt.BActive(:) == 0;
+if any(held) % the function given to the optimizer does not depend on the held parameters: no setting of the optimizer can move them
+    LLfun = @(B) LL_mnl_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xm,INPUT.Xs,INPUT.W,EstimOpt,OptimOpt,B.*~held+b0.*held);
+end
 
 if EstimOpt.ConstVarActive == 0
     if EstimOpt.HessEstFix == 0

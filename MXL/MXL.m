@@ -1122,6 +1122,10 @@ LLfun = @(B) LL_mxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,err_mtx,INPUT.
 Best = struct('LL',Inf);
 for s = 1:size(b0Starts,2) % several starts only for probability masses
     b0 = b0Starts(:,s);
+    held = EstimOpt.BActive(:) == 0;
+    if any(held) % the function given to the optimizer does not depend on the held parameters: no setting of the optimizer can move them
+        LLfun = @(B) LL_mxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,err_mtx,INPUT.W,EstimOpt,OptimOpt,B.*~held+b0.*held);
+    end
     if NVarSpike > 0
         disp(['Starting probability masses: ',num2str(1./(1+exp(-b0(NVar+1:end)')),'%8.3f')])
     end
