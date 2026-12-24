@@ -260,7 +260,7 @@ end
 if isfield(EstimOpt,'NLTVariables') && ~isempty(EstimOpt.NLTVariables)
     EstimOpt.NLTVariables = EstimOpt.NLTVariables(:);
     EstimOpt.NVarNLT = length(unique(EstimOpt.NLTVariables));
-    if ~ismember(unique(EstimOpt.NLTVariables),1:NVarA)
+    if ~all(ismember(EstimOpt.NLTVariables,1:NVarA)) || EstimOpt.NVarNLT < numel(EstimOpt.NLTVariables)
         error('Incorrect non-linear variable(s) specification')
     end
     if isfield(EstimOpt,'NLTType') == 0
@@ -274,9 +274,9 @@ if isfield(EstimOpt,'NLTVariables') && ~isempty(EstimOpt.NLTVariables)
         error('Incorrect transformation type')
     end
     if EstimOpt.NLTType == 1
-        if any(INPUT.Xa(:,EstimOpt.NLTVariables) < 0)
+        if any(INPUT.Xa(:,EstimOpt.NLTVariables) < 0,'all')
             cprintf(rgb('DarkOrange'),'WARNING: Values of Box-Cox transformed variables < 0 \n')
-        elseif any(INPUT.Xa(:,EstimOpt.NLTVariables) == 0) % not sure if this is stil necessary
+        elseif any(INPUT.Xa(:,EstimOpt.NLTVariables) == 0,'all') % not sure if this is stil necessary
             cprintf(rgb('DarkOrange'),'WARNING: Values of Box-Cox transformed variables including zeros shifted by 0.00001 \n')
             for i = 1:EstimOpt.NVarNLT
                 if any(INPUT.Xa(:,EstimOpt.NLTVariables(i)) == 0)

@@ -13,7 +13,8 @@ function test_mnl_options(parts)
 %               (before, it was estimated); a negative regression coefficient gives a real start.
 % 'wtp'         Results.WTP has the non-monetary attributes also with Xm and Xs. Before, the cost and
 %               the interactions as well, without the last parameters.
-if nargin < 1, parts = {'underflow','optimizer','robust','held','wtp'}; end
+% 'zeros'       zeros in one of two Box-Cox attributes are shifted.
+if nargin < 1, parts = {'underflow','optimizer','robust','held','wtp','zeros'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -63,6 +64,12 @@ D = choices(51,150); s = RandStream('mt19937ar','Seed',5); D.Xs = repelem(randn(
 r = estimate(D,struct('WTP_space',1)); z = norminv(.975); want = [r.bhat(1:3),r.std(1:3),r.bhat(1:3)-z*r.std(1:3),r.bhat(1:3)+z*r.std(1:3)];
 assert(isequal(size(r.WTP),[3 4]) && max(abs(r.WTP-want),[],'all') < 1e-12,'Results.WTP: %s.',mat2str(r.WTP,3));
 fprintf('MNL_WTP_PASS %d rows for %d parameters\n',size(r.WTP,1),numel(r.bhat));
+end
+
+function part_zeros()
+D = choices(61,100); D.Xa = abs(D.Xa)+.1; D.Xa(1:3:end,2) = 0; [r,text] = estimate(D,struct('NLTVariables',[1;2],'NLTType',1,'Display',1,'MaxIter',5));
+assert(min(r.INPUT.Xa(:,2)) == 1e-5 && min(r.INPUT.Xa(:,1)) > .1 && contains(text,'shifted'),'MNL: zeros in one of two Box-Cox attributes were not shifted.');
+fprintf('MNL_BOX_COX_ZEROS_PASS\n');
 end
 
 function D = choices(seed,N)

@@ -23,7 +23,8 @@ function test_mxl_options(parts)
 % 'limit'       EstimOpt.MaxAbsB: an error if a starting value exceeds it and a warning if the
 %               optimizer stops there. Before, a log-likelihood of -1e50 was returned as a result.
 % 'noresults'   MXL without earlier results, also with BActive, ConstVarActive and ExpB.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','noresults'}; end
+% 'zeros'       zeros in one of two Box-Cox attributes are shifted.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','noresults','zeros'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -158,6 +159,12 @@ for c = 0:1, F.ConstVarActive = c; r = estimate(D,F,[]); assert(abs(r.bhat(5)-r.
 F = rmfield(F,{'BActive','ConstVarActive'}); F.ExpB = [0 0 0 1 1 1]; r = estimate(D,F,[]); assert(isfinite(r.LL),'MXL with ExpB and without MNL results.');
 F.FullCov = 1; F.ExpB = [0 0 0 1 0 0 1 0 1]; r = estimate(D,F,[]); assert(isfinite(r.LL),'MXL with ExpB, FullCov = 1 and without MNL results.');
 fprintf('MXL_WITHOUT_RESULTS_PASS\n');
+end
+
+function part_zeros()
+D = choices(12,60); D.Xa = abs(D.Xa)+.1; D.Xa(1:3:end,2) = 0; r = estimate(D,struct('Dist',[0 0 0],'NLTVariables',[1 2],'NLTType',1,'MaxIter',1,'HessEstFix',1),[]);
+assert(min(r.INPUT.Xa(:,2)) == 1e-5 && min(r.INPUT.Xa(:,1)) > .1,'MXL: zeros in one of two Box-Cox attributes were not shifted.');
+fprintf('MXL_BOX_COX_ZEROS_PASS\n');
 end
 
 function gap = se(a,b)
