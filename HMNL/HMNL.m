@@ -892,7 +892,7 @@ if ~exist('b0','var')
                 k = k + length(unique(INPUT.Xmea(EstimOpt.MissingInd_tmp==0 & (EstimOpt.MissingIndMea(:,i) == 0) ,i))) - 1;
             elseif EstimOpt.MeaSpecMatrix(i) == 0
                 b0(l+1) = Results.MIMIC0.bhat(k+1);
-                b0(l+2+sum(EstimOpt.MeaMatrix(:,i)+EstimOpt.MeaExpMatrix(i)*EstimOpt.NVarMeaExp,1)) = Results.MIMIC0.bhat(k+2);
+                b0(l+2+sum(EstimOpt.MeaMatrix(:,i),1)+EstimOpt.MeaExpMatrix(i)*EstimOpt.NVarMeaExp) = Results.MIMIC0.bhat(k+2);
                 k = k + 2;
                 l = l + 2 + sum(EstimOpt.MeaMatrix(:,i),1) + EstimOpt.MeaExpMatrix(i)*EstimOpt.NVarMeaExp;
             elseif EstimOpt.MeaSpecMatrix(i) == 1 % MNL
