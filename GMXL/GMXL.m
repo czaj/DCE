@@ -699,13 +699,17 @@ INPUT.Xa(INPUT.MissingInd == 1,:) = NaN;
 
 XXa_tmp = reshape(INPUT.Xa',[EstimOpt.NVarA, EstimOpt.NAlt*EstimOpt.NCT,EstimOpt.NP]);
 
-INPUT.XXm = reshape(INPUT.Xm',[EstimOpt.NVarM, EstimOpt.NAlt*EstimOpt.NCT,EstimOpt.NP]);
-INPUT.XXm = squeeze(INPUT.XXm(:,1,:));
-if EstimOpt.NVarM == 1
-    INPUT.XXm = INPUT.XXm'; %NP x NVarM
+[~,idx] = max(~isnan(INPUT.YY),[],1); % covariates of means and of tau: the first row of each respondent that is not missing
+idx = idx + (0:EstimOpt.NP-1)*EstimOpt.NAlt*EstimOpt.NCT;
+INPUT.XXm = INPUT.Xm(idx,:)'; % NVarM x NP
+INPUT.XXt = INPUT.Xt(idx,:);
+for i = {'Xm','Xt'; 'means','tau'}
+    tmp = reshape(INPUT.(i{1}),[EstimOpt.NAlt*EstimOpt.NCT,EstimOpt.NP,size(INPUT.(i{1}),2)]);
+    tmp = tmp ~= reshape(INPUT.(i{1})(idx,:),[1,EstimOpt.NP,size(tmp,3)]) & ~isnan(INPUT.YY);
+    if any(tmp(:))
+        cprintf(rgb('DarkOrange'),['WARNING: INPUT.' i{1} ' (covariates of ' i{2} ') differs between the choice tasks or alternatives of ' num2str(sum(any(any(tmp,1),3))) ' respondent(s) - GMXL has one value for each respondent and uses that of the first row \n'])
+    end
 end
-
-INPUT.XXt = INPUT.Xt(1:EstimOpt.NCT*EstimOpt.NAlt:end,:);
 
 for i = 1:EstimOpt.NP
     INPUT.XXa(:,:,i) = XXa_tmp(:,:,i)';

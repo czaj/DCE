@@ -30,11 +30,14 @@ function test_gmxl_options(parts)
 %          respondent: the alternatives of different tasks were mixed without a message
 %          when their average number is an integer, otherwise the model stopped ("Size
 %          arguments must be real integers").
+% 'respondent' Xm and Xt have one value for each respondent, that of the first row which is
+%          not missing (it was the first row, also when missing); the output says so when
+%          they differ between the choice tasks.
 % 'inputs' Without the constants-only MNL in Results_old the model stopped after the
 %          estimation; Gamma0 outside [0,1] is an error with an identifier.
 % Part 'scale' also checks that the respondents do not share the draws of the scale
 % term (Draws = 5 with the layout 'respondent' removed the scale heterogeneity).
-if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths','count','uneven','inputs'}; end
+if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths','count','uneven','respondent','inputs'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -195,6 +198,21 @@ for v = {{struct('A',3,'uneven',1),0,0},{struct('A',4,'uneven',1),0,0},{struct('
     end
     fprintf('GMXL_UNEVEN_PASS %d alternatives, FullCov %d, Gamma0 %.1f: LL %.6f, gradient difference %.1e\n',opt.A,full,gamma,LL,gap);
 end
+end
+
+%% Covariates with one value for each respondent
+function part_respondent()
+[I,R,E,O,b] = choices(struct('NM',1,'NT',1,'missing',1)); first = kron(ones(E.NP,1),double((1:E.NAlt*E.NCT)' <= E.NAlt)) == 1;
+[a,text] = estimate(b,I,R,E,O,0);
+assert(~contains(text,'differs between the choice tasks'),'GMXL: a message about Xm or Xt that do not differ within the respondents.');
+J = I; J.Xm(~first) = J.Xm(~first)+1; J.Xt(~first) = 2*J.Xt(~first); % the values of the first choice task are used
+[c,text] = estimate(b,J,R,E,O,0);
+assert(c.LL == a.LL && contains(text,'INPUT.Xm') && contains(text,'INPUT.Xt'),'GMXL: Xm and Xt that differ between the choice tasks must be reported (LL %.6f, %.6f).',c.LL,a.LL);
+Y = reshape(I.Y,[],E.NP); Y(1:E.NAlt,1:5:end) = NaN; I.Y = Y(:); I.MissingInd = double(isnan(I.Y)); I.Xa(isnan(I.Y),:) = NaN; F = E;
+n = reshape(sum(reshape(~isnan(I.Y),E.NAlt,[]),1),E.NCT,E.NP); F.NAltMissInd = n; F.NCTMiss = sum(n > 0,1)'; F.NAltMiss = sum(n,1)'./F.NCTMiss; % some first choice tasks are missing
+a = estimate(b,I,R,F,O,0); gone = isnan(I.Y); I.Xm(gone) = NaN; I.Xt(gone) = NaN; c = estimate(b,I,R,F,O,0);
+assert(isfinite(c.LL) && c.LL == a.LL,'GMXL: Xm and Xt not given in missing rows (LL %.6f, %.6f).',c.LL,a.LL);
+fprintf('GMXL_RESPONDENT_PASS Xm and Xt from the first row that is not missing: LL %.6f; reported when they differ within a respondent\n',a.LL);
 end
 
 %% Inputs
