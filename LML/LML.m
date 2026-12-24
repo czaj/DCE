@@ -716,7 +716,7 @@ if EstimOpt.NoOutput == 0
             Results.hess = hessian(@(B) sum(INPUT.W.*LLfun2(B)),Results.bhat);
         end
     end
-    R2 = mean(exp(-Results.LLdetailed/EstimOpt.NCT),1);
+    R2 = mean(exp(-Results.LLdetailed./NCTMiss),1); % per choice task answered (NCTMiss = NCT without missing choice tasks)
     Results.LLdetailed = Results.LLdetailed.*INPUT.W;
 
     if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2

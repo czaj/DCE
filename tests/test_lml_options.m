@@ -1,0 +1,173 @@
+function test_lml_options(parts)
+% LML: options and data that stopped the model or gave wrong numbers in the output.
+% The likelihood is compared with direct(), which computes it one respondent, draw and
+% choice task at a time from the grid points of the draws (EstimOpt.Drawskeep = 1).
+% 'grid'    A grid point without a draw (few draws for the grid, or Draws = 5) stopped the
+%           model after the estimation, in the statistics of the distributions.
+% 'draws'   Draws = 2 (Latin hypercube) and NOrder = 1 stopped the model. The likelihood
+%           equals the direct computation for every type of draws; the Latin hypercube
+%           draws of a respondent fall into NRep different strata.
+% 'bounds'  Bounds taken from MXL results with a log-normal coefficient (only the lower
+%           bound was a bound of the coefficient, the upper one of its log) and the
+%           default bounds in WTP-space stopped with "Lower Bound(s) greater than upper".
+% 'held'    BActive was ignored (or an error) with FullCov = 1; the standard error of a
+%           held parameter was 0, not NaN, so the table gave it a p-value of 0.
+% 'weights' With weights and a numerical gradient the BHHH standard errors (HessEstFix = 1)
+%           were NaN (forward differences) or weighted twice (central differences).
+% 'missing' The Ben-Akiva-Lerman pseudo-R2 divided by the number of choice tasks of the
+%           design instead of the number answered.
+if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing'}; end
+state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
+for p = cellstr(parts)
+    feval(['part_' p{1}]);
+end
+end
+
+%% Grid points without draws
+function part_grid()
+[I,R,E,O] = choices(struct); lb = E.Bounds(:,1); ub = E.Bounds(:,2);
+for v = {{1000,20,6},{100,40,5},{1000,20,1}}
+    [E.NGrid,E.NRep,E.Draws] = v{1}{:};
+    r = estimate(zeros(6,1),I,R,E,O,0); % all parameters zero: every coefficient is uniform between its bounds
+    used = sum(~isnan(r.P),2); total = sum(r.P,2,'omitnan'); D = r.DistStats(:,:,1);
+    assert(all(used < E.NGrid) && all(abs(total-1) < 1e-12),'LML, NGrid %d, NRep %d: the probabilities of the grid points used must add to one.',E.NGrid,E.NRep);
+    gap = max(abs([D(:,1)-(lb+ub)/2;D(:,2)-(ub-lb)/sqrt(12);D(:,6)-(lb+ub)/2]./[ub-lb;ub-lb;ub-lb]));
+    assert(gap < .05,'LML, NGrid %d, NRep %d, Draws %d: mean, standard deviation or median of a uniform coefficient is off by %.3f of its range.',E.NGrid,E.NRep,E.Draws,gap);
+    r = estimate(zeros(6,1),I,R,E,O,3);
+    assert(all(isfinite(r.DistStats(:,1:2,:)),'all') && r.LL > -1e4,'LML, NGrid %d, NRep %d: estimation with unused grid points.',E.NGrid,E.NRep);
+    fprintf('LML_GRID_PASS NGrid %d, NRep %d, Draws %d: %s of the grid points have draws; uniform statistics within %.3f of the range\n',E.NGrid,E.NRep,E.Draws,mat2str(used'),gap);
+end
+end
+
+%% Types of draws, order 1
+function part_draws()
+[I,R,E,O] = choices(struct); E.NGrid = 100; E.NRep = 20; K = 3;
+for order = [2 1]
+    E.NOrder = order; b = .4*(1:K*order)'/order-.5;
+    for d = 1:7
+        E.Draws = d; r = estimate(b,I,R,E,O,0);
+        LL = -sum(direct(I,E,b,r.err));
+        assert(isequal(r.bhat,b) && abs(r.LL-LL) < 1e-9*abs(LL),'LML, NOrder %d, Draws %d: LL %.10f, direct %.10f.',order,d,r.LL,LL);
+        if d == 2 % 100 grid points, 20 draws: 5 grid points in each stratum
+            point = round((r.err-E.Bounds(:,1))./(E.Bounds(:,2)-E.Bounds(:,1))*(E.NGrid-1));
+            strata = sort(reshape(floor(point/5),K,E.NRep,E.NP),2);
+            assert(all(strata == 0:E.NRep-1,'all'),'LML, Draws 2: the draws of a respondent must fall into NRep different strata.');
+        end
+    end
+    fprintf('LML_DRAWS_PASS NOrder %d, Draws 1-7: LL %.6f with the last type\n',order,LL);
+end
+end
+
+%% Bounds
+function part_bounds()
+[I,R,E,O] = choices(struct); E = rmfield(E,'Bounds'); E.Dist = [0 0 1]; m = [1;.8;-1]; s = [.5;.4;.3];
+R.MXL_d = struct('bhat',[m;s],'EstimOpt',struct('Dist',[0 0 1],'NVarS',0)); % cost log-normal: -1 and .3 are the mean and sd of its log
+want = [m-2*s,m+2*s]; want(3,:) = exp(want(3,:));
+r = estimate([],I,R,E,O,2);
+assert(max(abs(r.EstimOpt.Bounds-want),[],'all') < 1e-12,'LML, bounds from MXL_d: %s, expected %s.',mat2str(r.EstimOpt.Bounds,4),mat2str(want,4));
+L = diag(s)+[0 0 0;.2 0 0;.1 -.1 0]; sd = sqrt(sum(L.^2,2)); R = rmfield(R,'MXL_d');
+R.MXL = struct('bhat',[m;L(tril(true(3)))],'EstimOpt',struct('Dist',[0 0 1],'NVarS',0));
+want = [m-2*sd,m+2*sd]; want(3,:) = exp(want(3,:));
+r = estimate([],I,R,E,O,2);
+assert(max(abs(r.EstimOpt.Bounds-want),[],'all') < 1e-12,'LML, bounds from MXL: %s, expected %s.',mat2str(r.EstimOpt.Bounds,4),mat2str(want,4));
+fprintf('LML_BOUNDS_PASS from MXL_d and MXL with a log-normal coefficient: %s\n',mat2str(want(3,:),4));
+R = rmfield(R,'MXL'); E.WTP_space = 1; E.Dist = []; % no bounds, no MXL: LML runs a quick MXL_d, log-normal cost in WTP-space
+r = estimate([],I,R,E,O,2);
+B = r.EstimOpt.Bounds;
+assert(all(isfinite(B),'all') && all(B(:,1) < B(:,2)) && B(3,1) > 1e-3 && isfinite(r.LL),'LML in WTP-space with default bounds: %s.',mat2str(B,4));
+fprintf('LML_BOUNDS_PASS default bounds in WTP-space: cost between %.3f and %.3f\n',B(3,1),B(3,2));
+end
+
+%% Held parameters
+function part_held()
+[I,R,E,O] = choices(struct);
+for full = 0:1
+    E.FullCov = full; b = [0;.5;0;0;0;0;zeros(3*full,1)]; E.BActive = ones(1,numel(b)); E.BActive(2) = 0;
+    [r,text] = estimate(b,I,R,E,O,5);
+    assert(r.bhat(2) == .5 && ~contains(text,'Incorrect no. of constraints'),'LML, FullCov %d: the held parameter is %.4f, not 0.5.',full,r.bhat(2));
+    assert(isnan(r.std(2)) && all(r.std([1 3:end]) > 0) && isnan(r.Details(2,4)) && r.stats(9) == numel(b)-1,'LML, FullCov %d: a held parameter has no standard error and no p-value.',full);
+    fprintf('LML_HELD_PASS FullCov %d: parameter 2 held at 0.5, LL %.4f\n',full,r.LL);
+end
+end
+
+%% Weights and a numerical gradient
+function part_weights()
+[I,R,E,O] = choices(struct('weights',1)); b = [.3;-.2;.4;-.5;.2;.1]; E.HessEstFix = 1;
+a = estimate(b,I,R,E,O,0); E.NumGrad = 1; % the same point in all three cases
+for type = {'forward','central'}
+    O.FinDiffType = type{1}; r = estimate(b,I,R,E,O,0);
+    gap = max(abs(r.std./a.std-1));
+    assert(any(I.W ~= 1) && isequal(r.bhat,a.bhat) && gap < 1e-4,'LML with weights, %s differences: BHHH standard errors differ from the analytical ones by %.2g.',type{1},gap);
+    fprintf('LML_WEIGHTS_PASS %s differences: standard errors within %.1e of the analytical ones\n',type{1},gap);
+end
+end
+
+%% Missing choice tasks
+function part_missing()
+[I,R,E,O] = choices(struct('missing',1));
+r = estimate(zeros(6,1),I,R,E,O,4);
+want = mean(exp(-r.LLdetailed./I.W./E.NCTMiss));
+assert(any(E.NCTMiss < E.NCT) && abs(r.stats(4)-want) < 1e-12,'LML: pseudo-R2 %.6f, per choice task answered %.6f.',r.stats(4),want);
+LL = -sum(direct(I,E,r.bhat,r.err));
+assert(abs(r.LL-LL) < 1e-9*abs(LL),'LML with missing choice tasks: LL %.10f, direct %.10f.',r.LL,LL);
+fprintf('LML_MISSING_PASS pseudo-R2 %.4f per choice task answered (%d of %d), LL %.6f\n',want,sum(E.NCTMiss),E.NCT*E.NP,LL);
+end
+
+%% Common
+function f = direct(I,E,b,beta)
+% Minus log probability of each respondent's choices (N x 1): P = sum_r L(beta_r) w_r / sum_r w_r,
+% w_r = exp(b'z_r), z = the powers 1..NOrder of the coefficients normalised to their bounds
+% (ordered by power, then by attribute); beta are the K x (NRep*NP) grid points of the draws.
+N = E.NP; T = E.NCT; A = E.NAlt; Rn = E.NRep; t = (beta-E.Bounds(:,1))./(E.Bounds(:,2)-E.Bounds(:,1)); z = [];
+for o = 1:E.NOrder, z = [z;t.^o]; end %#ok<AGROW>
+w = reshape(exp(z'*b(:)),Rn,N); w = w./sum(w,1); f = zeros(N,1);
+for n = 1:N
+    rows = (n-1)*A*T+(1:A*T); X = I.Xa(rows,:); y = reshape(I.Y(rows),A,T); P = 0;
+    for r = 1:Rn
+        lp = 0; c = beta(:,(n-1)*Rn+r);
+        for k = 1:T
+            x = X((k-1)*A+(1:A),:); ok = ~isnan(y(:,k)) & ~any(isnan(x),2);
+            if any(ok), v = x(ok,:)*c; lp = lp+v(y(ok,k) == 1)-max(v)-log(sum(exp(v-max(v)))); end
+        end
+        P = P+exp(lp)*w(r,n);
+    end
+    f(n) = -log(P);
+end
+end
+
+function [I,R,E,O] = choices(opt)
+% Simulated choices: two dummies and -cost with normal coefficients. Options:
+% weights = 1; missing = 1 (some choice tasks are missing).
+d = struct('weights',0,'missing',0);
+for k = fieldnames(d)', if ~isfield(opt,k{1}), opt.(k{1}) = d.(k{1}); end, end
+rng(4,'twister'); N = 50; T = 6; A = 3; K = 3;
+X = zeros(A,T,N,K); X(1:2,:,:,1:2) = randi([0 1],2,T,N,2); price = [1 2 4 6 8]/2; X(1:2,:,:,3) = -price(randi(5,2,T,N));
+m = [1.2;1;.6]; s = [.8;.6;.2]; Y = zeros(A,T,N);
+for n = 1:N
+    v = reshape(X(:,:,n,:),A*T,K)*(m+s.*randn(K,1));
+    [~,c] = max(reshape(v,A,T)-log(-log(rand(A,T))),[],1); Y(:,:,n) = double((1:A)' == c);
+end
+if opt.missing, for n = 1:3:N, Y(:,[2 5],n) = NaN; end, end
+I = struct('Y',Y(:),'Xa',reshape(X,[],K)); E = struct('NP',N,'NCT',T,'NAlt',A,'NamesA',{{'x1';'x2';'-cost'}});
+if opt.missing, I.MissingInd = double(isnan(Y(:))); end
+if opt.weights, w = .5+mod((1:N)',3)/2; I.W = kron(w/mean(w),ones(A*T,1)); end
+E.Display = 0; E.SaveTxtOutput = 0; E.OutputDir = tempdir; E.ProjectName = 'options_LML'; %#ok<STRNU>
+[~,I,R,E,O] = evalc('DataCleanDCE(I,E)');
+O.Display = 'off'; E.HessEstFix = 1; E.RobustStd = 0;
+[~,R.MNL] = evalc('MNL(I,R,E,O)');
+E.WTP_space = 0; E.FullCov = 0; E.Dist = [0 0 0]; E.NOrder = 2; E.NRep = 40; E.NGrid = 100; E.Bounds = [-1 3;-1 3;.05 2]; E.Drawskeep = 1;
+end
+
+function [r,text] = estimate(b,I,R,E,O,maxIter) %#ok<INUSL>
+% LML from the starting values b (all iterations unless maxIter is given).
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+B_backup = b(:);
+if nargin > 5, O.MaxIter = maxIter; end %#ok<NASGU>
+[text,r] = evalc('LML(I,R,E,O)'); r.bhat = r.bhat(:);
+end
+
+function setBackup(b)
+global B_backup %#ok<GVMIS>
+B_backup = b;
+end
