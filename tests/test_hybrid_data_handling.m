@@ -36,6 +36,9 @@ function test_hybrid_data_handling(parts)
 %               as they are, as the printed message says. Before the fix the vector was
 %               used after the message: an indexing error, or some of the covariates
 %               standardised.
+% 'count'       A parameter without curvature (here the coefficients of a covariate that is
+%               zero for everybody) is estimated, without a standard error, and counts
+%               in k, AIC/n and BIC/n, as in MXL. Before the fix it did not.
 % 'nolatent'    With one latent variable an indicator that it does not enter (a zero in
 %               EstimOpt.MeaMatrix) adds its own log-likelihood to that of the model
 %               without it, for every measurement type, with and without covariates.
@@ -50,7 +53,7 @@ function test_hybrid_data_handling(parts)
 %
 %   test_hybrid_data_handling          all parts
 %   test_hybrid_data_handling('null')  one part (or a cell array of parts)
-if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','normsize','nolatent','messages'}; end
+if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','normsize','count','nolatent','messages'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 models = {'MIMIC','HMNL','HMXL'};
@@ -151,6 +154,18 @@ if ismember('normsize',parts)
             assert(isequal(r.INPUT.Xstr,F.raw.Xstr) && isequal(r.INPUT.Xmea_exp,F.raw.Xexp),'%s: covariates changed although the length of StrNorm and MeaExpNorm is wrong.',m{1});
         end
         fprintf('HYBRID_NORMALISATION_LENGTH_PASS %s\n',m{1});
+    end
+end
+
+if ismember('count',parts)
+    for m = models
+        F = hybrid_public_fixture(m{1},'Q',1);
+        F.INPUT.Xmea_exp(:) = 0;
+        r = run(F,2,'MeaExpNorm',0,'HessEstFix',5);
+        flat = F.index.bmea([3 6]); % the covariate in the OLS and in the ordered probit equation
+        assert(all(isnan(r.std(flat))) && isequal(r.bhat(flat),F.b0(flat)) && r.stats(9) == numel(F.b0),...
+            '%s: k = %g for %d estimated parameters, two of them without curvature.',m{1},r.stats(9),numel(F.b0));
+        fprintf('HYBRID_PARAMETER_COUNT_PASS %s (k = %g)\n',m{1},r.stats(9));
     end
 end
 

@@ -964,7 +964,7 @@ Results.DetailsM(:,3:4) = [Results.std((EstimOpt.NVarStr)*EstimOpt.NLatent+1:end
 EstimOpt.params = length(b0);
 EstimOpt.NObs = EstimOpt.NP;
 if isfield(EstimOpt,'BActive')
-	EstimOpt.params = EstimOpt.params - sum(EstimOpt.BActive == 0);
+	EstimOpt.params = EstimOpt.params - sum(EstimOpt.BActive == 0) + sum(EstimOpt.BLimit == 1); % parameters without curvature were estimated: they count, as in MXL
 end
 Results.stats = [Results.LL;Results.MIMIC0.LL;1 - Results.LL/Results.MIMIC0.LL;NaN;((2*EstimOpt.params - 2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];
 Results.EstimOpt = EstimOpt;
