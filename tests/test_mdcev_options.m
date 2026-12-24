@@ -1,0 +1,182 @@
+function test_mdcev_options(parts)
+% Options of MDCEV and MMDCEV that stopped a run, were left out without a word, or gave
+% something other than the output says. Small fixed data (vce_fixture), a few optimizer
+% iterations, CPU; only the part 'labels' writes a results file (into tempdir).
+% 'constraints' EstimOpt.ConstVarActive = 1 ends with the error MDCEV:ConstraintsUnsupported or
+%               MMDCEV:ConstraintsUnsupported, also with Display = 1, where it stopped while
+%               printing the options ('HessUpdate' of fmincon options).
+% 'bactive'     a parameter with BActive = 0 keeps its starting value with every optimizer
+%               setting: it moved with OptimOpt.GradObj = 'off' and with trust-region without a
+%               user-supplied Hessian, and was still reported as held. An empty BActive means
+%               no constraint; a BActive of wrong length is an error (MDCEV:BActive, MMDCEV:BActive).
+% 'start'       default starting values of MDCEV with covariates of the profile (INPUT.Xu):
+%               0.5 for the constant and 0 for the covariates of every profile parameter;
+%               of MMDCEV_d for a lognormal coefficient: the logarithm of the MDCEV estimate
+%               (it started at exp(estimate), and at NaN for an estimate above 709).
+% 'fixed'       MMDCEV with FullCov = 1 and a fixed coefficient (Dist = -1): its Cholesky loadings
+%               are zero whatever the starting values, so the reported standard deviations and
+%               MMDCEV_demand agree with the likelihood, which gives that coefficient no draws.
+% 'messages'    Display = 0 prints nothing; RobustStd = 1 is recorded as not applied; a SpecProfile
+%               of wrong size and covariates that vary where the models take one value give a
+%               warning; demand without INPUT.I gives MDCEV:Income / MMDCEV:Income.
+% 'labels'      Display = 1: 'Optimization algorithm', the heading of a profile with alphas and gammas.
+if nargin < 1, parts = {'constraints','bactive','start','fixed','messages','labels'}; end
+state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
+for p = cellstr(parts)
+    feval(['part_' p{1}]);
+end
+fprintf('test_mdcev_options passed\n');
+end
+
+%% ConstVarActive = 1
+function part_constraints()
+for m = {'MDCEV','MMDCEV'}
+    [I,E,R] = entry(m{1},2,0,0,0);
+    E.ConstVarActive = 1; E.BActive(end) = 0;
+    O = optimoptions('fmincon','Algorithm','interior-point','Display','off'); O.GradObj = 'on'; % as DataCleanDCE_MDCEV prepares them
+    for display = 0:1
+        E.Display = display; id = '';
+        try, estimate(m{1},I,R,E,O); catch ex, id = ex.identifier; end
+        assert(strcmp(id,[m{1} ':ConstraintsUnsupported']),'%s, ConstVarActive = 1, Display = %d: error "%s".',m{1},display,id);
+    end
+    fprintf('%s_CONSTRAINTS_PASS\n',m{1});
+end
+end
+
+%% BActive
+function part_bactive()
+settings = {{'Algorithm','quasi-newton','GradObj','off'}, ...
+            {'Algorithm','trust-region','GradObj','on','Hessian','off'}, ...
+            {'Algorithm','trust-region','GradObj','on','Hessian','user-supplied'}, ...
+            {'Algorithm','quasi-newton','GradObj','on'}};
+for m = {'MDCEV','MMDCEV'}
+    [I,E,R,b] = entry(m{1},2,0,0,0); E.HessEstFix = 1;
+    k = numel(b); E.BActive(k) = 0;
+    for s = settings
+        O = optimset(s{1}{:},'MaxIter',5,'Display','off','FinDiffType','central');
+        r = estimate(m{1},I,R,E,O);
+        assert(r.bhat(k) == b(k),'%s, %s: the parameter with BActive = 0 moved from %.6f to %.6f.',m{1},strjoin(s{1},' '),b(k),r.bhat(k));
+        assert(any(abs(r.bhat(1:k-1)-b(1:k-1)) > 1e-6) && isnan(r.std(k)),'%s, %s: the free parameters must move and the held one has no standard error.',m{1},strjoin(s{1},' '));
+    end
+    O = optimset('Algorithm','quasi-newton','GradObj','on','MaxIter',2,'Display','off');
+    E.BActive = []; r = estimate(m{1},I,R,E,O);
+    assert(all(r.EstimOpt.BActive == 1) && numel(r.EstimOpt.BActive) == k,'%s: an empty BActive must mean no constraint.',m{1});
+    E.BActive = [ones(1,k-2) 0]; id = '';
+    try, estimate(m{1},I,R,E,O); catch ex, id = ex.identifier; end
+    assert(strcmp(id,[m{1} ':BActive']),'%s, BActive one element short: error "%s".',m{1},id);
+    fprintf('%s_BACTIVE_PASS\n',m{1});
+end
+end
+
+%% Default starting values with covariates of the profile
+function part_start()
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+[I,E] = entry('MDCEV',3,0,1,1);
+O = optimset('Algorithm','quasi-newton','GradObj','on','MaxIter',1,'Display','off');
+B_backup = []; r = estimate('MDCEV',I,struct,E,O);
+K = E.NVarA; block = r.b0_old(K+K*E.NVarM+1:end-1);
+assert(isequal(block(:)',repmat([0.5 zeros(1,E.NVarU)],1,E.NVarP)),'MDCEV: starting values of the profile block are [%s].',num2str(block(:)'));
+assert(r.b0_old(end) == 0 && all(r.b0_old(K+1:K+K*E.NVarM) == 0),'MDCEV: starting values of the mean shifters and of the scale.');
+fprintf('MDCEV_START_PASS\n');
+[I,E] = entry('MMDCEV',2,0,0,0); E.Dist = [0 1 1];             % one normal and two lognormal coefficients
+m = [0.1; 800; -0.2; 0.2; 0.1; -0.1];                           % MDCEV estimates: a large and a negative coefficient
+B_backup = []; [r,text] = estimate('MMDCEV',I,struct('MDCEV',struct('bhat',m)),E,O);
+assert(isequal(r.b0_old(:)',[0.1 log(800) log(1.01) 0.1 0.1 0.1 0.2 0.1 -0.1]),'MMDCEV: starting values from MDCEV are [%s].',num2str(r.b0_old(:)'));
+assert(contains(text,'not positive'),'MMDCEV: no warning for a lognormal coefficient with a negative MDCEV estimate.');
+fprintf('MMDCEV_START_PASS\n');
+end
+
+%% Fixed coefficient with full covariance
+function part_fixed()
+[I,E,R,b] = entry('MMDCEV',2,1,0,0); K = E.NVarA;
+E.Dist = [-1 0 1]; E.HessEstFix = 1;
+L = false(K); L(:,1) = true; L(1,:) = true; fixed = L(tril(true(K)));       % loadings in the row and the column of coefficient 1
+assert(all(b(K+find(fixed)) ~= 0),'The fixture must start with non-zero loadings.');
+O = optimset('Algorithm','quasi-newton','GradObj','on','MaxIter',3,'Display','off');
+r = estimate('MMDCEV',I,R,E,O);
+chol = r.bhat(K+1:K+K*(K+1)/2);
+assert(all(chol(fixed) == 0) && all(chol(~fixed) ~= 0),'MMDCEV, FullCov = 1, Dist = -1: loadings of the fixed coefficient are [%s].',num2str(chol(fixed)'));
+assert(r.DetailsV(1,1) == 0 && all(r.DetailsV(2:end,1) > 0) && r.DetailsVcov(1,1) == 0,'MMDCEV: a fixed coefficient is reported with a standard deviation of %.4f.',r.DetailsV(1,1));
+% demand: results saved with stale loadings give the same prediction as the likelihood implies
+r.EstimOpt.NSim = 8; [~,D] = evalc('MMDCEV_demand(r,[])');
+stale = r; stale.bhat(K+find(fixed)) = 0.3; [~,Ds] = evalc('MMDCEV_demand(stale,[])');
+assert(max(abs(D(:)-Ds(:))) < 1e-12,'MMDCEV_demand gives a fixed coefficient random variation: predictions differ by %.3g.',max(abs(D(:)-Ds(:))));
+fprintf('MMDCEV_FIXED_PASS\n');
+end
+
+%% Messages
+function part_messages()
+for m = {'MDCEV','MMDCEV'}
+    [I,E,R] = entry(m{1},2,0,1,1);
+    O = optimset('Algorithm','quasi-newton','GradObj','on','MaxIter',1,'Display','off');
+    E.RobustStd = 1;
+    [r,text] = estimate(m{1},I,R,E,O);
+    assert(isempty(strtrim(text)),'%s with Display = 0 printed: %s',m{1},strtrim(text));
+    assert(r.EstimOpt.RobustStd == 0,'%s: RobustStd = 1 is not applied and must not stay in Results.EstimOpt.',m{1});
+    E.RobustStd = 0;
+    % a SpecProfile that does not fit the number of alternatives is not used: say so
+    F = E; F.SpecProfile = [E.SpecProfile, [0;0]]; F.Profile = 2; F.NVarP = 3; Rf = R;
+    Rf.(m{1}) = struct('b0',[R.(m{1}).b0(1:end-1); zeros(1+E.NVarU,1); 0]); Rf.([m{1} '_d']) = Rf.(m{1});
+    [~,text] = estimate(m{1},I,Rf,F,O);
+    assert(contains(text,'SpecProfile is not a 2 x NAlt matrix'),'%s: no warning for a SpecProfile of wrong size.',m{1});
+    % covariates that vary where the model takes one value
+    J = I; J.Xu(2) = J.Xu(2)+1; [~,text] = estimate(m{1},J,R,E,O);
+    assert(contains(text,'INPUT.Xu varies between the alternatives'),'%s: no warning for Xu varying within a task.',m{1});
+    J = I; J.Xm(E.NAlt+(1:E.NAlt)) = J.Xm(E.NAlt+(1:E.NAlt))+1; [~,text] = estimate(m{1},J,R,E,O); % the second task of the first respondent
+    if strcmp(m{1},'MMDCEV')
+        assert(contains(text,'INPUT.Xm varies within respondents'),'MMDCEV: no warning for Xm varying between the tasks of a respondent.');
+    else
+        assert(isempty(strtrim(text)),'MDCEV takes Xm by task: no warning expected, printed: %s',strtrim(text));
+        J = I; J.Xm(2) = J.Xm(2)+1; [~,text] = estimate(m{1},J,R,E,O);
+        assert(contains(text,'INPUT.Xm varies between the alternatives'),'MDCEV: no warning for Xm varying within a task.');
+    end
+    % demand prediction needs the budgets
+    r.INPUT = rmfield(r.INPUT,'I'); r.EstimOpt.NSim = 2; id = '';
+    try, evalc([m{1} '_demand(r,[])']); catch ex, id = ex.identifier; end
+    assert(strcmp(id,[m{1} ':Income']),'%s_demand without INPUT.I: error "%s".',m{1},id);
+    fprintf('%s_MESSAGES_PASS\n',m{1});
+end
+end
+
+%% Printed labels
+function part_labels()
+for m = {'MDCEV','MMDCEV'}
+    [I,E,R] = entry(m{1},3,0,0,0);
+    E.Display = 1; E.OutputDir = tempdir; E.SaveTxtOutput = 0; E.ProjectName = ['options_' m{1}];
+    O = optimset('Algorithm','quasi-newton','GradObj','on','MaxIter',2,'Display','off');
+    [r,text] = estimate(m{1},I,R,E,O);
+    assert(contains(text,'Optimization algorithm') && ~contains(text,'Opmization'),'%s: the line naming the optimization algorithm.',m{1});
+    heads = r.R_out(cellfun(@ischar,r.R_out));
+    assert(any(strcmp(heads,'Coefficients of Alpha- and Gamma-profile')) && ~any(strcmp(heads,'Coefficients of Gamma-profile')), ...
+        '%s: a profile with alphas and gammas must not be headed as a gamma profile.',m{1});
+    fprintf('%s_LABELS_PASS\n',m{1});
+end
+end
+
+%% Helpers
+function [I,E,R,b] = entry(model,profile,fullCov,u,m)
+% Fixture of the likelihood tests in the layout of the public functions: NAlt*NCT*NP rows.
+c = vce_fixture(model,profile,fullCov,u,m,24,8,3,3); E = c.opt; b = c.b;
+I = c.data; I.Y = I.Y(:); I.priceMat = I.priceMat(:); I.I = 2000*ones(numel(I.Y),1);
+if strcmp(model,'MMDCEV')
+    I.Xa = reshape(permute(I.Xa,[1 3 2]),E.NAlt*E.NCT*E.NP,E.NVarA); I.Xm = repelem(I.Xm',E.NAlt*E.NCT,1); I = rmfield(I,'err');
+else
+    I.Xm = repelem(I.Xm,E.NAlt,1);
+end
+I.Xu = repelem(I.Xu(:,2:end),E.NAlt,1);
+E.Display = 0; E.ConstVarActive = 0; E.HessEstFix = 1; E.Draws = 1; E.Seed1 = 123; E.Seed2 = 456;
+R = struct(model,struct('b0',b)); R.([model '_d']) = R.(model);
+end
+
+function [r,text] = estimate(model,I,R,E,O) %#ok<INUSD>
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+B_backup = [];
+[text,r] = evalc('feval(model,I,R,E,O)'); r.bhat = r.bhat(:);
+end
+
+function setBackup(b)
+global B_backup %#ok<GVMIS>
+B_backup = b;
+end
