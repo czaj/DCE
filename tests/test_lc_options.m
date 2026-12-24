@@ -16,7 +16,12 @@ function test_lc_options(parts)
 %          model (LL at constants, McFadden's pseudo-R2) are NaN, everything else is there.
 % 'oneclass'  EstimOpt.NClass = 1 stopped after the estimation with an unrelated message;
 %          it is refused at the start with the error LC:NClass.
-if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass'}; end
+% 'trialpoints'  a trial point of the optimizer without a finite likelihood (here: an attribute
+%          in units a thousand times smaller, so that the first step is far too long) stopped
+%          LC: "Supplied function ... returned NaN". The optimizer now rejects such points and
+%          goes on (Results.RejectedEvaluations counts them, a warning says so); starting
+%          values without a finite likelihood stop with the error LC:NonFiniteStart.
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -89,6 +94,26 @@ catch problem
 end
 assert(strcmp(id,'LC:NClass'),'LC with NClass = 1: expected the error LC:NClass, got "%s".',id);
 fprintf('LC_ONE_CLASS_PASS\n');
+end
+
+%% Trial points and starting values without a finite likelihood
+function part_trialpoints()
+[I,E,b] = choices(0);
+[I,R,E,O] = prepare(I,E);
+good = estimate(b,I,R,E,O,[]);
+J = I; J.Xa(:,3) = 1000*J.Xa(:,3); start = b; start([3 6]) = b([3 6])/1000; % the same model with the third attribute in other units
+first = estimate(start,J,R,E,O,0);
+[r,text] = estimate(start,J,R,E,O,[]);
+assert(good.RejectedEvaluations == 0 && r.RejectedEvaluations > 0 && contains(text,'without a finite likelihood were rejected'),'LC: %d trial points rejected with the attribute in other units (some and a warning expected), %d with the original one (none expected).',r.RejectedEvaluations,good.RejectedEvaluations);
+assert(all(isfinite(r.bhat)) && r.LL > first.LL && r.LL <= good.LL+1e-6,'LC with a badly scaled attribute: LL %.6f, at the starting values %.6f, at the optimum in the original units %.6f.',r.LL,first.LL,good.LL);
+id = '';
+try
+    estimate(1e4*ones(size(b)),I,R,E,O,[]);
+catch problem
+    id = problem.identifier;
+end
+assert(strcmp(id,'LC:NonFiniteStart'),'LC, starting values without a finite likelihood: expected the error LC:NonFiniteStart, got "%s".',id);
+fprintf('LC_TRIAL_POINTS_PASS LL %.6f from %.6f after %d rejected trial points (optimum %.6f)\n',r.LL,first.LL,r.RejectedEvaluations,good.LL);
 end
 
 %% Helpers

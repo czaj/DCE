@@ -748,6 +748,10 @@ end
 %% Estimation
 
 LLfun = @(B) LL_hlc_MATlike(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,INPUT.W,EstimOpt,OptimOpt,B);
+if exist('trial_points','file') ~= 2
+    addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
+end
+OptimOpt = trial_points('begin','HLC',OptimOpt); % the optimizer rejects trial points without a finite likelihood
 if EstimOpt.ConstVarActive == 0
     if EstimOpt.HessEstFix == 0
         [Results.bhat,LL,Results.exitf,Results.output,Results.g,Results.hess] = fminunc(LLfun,b0,OptimOpt);
@@ -769,6 +773,7 @@ end
 
 %% Output
 
+Results = trial_points('finish','HLC',Results,LL);
 Results.LL = -LL;
 R2 = R2_hybrid(INPUT.YY,INPUT.Xa,INPUT.Xstr,INPUT.XXc,[],[],INPUT.MissingInd,err_sliced,EstimOpt,Results.bhat,1);
 

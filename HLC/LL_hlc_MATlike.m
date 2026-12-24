@@ -3,6 +3,8 @@ function [f,g,h] = LL_hlc_MATlike(YY,Xa,XXc,Xstr,Xmea,Xmea_exp,err_sliced,W,Esti
 LLfun = @(B) LL_hlc(YY,Xa,XXc,Xstr,Xmea,Xmea_exp,err_sliced,EstimOpt,B);
 
 LL = LLfun(b0);
+j = [];
+g = [];
 
 if isequal(OptimOpt.GradObj,'on')
     if isequal(OptimOpt.Hessian,'user-supplied')
@@ -17,4 +19,4 @@ if isequal(OptimOpt.GradObj,'on')
     end
 end
 LL = LL.*W;
-f = sum(LL);
+f = trial_points('check','HLC',sum(LL),g,LL,j); % NaN: the optimizer rejects the point

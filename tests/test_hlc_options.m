@@ -31,7 +31,12 @@ function test_hlc_options(parts)
 %          likelihood, the output and HMNL, HMXL and MIMIC have, stopped HLC ("Initial point
 %          must be non-empty"): its parameters were not counted. The log-likelihood equals
 %          a direct computation, also in the legacy path (EstimOpt.HybridBlockSize = 0).
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb'}; end
+% 'constvaractive'  EstimOpt.ConstVarActive = 1 (fmincon with equality constraints) stopped HLC:
+%          "Supplied function ... returned NaN when evaluated; FMINCON cannot continue" at a
+%          trial point without a finite likelihood. The optimizer now rejects such points;
+%          the held parameter keeps its starting value and the likelihood equals the one of
+%          fminunc with the same BActive.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -128,6 +133,20 @@ for legacy = 0:1
     assert(abs(r.LL-LL) < 1e-9*abs(LL),'HLC with a ZINB indicator (legacy path: %d): LL %.10f, direct %.10f.',legacy,r.LL,LL);
 end
 fprintf('HLC_ZINB_PASS LL %.6f\n',LL);
+end
+
+%% Equality constraints (fmincon)
+function part_constvaractive()
+[I,E,b] = choices(); b(1) = .9; active = ones(1,numel(b)); active(1) = 0;
+[J,R,F,O] = prepare(I,E); F.BActive = active;
+held = estimate(b,J,R,F,O,60);
+E.ConstVarActive = 1; [J,R,F,O] = prepare(I,E); F.BActive = active;
+assert(isa(O,'optim.options.Fmincon'),'DataCleanDCE should return fmincon options for ConstVarActive = 1.');
+first = estimate(b,J,R,F,O,60); % from the same starting values: fmincon tries points without a finite likelihood
+assert(abs(first.bhat(1)-b(1)) < 1e-8 && isnan(first.std(1)) && first.LL > held.LL-1,'HLC, ConstVarActive = 1: held parameter %.6f (start %.6f), LL %.4f (fminunc with the same BActive %.4f).',first.bhat(1),b(1),first.LL,held.LL);
+r = estimate(held.bhat,J,R,F,O,60); % from the solution of fminunc: the two optimizers need not reach the same local maximum
+assert(abs(r.bhat(1)-b(1)) < 1e-8 && abs(r.LL-held.LL) < 1e-3,'HLC, ConstVarActive = 1: LL %.6f from the solution of fminunc with the same BActive (%.6f).',r.LL,held.LL);
+fprintf('HLC_CONSTVARACTIVE_PASS LL %.6f (fminunc %.6f), %d trial points rejected\n',first.LL,held.LL,first.RejectedEvaluations);
 end
 
 %% An MNL indicator that is not coded from 1, with missing choice tasks

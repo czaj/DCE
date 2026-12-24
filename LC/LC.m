@@ -473,6 +473,10 @@ if EstimOpt.EM == 1 && isfield(EstimOpt,'EMPolishMaxIter') && ~isempty(EstimOpt.
 end
 
 LLfun = @(B) LL_lc_MATlike(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xs,INPUT.MissingInd,INPUT.W,EstimOpt,OptimOpt,B);
+if exist('trial_points','file') ~= 2
+    addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
+end
+OptimOpt = trial_points('begin','LC',OptimOpt); % the optimizer rejects trial points without a finite likelihood
 if EstimOpt.ConstVarActive == 0
 
     if EstimOpt.HessEstFix == 0
@@ -495,6 +499,7 @@ end
 
 %% Output
 
+Results = trial_points('finish','LC',Results,LL);
 Results.LL = -LL;
 Results.b0_old = b0;
 
