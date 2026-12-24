@@ -64,7 +64,11 @@ function test_lcmxl_options(parts)
 % 'robust'  EstimOpt.RobustStd = 1: the sandwich covariance (Results.ihess) was symmetric only up
 %          to rounding, so with an ill-conditioned Hessian mvnrnd refused it and LCMXL stopped
 %          after the estimation. It is symmetric.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust'}; end
+% 'stream'  the draws are seeded with EstimOpt.Seed1; the caller's random stream was left at that
+%          seed, so data drawn after every estimation of a simulation study were the same from
+%          the second replication on. The stream is as it was, also when it is a RandStream
+%          object of the caller (one substream per replication); the draws of the model as well.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -237,6 +241,23 @@ assert(c.EstimOpt.HessEstFix == 3 && all(isfinite(q)) && max(abs(q-1)) < .02,'LC
 F.NumGrad = 0; O.HessianApproximation = 'lbfgs'; l = estimate(held.bhat,J,R,F,O,[]); p = l.std(free)./held.std(free);
 assert(l.EstimOpt.HessEstFix == 5 && all(isfinite(p)) && max(abs(p-1)) < .02,'LCMXL, L-BFGS with the default Hessian: HessEstFix used %d (5 expected), %d of %d standard errors, relative to those of BFGS %.3f to %.3f.',l.EstimOpt.HessEstFix,sum(isfinite(p)),sum(free),min(p),max(p));
 fprintf('LCMXL_OPTIMIZER_HESSIAN_PASS relative standard errors: ConstVarActive = 1 %.4f to %.4f, NumGrad = 1 %.4f to %.4f, L-BFGS %.4f to %.4f\n',min(ratio),max(ratio),min(q),max(q),min(p),max(p));
+end
+
+%% The caller's random stream
+function part_stream()
+[I,E,b] = choices();
+for draws = [6 1] % quasi-random; from the global stream itself
+    E.Draws = draws; [J,R,F,O] = prepare(I,E);
+    rng(20261224,'twister'); expected = rand(1,3);
+    rng(20261224,'twister'); drawn = rand; r1 = estimate(b,J,R,F,O,1); drawn(2) = rand; r2 = estimate(b,J,R,F,O,1); drawn(3) = rand;
+    assert(isequal(drawn,expected),'LCMXL, Draws = %d: the caller''s random stream was changed (drew %s, expected %s).',draws,mat2str(drawn,6),mat2str(expected,6));
+    assert(isequal(r1.err,r2.err) && isequal(r1.bhat,r2.bhat) && isequal(r1.PClass,r2.PClass),'LCMXL, Draws = %d: two identical calls gave different results.',draws);
+    own = RandStream('mrg32k3a','Seed',5); before = RandStream.setGlobalStream(own); putStream = onCleanup(@() RandStream.setGlobalStream(before)); % a caller with a stream of his or her own
+    own.Substream = 3; expected = rand(1,2); own.Substream = 3; drawn = rand; estimate(b,J,R,F,O,1); drawn(2) = rand;
+    assert(RandStream.getGlobalStream == own && isequal(drawn,expected),'LCMXL, Draws = %d: the caller''s own stream object is not the global stream any more, or its state has changed.',draws);
+    clear putStream
+end
+fprintf('LCMXL_RANDOM_STREAM_PASS\n');
 end
 
 %% The analytical gradient where LCMXL used the numerical one

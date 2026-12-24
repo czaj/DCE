@@ -54,7 +54,11 @@ function test_hlc_options(parts)
 % 'robust'  EstimOpt.RobustStd = 1: the sandwich covariance (Results.ihess) was symmetric only up
 %          to rounding, and with an ill-conditioned Hessian HLC stopped after the estimation. It
 %          is symmetric.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust'}; end
+% 'stream'  the draws are seeded with EstimOpt.Seed1; the caller's random stream was left at that
+%          seed, so data drawn after every estimation of a simulation study were the same from
+%          the second replication on. The stream is as it was, also when it is a RandStream
+%          object of the caller (one substream per replication); the draws of the model as well.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -241,6 +245,23 @@ end
 function z = draws(E)
 % The draws of the latent variable made from the settings of the model, one row.
 E = dceSimulationDefaults(E); rng(E.Seed1); z = -sqrt(2)*erfcinv(2*dceQuasiDraws(E,1))';
+end
+
+%% The caller's random stream
+function part_stream()
+[I,E,b] = choices();
+for method = [6 1] % quasi-random draws; draws from the global stream itself
+    E.Draws = method; [J,R,F,O] = prepare(I,E);
+    rng(20261224,'twister'); expected = rand(1,3);
+    rng(20261224,'twister'); drawn = rand; r1 = estimate(b,J,R,F,O,1); drawn(2) = rand; r2 = estimate(b,J,R,F,O,1); drawn(3) = rand;
+    assert(isequal(drawn,expected),'HLC, Draws = %d: the caller''s random stream was changed (drew %s, expected %s).',method,mat2str(drawn,6),mat2str(expected,6));
+    assert(isequal(r1.LL,r2.LL) && isequal(r1.bhat,r2.bhat) && isequal(r1.PClass,r2.PClass),'HLC, Draws = %d: two identical calls gave different results.',method);
+    own = RandStream('mrg32k3a','Seed',5); before = RandStream.setGlobalStream(own); putStream = onCleanup(@() RandStream.setGlobalStream(before)); % a caller with a stream of his or her own
+    own.Substream = 3; expected = rand(1,2); own.Substream = 3; drawn = rand; estimate(b,J,R,F,O,1); drawn(2) = rand;
+    assert(RandStream.getGlobalStream == own && isequal(drawn,expected),'HLC, Draws = %d: the caller''s own stream object is not the global stream any more, or its state has changed.',method);
+    clear putStream
+end
+fprintf('HLC_RANDOM_STREAM_PASS\n');
 end
 
 %% Symmetry of the robust covariance
