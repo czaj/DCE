@@ -58,7 +58,12 @@ function test_hlc_options(parts)
 %          seed, so data drawn after every estimation of a simulation study were the same from
 %          the second replication on. The stream is as it was, also when it is a RandStream
 %          object of the caller (one substream per replication); the draws of the model as well.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream'}; end
+% 'skipped'  structural covariates, indicators, covariates of the measurement equations and of
+%          class membership that are empty (NaN) in the rows of skipped choice tasks: they were
+%          read from the first row of every respondent, so HLC stopped, or took the indicator
+%          for missing, if a first choice task was skipped. The result is the one with the
+%          values given in every row.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -262,6 +267,20 @@ for method = [6 1] % quasi-random draws; draws from the global stream itself
     clear putStream
 end
 fprintf('HLC_RANDOM_STREAM_PASS\n');
+end
+
+%% Variables of the respondent that are empty in the rows of skipped choice tasks
+function part_skipped()
+[I,E,b] = choices(); rng(17,'twister'); rows = E.NAlt*E.NCT;
+I.Xc = repelem(randn(E.NP,1),rows,1); I.Xmea_exp = repelem(randn(E.NP,1),rows,1);
+b = [b(1:7);.2;b(8:11);.1;b(12:13);.1;b(14:16)]; % one covariate of class membership and one in each measurement equation
+skipped = false(E.NCT,E.NP); skipped(1,1:3:end) = true; skipped(4,2:3:end) = true;
+I.MissingInd = double(repelem(skipped(:),E.NAlt,1)); I.Y(I.MissingInd == 1) = NaN;
+K = I; for name = {'Xstr','Xmea','Xc','Xmea_exp'}, K.(name{1})(I.MissingInd == 1,:) = NaN; end
+[J,R,F,O] = prepare(I,E); full = estimate(b,J,R,F,O,2);
+[J,R,F,O] = prepare(K,E); r = estimate(b,J,R,F,O,2);
+assert(isequal(r.bhat,full.bhat) && r.LL == full.LL && all(isfinite(r.INPUT.Xmea),'all'),'HLC with empty variables in the rows of skipped choice tasks: LL %.6f, with values in every row %.6f.',r.LL,full.LL);
+fprintf('HLC_SKIPPED_ROWS_PASS LL %.6f\n',r.LL);
 end
 
 %% Symmetry of the robust covariance

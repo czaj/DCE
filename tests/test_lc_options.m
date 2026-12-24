@@ -39,7 +39,10 @@ function test_lc_options(parts)
 %          stopped LC ("... the gradient should have 3 elements"). EM leaves the held parameter
 %          and only that one at its starting value, raises the likelihood and stays at the
 %          solution of the direct estimation; EMMaxIter = n runs n iterations (it ran n-1).
-if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em'}; end
+% 'skipped'  covariates of class membership that are empty (NaN) in the rows of skipped choice
+%          tasks: they were read from the first row of every respondent, so LC stopped if a first
+%          choice task was skipped. The result is the one with the values given in every row.
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -184,6 +187,18 @@ end
 F.EMMaxIter = 3; r = estimate(b,J,R,F,O,[]);
 assert(r.EM.iterations == 3 && r.EM.hitMaxIter && numel(r.EM.LLtrace) == 4,'LC, EMMaxIter = 3: %d iterations.',r.EM.iterations);
 fprintf('LC_EM_BACTIVE_PASS direct estimation minus EM started there: %s\n',mat2str(gap,2));
+end
+
+%% Class-membership covariates that are empty in the rows of skipped choice tasks
+function part_skipped()
+[I,E,b] = choices(0); rng(17,'twister'); I.Xc = repelem(randn(E.NP,1),E.NAlt*E.NCT,1); b = [b;.2];
+skipped = false(E.NCT,E.NP); skipped(1,1:3:end) = true; skipped(4,2:3:end) = true;
+I.MissingInd = double(repelem(skipped(:),E.NAlt,1)); I.Y(I.MissingInd == 1) = NaN;
+K = I; K.Xc(I.MissingInd == 1) = NaN;
+[J,R,F,O] = prepare(I,E); full = estimate(b,J,R,F,O,5);
+[J,R,F,O] = prepare(K,E); r = estimate(b,J,R,F,O,5);
+assert(all(isfinite(r.INPUT.XXc),'all') && isequal(r.bhat,full.bhat) && r.LL == full.LL,'LC with empty covariates in the rows of skipped choice tasks: LL %.6f, with values in every row %.6f.',r.LL,full.LL);
+fprintf('LC_SKIPPED_ROWS_PASS LL %.6f\n',r.LL);
 end
 
 %% Symmetry of the robust covariance

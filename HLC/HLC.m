@@ -274,7 +274,8 @@ if EstimOpt.NVarM > 0 || EstimOpt.NVarS > 0
     cprintf(rgb('DarkOrange'),'WARNING: Covariates of means (INPUT.Xm) and of scale (INPUT.Xs) are not available in the HLC model and are not used \n')
 end
 
-RowsP = 1:EstimOpt.NAlt*EstimOpt.NCT:size(INPUT.Xmea,1); % the rows the model uses: the first one of every respondent
+[~,RowsP] = max(reshape(INPUT.MissingInd,[EstimOpt.NAlt*EstimOpt.NCT,EstimOpt.NP]) == 0,[],1);
+RowsP = RowsP + (0:EstimOpt.NP-1)*EstimOpt.NAlt*EstimOpt.NCT; % respondent-level variables: the first row of the first completed choice task of every respondent
 for i = 1:size(EstimOpt.MeaMatrix,2)
     if sum(isnan(INPUT.Xmea(INPUT.MissingInd==0 & (EstimOpt.MissingIndMea(:,i) == 0),i))) > 0
         cprintf(rgb('DarkOrange'),'WARNING: Measurement variable %d contains NaN values - they will be treated as missing. \n', i)
@@ -475,7 +476,7 @@ INPUT.YY = reshape(INPUT.YYY(:,:,ones(EstimOpt.NClass,1)),[EstimOpt.NAlt,EstimOp
 
 INPUT.Xa(INPUT.MissingInd == 1,:) = NaN;
 
-INPUT.Xstr = double(INPUT.Xstr(1:EstimOpt.NAlt*EstimOpt.NCT:end,:));
+INPUT.Xstr = double(INPUT.Xstr(RowsP,:));
 % normalize explanatory variables for structural equations:
 if ~isfield(EstimOpt,'StrNorm')
     EstimOpt.StrNorm = ones(EstimOpt.NVarStr,1);
@@ -491,12 +492,12 @@ if any(EstimOpt.StrNorm > 0)
     INPUT.Xstr(:,EstimOpt.StrNorm == 1) = (INPUT.Xstr(:,EstimOpt.StrNorm == 1) - meanx(:,EstimOpt.StrNorm == 1))./stdx(:,EstimOpt.StrNorm == 1);
 end
 
-INPUT.Xmea = INPUT.Xmea(1:EstimOpt.NAlt*EstimOpt.NCT:end,:);
-EstimOpt.MissingIndMea = EstimOpt.MissingIndMea(1:EstimOpt.NAlt*EstimOpt.NCT:end,:);
+INPUT.Xmea = INPUT.Xmea(RowsP,:);
+EstimOpt.MissingIndMea = EstimOpt.MissingIndMea(RowsP,:);
 
-INPUT.XXc = INPUT.Xc(1:EstimOpt.NCT*EstimOpt.NAlt:end,:); % NP x NVarC
+INPUT.XXc = INPUT.Xc(RowsP,:); % NP x NVarC
 if EstimOpt.NVarMeaExp > 0
-    INPUT.Xmea_exp = INPUT.Xmea_exp(1:EstimOpt.NAlt*EstimOpt.NCT:end,:);
+    INPUT.Xmea_exp = INPUT.Xmea_exp(RowsP,:);
     % normalize explanatory variables for measurement equations:
     if ~isfield(EstimOpt,'MeaExpNorm')
         EstimOpt.MeaExpNorm = ones(EstimOpt.NVarMeaExp,1);

@@ -68,7 +68,10 @@ function test_lcmxl_options(parts)
 %          seed, so data drawn after every estimation of a simulation study were the same from
 %          the second replication on. The stream is as it was, also when it is a RandStream
 %          object of the caller (one substream per replication); the draws of the model as well.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream'}; end
+% 'skipped'  covariates of class membership that are empty (NaN) in the rows of skipped choice
+%          tasks: they were read from the first row of every respondent, so LCMXL stopped if a
+%          first choice task was skipped. The result is the one with values in every row.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream','skipped'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -258,6 +261,18 @@ for draws = [6 1] % quasi-random; from the global stream itself
     clear putStream
 end
 fprintf('LCMXL_RANDOM_STREAM_PASS\n');
+end
+
+%% Class-membership covariates that are empty in the rows of skipped choice tasks
+function part_skipped()
+[I,E,b] = choices(); rng(17,'twister'); I.Xc = repelem(randn(E.NP,1),E.NAlt*E.NCT,1); b = [b;.2];
+skipped = false(E.NCT,E.NP); skipped(1,1:3:end) = true; skipped(4,2:3:end) = true;
+I.MissingInd = double(repelem(skipped(:),E.NAlt,1)); I.Y(I.MissingInd == 1) = NaN;
+K = I; K.Xc(I.MissingInd == 1) = NaN;
+[J,R,F,O] = prepare(I,E); full = estimate(b,J,R,F,O,3);
+[J,R,F,O] = prepare(K,E); r = estimate(b,J,R,F,O,3);
+assert(all(isfinite(r.INPUT.XXc),'all') && isequal(r.bhat,full.bhat) && r.LL == full.LL,'LCMXL with empty covariates in the rows of skipped choice tasks: LL %.6f, with values in every row %.6f.',r.LL,full.LL);
+fprintf('LCMXL_SKIPPED_ROWS_PASS LL %.6f\n',r.LL);
 end
 
 %% The analytical gradient where LCMXL used the numerical one

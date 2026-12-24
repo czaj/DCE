@@ -426,7 +426,9 @@ end
 
 %% Restructuring data
 
-INPUT.XXc = INPUT.Xc(1:EstimOpt.NCT*EstimOpt.NAlt:end,:); % NP x NVarC
+[~,RowsP] = max(reshape(INPUT.MissingInd,[EstimOpt.NAlt*EstimOpt.NCT,EstimOpt.NP]) == 0,[],1);
+RowsP = RowsP + (0:EstimOpt.NP-1)*EstimOpt.NAlt*EstimOpt.NCT; % the first row of the first completed choice task of every respondent
+INPUT.XXc = INPUT.Xc(RowsP,:); % NP x NVarC
 
 
 INPUT.YY = reshape(INPUT.Y,[EstimOpt.NAlt,EstimOpt.NCT*EstimOpt.NP]);
