@@ -216,7 +216,11 @@ elseif length(EstimOpt.Dist) ~= EstimOpt.NClass*EstimOpt.NVarA
 else
     EstimOpt.Dist = EstimOpt.Dist(:)';
 end
-disp(['Random parameters distributions: ',num2str(EstimOpt.Dist),' (-1 - constant, 0 - normal, 1 - lognormal, 2 - spike, 5 - Weibull)'])
+if any(~ismember(EstimOpt.Dist,[-1 0 1 2]))
+    % other codes were taken for normal with pseudo-random draws and for mean + sd*u, u uniform on (0,1), with quasi-random draws
+    error('LCMXL:Dist','LCMXL offers the distributions -1 (constant), 0 (normal), 1 (lognormal) and 2 (spike) only - EstimOpt.Dist = %s',mat2str(EstimOpt.Dist))
+end
+disp(['Random parameters distributions: ',num2str(EstimOpt.Dist),' (-1 - constant, 0 - normal, 1 - lognormal, 2 - spike)'])
 
 if EstimOpt.WTP_space > 0 && sum(EstimOpt.Dist(end-EstimOpt.WTP_space+1:end) == 1) > 0 && any(mean(INPUT.Xa(:,end-EstimOpt.WTP_space+1:end)) >= 0)
     cprintf(rgb('DarkOrange'),'WARNING: Cost attributes with log-normally distributed parameters should enter utility function with a ''-'' sign \n')

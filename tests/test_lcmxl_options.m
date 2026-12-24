@@ -10,7 +10,11 @@ function test_lcmxl_options(parts)
 %          were set to zero only for the quasi-random draws, otherwise it was normally
 %          distributed with its st. deviation held at the starting value. The likelihood
 %          equals a direct computation with a constant coefficient for every type of draws.
-if nargin < 1, parts = {'constvaractive','constant'}; end
+% 'distributions'  Dist = 3 ... 7 (triangular, Weibull, sinh-arcsinh, Johnson) are listed in the
+%          header and are not implemented: such a coefficient was normal with pseudo-random
+%          draws and mean + sd*u, u uniform on (0,1), with quasi-random draws, without a
+%          word. The model now stops with the error LCMXL:Dist; -1, 0, 1 and 2 still run.
+if nargin < 1, parts = {'constvaractive','constant','distributions'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -43,6 +47,24 @@ for draws = [1 2 3 6]
     assert(abs(r.LL-LL) < 1e-9*abs(LL),'LCMXL, Dist = -1, Draws %d: LL %.10f, direct with a constant coefficient %.10f.',draws,r.LL,LL);
     fprintf('LCMXL_CONSTANT_PASS Draws %d: LL %.6f\n',draws,LL);
 end
+end
+
+%% Distributions that LCMXL does not have
+function part_distributions()
+[I,E,b] = choices();
+for dist = 3:7
+    F = E; F.Dist = [0 dist 1]; [J,R,F,O] = prepare(I,F); id = '';
+    try
+        estimate(b,J,R,F,O,0);
+    catch problem
+        id = problem.identifier;
+    end
+    assert(strcmp(id,'LCMXL:Dist'),'LCMXL, Dist = %d: expected the error LCMXL:Dist, got "%s".',dist,id);
+end
+F = E; F.Dist = [-1 2 1 0 0 1]; [J,R,F,O] = prepare(I,F); r = estimate(b,J,R,F,O,0);
+LL = -sum(directLCMXL(J,r.EstimOpt,b,r.err,reshape(F.Dist,3,2)));
+assert(abs(r.LL-LL) < 1e-9*abs(LL),'LCMXL, Dist = [-1 2 1; 0 0 1]: LL %.10f, direct %.10f.',r.LL,LL);
+fprintf('LCMXL_DISTRIBUTIONS_PASS Dist 3-7 stop with LCMXL:Dist; -1, 0, 1, 2 give LL %.6f\n',LL);
 end
 
 %% Helpers
