@@ -12,7 +12,9 @@ function test_hybrid_options_checked(parts)
 % 'firsteval'  An error in the first likelihood evaluation (here an invalid
 %              EstimOpt.HybridBlockSize) is an error of HMNL and HMXL. Before the fix
 %              they printed a warning and returned the starting values as bhat with
-%              exitf = -999, so a batch script went on.
+%              exitf = -999, so a batch script went on. With EstimOpt.RealMin = 2
+%              the error became a likelihood of 1e50 at the starting values, which was
+%              returned as the solution of a converged estimation.
 if nargin < 1 || isempty(parts), parts = {'dist','start','firsteval'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
@@ -56,35 +58,46 @@ end
 if ismember('firsteval',parts)
     for m = {'HMNL','HMXL'}
         F = hybrid_public_fixture(m{1});
-        id = ''; r = [];
-        try
-            r = run(F,1,'HybridBlockSize',2.5);
-        catch ex
-            id = ex.identifier;
+        for realMin = [0 2]
+            id = ''; r = [];
+            try
+                r = run(F,1,'HybridBlockSize',2.5,'RealMin',realMin);
+            catch ex
+                id = ex.identifier;
+            end
+            assert(isempty(r) && strcmp(id,'DCE:Hybrid:BlockSize'),'%s with an invalid HybridBlockSize, RealMin = %d: expected the error DCE:Hybrid:BlockSize, got "%s" (returned: %d).',...
+                m{1},realMin,id,~isempty(r));
         end
-        assert(isempty(r) && strcmp(id,'DCE:Hybrid:BlockSize'),'%s with an invalid HybridBlockSize: expected the error DCE:Hybrid:BlockSize, got "%s" (returned: %d).',...
-            m{1},id,~isempty(r));
         fprintf('HYBRID_FIRST_EVALUATION_ERROR_PASS %s\n',m{1});
     end
 end
 end
 
-function r = run(F,iterations,varargin)
+function [r,text] = run(F,iterations,varargin)
 % DataCleanDCE and the entry function from the data-generating values, quietly.
 % 'noStart',true: no b0; Results holds an HMNL with bhat only.
+% 'noB0',true: no b0 at all; 'three',true: neither, and Results_old is not an argument.
+% 'trust',true: trust-region algorithm with the Hessian supplied by the model.
 global B_backup %#ok<GVMIS>
-E = F.EstimOpt; E.OutputDir = tempdir; noStart = false;
+E = F.EstimOpt; E.OutputDir = tempdir; noStart = false; noB0 = false; three = false; trust = false;
 for k = 1:2:numel(varargin)
-    if strcmp(varargin{k},'noStart'), noStart = varargin{k+1}; else, E.(varargin{k}) = varargin{k+1}; end
+    switch varargin{k}
+        case 'noStart', noStart = varargin{k+1};
+        case 'noB0', noB0 = varargin{k+1};
+        case 'three', three = varargin{k+1};
+        case 'trust', trust = varargin{k+1};
+        otherwise, E.(varargin{k}) = varargin{k+1};
+    end
 end
 [~,I,R,E,O] = evalc('DataCleanDCE(F.INPUT,E)');
 O.MaxIterations = iterations; O.Display = 'off'; O.OutputFcn = [];
+if trust, O.Algorithm = 'trust-region'; O.Hessian = 'user-supplied'; end
 if noStart
     R.HMNL = struct('bhat',zeros(10,1),'EstimOpt',E);
-else
+elseif ~noB0
     R.(F.field).b0 = F.b0;
 end
 B_backup = [];
-[~,r] = evalc('feval(F.model,I,R,E,O)');
+if three, [text,r] = evalc('feval(F.model,I,E,O)'); else, [text,r] = evalc('feval(F.model,I,R,E,O)'); end
 B_backup = [];
 end

@@ -85,7 +85,7 @@ try
         [f,~,diagInfo] = local_repair_fj(f,[],b0,EstimOpt);
     end
 catch ME
-    if EstimOpt.RealMin >= 2
+    if EstimOpt.RealMin >= 2 && isfield(HMNL_OPT_STATE,'best_B') % an error before the first finite evaluation is no numerical problem of a trial point
         [LL,g,h] = local_failure_penalty(b0,EstimOpt,OptimOpt,ME);
         local_register_eval(b0,LL,g,[],[],EstimOpt,'caught_error');
         if EstimOpt.ReportOptimizationDiagnostics ~= 0
