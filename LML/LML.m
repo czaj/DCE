@@ -207,6 +207,10 @@ else
     end
 end
 
+if any(~ismember(EstimOpt.Dist,0:8))
+    cprintf(rgb('DarkOrange'), 'WARNING: EstimOpt.Dist other than 0-8 - these parameters get no approximating function of their own: they are uniformly distributed between their bounds \n')
+end
+
 if ~isfield(EstimOpt,'NOrder')
     EstimOpt.NOrder = 3;
 end
@@ -447,7 +451,7 @@ else
 end
 
 if any(EstimOpt.Bounds(EstimOpt.Dist == 1 | EstimOpt.Dist == 3,1) <= 0)
-    cprintf(rgb('DarkOrange'),'WARNING: Lower bound of approximate log-normally distributed parameters must be  > 0. Adjusting offendig lower Bound(s) to realmin. \n')
+    cprintf(rgb('DarkOrange'),'WARNING: Lower bound of approximate log-normally distributed parameters must be > 0. Adjusting offending lower Bound(s) to realmin. \n')
     EstimOpt.Bounds((EstimOpt.Dist == 1 | EstimOpt.Dist == 3),1) = max(realmin,EstimOpt.Bounds((EstimOpt.Dist == 1 | EstimOpt.Dist == 3),1));
 end
 
@@ -531,13 +535,17 @@ if (isfield(EstimOpt,'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) && 
 end
 
 if EstimOpt.NumGrad == 1 && EstimOpt.ApproxHess == 0
-    cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied exact Hessian off - exact Hessian only available if analythical gradient on \n')
+    cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied exact Hessian off - exact Hessian only available if analytical gradient on \n')
     EstimOpt.ApproxHess = 1;
 end
 
 if EstimOpt.RobustStd == 1 && (EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2)
     EstimOpt.RobustStd = 0;
-    cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH aproximation of hessian \n')
+    cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH approximation of hessian \n')
+end
+if EstimOpt.RobustStd == 1
+    EstimOpt.RobustStd = 0;
+    cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors - LML does not compute them, the standard errors are from the inverse Hessian \n')
 end
 
 fprintf('\n')
@@ -887,6 +895,8 @@ if EstimOpt.NoOutput == 0
         case 6
             Tail(14,2) = {[num2str(EstimOpt.NRep),' ','Sobol draws with random linear scramble and random digital shift (skip = ',num2str(EstimOpt.HaltonSkip),'; leap = ',num2str(EstimOpt.HaltonLeap),')']};
         Tail{14,2} = [Tail{14,2} '; layout = ' char(EstimOpt.SobolLayout)];
+        case 7
+            Tail(14,2) = {[num2str(EstimOpt.NRep),' ','modified Latin hypercube (MLHS) draws']};
     end
 
     Tail(15,2) = {num2str(NGrid)};
