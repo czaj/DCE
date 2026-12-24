@@ -67,7 +67,7 @@ if nargin == 3
     EstimOpt = Results_old;
     Results_old = struct;
 elseif nargin < 4
-    error('Too few input arguments for MMDCEV(INPUT,Results_old,EstimOpt,OptimOpt)')
+    error('MMDCEV:Arguments','Too few input arguments for MMDCEV(INPUT,Results_old,EstimOpt,OptimOpt)')
 end
 
 EstimOpt.NVarA = size(INPUT.Xa,2);
@@ -190,7 +190,7 @@ else
     elseif length(EstimOpt.Dist) == EstimOpt.NVarA
         EstimOpt.Dist = EstimOpt.Dist(:)';
     else
-        error('Incorrect no. of random parameters'' distributions provided')
+        error('MMDCEV:Dist','Incorrect no. of random parameters'' distributions provided')
     end
 end
 if EstimOpt.Display ~= 0
@@ -289,7 +289,7 @@ if EstimOpt.FullCov == 0
                 b0(EstimOpt.Dist == 1) = log(b0(EstimOpt.Dist == 1));
             end
         else
-            error('No starting values - Estimate MDCEV first')
+            error('MMDCEV:StartingValues','No starting values - Estimate MDCEV first')
         end   
     end
 
@@ -331,7 +331,7 @@ else
             vc_tmp = abs(diag(Results_old.MMDCEV_d.bhat(EstimOpt.NVarA+1:EstimOpt.NVarA*2)));
             b0 = [Results_old.MMDCEV_d.bhat(1:EstimOpt.NVarA); vc_tmp(tril(ones(size(vc_tmp))) == 1); Results_old.MMDCEV_d.bhat(2*EstimOpt.NVarA+1:end)];
         else
-            error('No starting values - Estimate MMDCEV_d first')
+            error('MMDCEV:StartingValues','No starting values - Estimate MMDCEV_d first')
         end   
     end
 end
@@ -389,7 +389,7 @@ else
         end
     else
         if length(b0) ~= length(EstimOpt.BActive)
-            error('Check no. of constraints')
+            error('MMDCEV:BActive','EstimOpt.BActive has %d elements, the model has %d parameters.',length(EstimOpt.BActive),length(b0))
         else
             if EstimOpt.Display ~= 0
                 disp(['Initial values: ' mat2str(b0',2)])

@@ -68,7 +68,7 @@ if nargin == 3
     EstimOpt = Results_old;
     Results_old = struct;
 elseif nargin < 4
-    error('Too few input arguments for MDCEV(INPUT,Results_old,EstimOpt,OptimOpt)')
+    error('MDCEV:Arguments','Too few input arguments for MDCEV(INPUT,Results_old,EstimOpt,OptimOpt)')
 end
 
 warning off MATLAB:mir_warning_maybe_uninitialized_temporary

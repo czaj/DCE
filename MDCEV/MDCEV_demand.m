@@ -16,6 +16,9 @@ end
 Xa = Results.INPUT.Xa;
 Y = Results.INPUT.Y;
 priceMat = Results.INPUT.priceMat;
+if ~isfield(Results.INPUT,'I') || isempty(Results.INPUT.I)
+    error('MDCEV:Income','MDCEV_demand needs the budget of every choice task in Results.INPUT.I; the model was estimated without INPUT.I.')
+end
 income = Results.INPUT.I(:)';
 Xm = Results.INPUT.Xm;
 Xu = Results.INPUT.Xu;

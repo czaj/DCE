@@ -7,7 +7,7 @@ if ~isfield(EstimOpt,'NSim')
     EstimOpt.NSim = 2^floor(log2(min(512,EstimOpt.NRep)));
 end
 validateattributes(EstimOpt.NSim,{'numeric'},{'scalar','integer','positive','finite'});
-assert(EstimOpt.NSim <= EstimOpt.NRep,'NSim must not exceed NRep.')
+assert(EstimOpt.NSim <= EstimOpt.NRep,'MMDCEV:NSim','NSim must not exceed NRep.')
 NAlt = EstimOpt.NAlt;
 N = EstimOpt.NCT*EstimOpt.NP;
 if ~isempty(num)
@@ -17,6 +17,9 @@ end
 Xa = Results.INPUT.Xa;
 Y = Results.INPUT.Y;
 priceMat = Results.INPUT.priceMat;
+if ~isfield(Results.INPUT,'I') || isempty(Results.INPUT.I)
+    error('MMDCEV:Income','MMDCEV_demand needs the budget of every choice task in Results.INPUT.I; the model was estimated without INPUT.I.')
+end
 income = Results.INPUT.I(:)';
 Xm = Results.INPUT.Xm;
 Xu = Results.INPUT.Xu;
