@@ -205,16 +205,20 @@ Results.R = [];
 Results.R_out = {};
 Results.stats = [];
 
+if nargin < 3 % check no. of inputs
+    error('Too few input arguments for MXL(INPUT,EstimOpt,OptimOpt)')
+elseif nargin == 3 % MXL(INPUT,EstimOpt,OptimOpt)
+    OptimOpt = EstimOpt;
+    EstimOpt = Results_old;
+    Results_old = struct();
+end
+
 NVarA = EstimOpt.NVarA;
 NSdSim = EstimOpt.NSdSim;
 
 
 %% Check data and inputs
 
-
-if nargin < 3 % check no. of inputs
-    error('Too few input arguments for MXL(INPUT,EstimOpt,OptimOpt)')
-end
 
 disp(' ');
 disp('__________________________________________________________________________________________________________________');

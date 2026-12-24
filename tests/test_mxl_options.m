@@ -37,7 +37,8 @@ function test_mxl_options(parts)
 %               points gave a wrong optimum or an error of the optimizer.
 % 'expb'        ExpB: the tables show the parameters of the model, not their logarithms.
 % 'backup'      a matrix in the global B_backup, as GWMNL leaves it, is not taken for starting values.
-if nargin < 1, parts = {'hessian','optimizer','trust','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit','expb','backup'}; end
+% 'arguments'   the call with three arguments, MXL(INPUT,EstimOpt,OptimOpt).
+if nargin < 1, parts = {'hessian','optimizer','trust','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit','expb','backup','arguments'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -269,6 +270,14 @@ for full = 0:1
     assert(isequal(a.b0_old,c.b0_old) && isequal(a.bhat,c.bhat) && isequal(d.b0_old,b),'MXL, FullCov %d: starting values with a matrix or a vector in B_backup.',full);
 end
 fprintf('MXL_BACKUP_MATRIX_PASS\n');
+end
+
+function part_arguments()
+D = choices(12,60); F = struct('Dist',[0 0 1],'MaxIter',2,'HessEstFix',1); a = estimate(D,F,[]); F.Arguments = 3; b = estimate(D,F,[]);
+assert(isequal(a.bhat,b.bhat) && isequal(a.LL,b.LL),'MXL(INPUT,EstimOpt,OptimOpt): LL %.6f, with Results_old %.6f.',b.LL,a.LL);
+message = ''; try, MXL(struct(),struct()); catch ME, message = ME.message; end
+assert(contains(message,'Too few input arguments'),'MXL with two arguments: "%s".',message);
+fprintf('MXL_THREE_ARGUMENTS_PASS\n');
 end
 
 function gap = se(a,b)

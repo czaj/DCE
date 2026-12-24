@@ -86,6 +86,10 @@ Results.stats = [];
 
 if nargin < 3
     error('Too few input arguments for MNL(INPUT,EstimOpt,OptimOpt)')
+elseif nargin == 3 % MNL(INPUT,EstimOpt,OptimOpt)
+    OptimOpt = EstimOpt;
+    EstimOpt = Results_old;
+    Results_old = struct();
 end
 
 warning off MATLAB:mir_warning_maybe_uninitialized_temporary

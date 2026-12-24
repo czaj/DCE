@@ -20,7 +20,8 @@ function test_mnl_options(parts)
 % 'expb'        ExpB: the table shows the coefficients of the model, not their logarithms.
 % 'labels'      the output names the Hessian the standard errors come from.
 % 'backup'      a matrix in the global B_backup, as GWMNL leaves it, is not taken for starting values.
-if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup'}; end
+% 'arguments'   the call with three arguments, MNL(INPUT,EstimOpt,OptimOpt).
+if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup','arguments'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -121,6 +122,12 @@ D = choices(62,60); a = estimate(D,struct()); b = [.6;-.4;.8;.5];
 c = estimate(D,struct('B_backup',b*ones(1,60))); d = estimate(D,struct('B_backup',b)); % one column for each respondent, one column
 assert(isequal(a.b0_old,c.b0_old) && isequal(a.bhat,c.bhat) && isequal(d.b0_old,b),'MNL: starting values with a matrix or a vector in B_backup.');
 fprintf('MNL_BACKUP_MATRIX_PASS\n');
+end
+
+function part_arguments()
+D = choices(62,60); a = estimate(D,struct()); b = estimate(D,struct('Arguments',3));
+assert(isequal(a.bhat,b.bhat) && isequal(a.LL,b.LL),'MNL(INPUT,EstimOpt,OptimOpt): LL %.6f, with Results_old %.6f.',b.LL,a.LL);
+fprintf('MNL_THREE_ARGUMENTS_PASS\n');
 end
 
 function text = estimateText(D,F)
