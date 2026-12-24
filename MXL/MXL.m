@@ -1191,8 +1191,7 @@ elseif EstimOpt.HessEstFix == 1
         Results.jacobian = Results.jacobian.*INPUT.W;
     else
         Results.LLdetailed = LLfun2(Results.bhat);
-        Results.jacobian = numdiff(@(B) INPUT.W.*LLfun2(B),Results.LLdetailed,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
-        Results.jacobian = Results.jacobian.*INPUT.W;
+        Results.jacobian = numdiff(@(B) INPUT.W.*LLfun2(B),INPUT.W.*Results.LLdetailed,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
     end
 elseif EstimOpt.HessEstFix == 2
     Results.LLdetailed = LLfun2(Results.bhat);

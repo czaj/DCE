@@ -9,7 +9,9 @@ function test_mxl_options(parts)
 %               standard errors of the observed Hessian. Before, the difference of a numerical
 %               gradient (noise, usually no standard errors), the quasi-Newton approximation of
 %               fmincon, and an error after the estimation with L-BFGS.
-if nargin < 1, parts = {'hessian','optimizer'}; end
+% 'weights'     HessEstFix = 1 with weights and a numerical gradient (NumGrad = 1, Dist 7). Before,
+%               weighted twice and differenced against unweighted values.
+if nargin < 1, parts = {'hessian','optimizer','weights'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -38,9 +40,38 @@ F = struct('Dist',[0 0 1],'HessianApproximation','lbfgs'); c = estimate(D,F,a.bh
 fprintf('MXL_OPTIMIZER_HESSIAN_PASS SE differ by %.1e with NumGrad = 1, %.1e with ConstVarActive = 1, %.1e with L-BFGS\n',gap);
 end
 
+function part_weights()
+D = weighted(3);
+checkScores(D,struct('Dist',[0 0 1],'NumGrad',1,'HessEstFix',1));
+checkScores(D,struct('Dist',[0 0 7],'HessEstFix',1));
+end
+
+function D = weighted(seed)
+D = choices(seed,100); D.W = repelem(.4+1.2*mod((1:100)',4)/3,18);
+end
+
+function checkScores(D,F)
+% Results.jacobian against central differences of the likelihood, standard errors against its products.
+F.Drawskeep = 1; r = estimate(D,F); f = likelihood(r); J = zeros(100,numel(r.bhat));
+for k = 1:numel(r.bhat), e = zeros(size(r.bhat)); e(k) = 1e-5*max(1,abs(r.bhat(k))); J(:,k) = r.INPUT.W.*(f(r.bhat+e)-f(r.bhat-e))/(2*e(k)); end
+name = sprintf('Dist %s, ExpB %d, HessEstFix %d',mat2str(F.Dist),isfield(F,'ExpB'),r.EstimOpt.HessEstFix); differ = NaN;
+assert(isequal(size(r.jacobian),size(J)),'MXL, %s: %d scores for %d parameters.',name,size(r.jacobian,2),numel(r.bhat));
+gap = max(abs(r.jacobian-J),[],'all')/max(abs(J),[],'all');
+if all(isfinite(r.std)) % not with Dist 6 and 7 in this sample
+    if isfield(F,'RobustStd'), H = inv(r.hess); want = sqrt(diag(H*(J'*J)*H)); else, want = sqrt(diag(inv(J'*J))); end, differ = max(abs(r.std./want-1));
+end
+assert(gap < 1e-4 && (differ < 1e-2 || any(ismember(F.Dist,[6 7]))),'MXL, %s: scores differ by %.2g from finite differences, standard errors by %.2g.',name,gap,differ);
+fprintf('MXL_SCORES_PASS %s: scores %.1e, standard errors %.1e\n',name,gap,differ);
+end
+
 function gap = se(a,b)
 free = isfinite(b.std); gap = max(abs(a.std(free)./b.std(free)-1));
 if ~any(free) || any(~isfinite(a.std(free))), gap = Inf; end
+end
+
+function f = likelihood(r)
+% Negative log-likelihood of each respondent at other parameters, with the draws of an estimated model.
+f = @(b) LL_mxl(r.INPUT.YY,r.INPUT.XXa,r.INPUT.XXm,r.INPUT.Xs,r.err,setfield(r.EstimOpt,'NumGrad',0),b); %#ok<SFLD>
 end
 
 function D = choices(seed,N)
