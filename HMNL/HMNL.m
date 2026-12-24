@@ -1186,6 +1186,11 @@ end
 
 if EstimOpt.HybridFitOnly, fprintf('Screening only: final Hessian and inference tables are omitted.\n'); end
 LLfun = @(B) LL_hmnl_MATlike(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,INPUT.W,EstimOpt,OptimOpt,B);
+held = EstimOpt.BActive(:) == 0;
+if EstimOpt.ConstVarActive == 0 && any(held) % the function takes the parameters held at their starting values: with the built-in Hessian of the trust-region algorithm, made from differences of the gradient, fminunc would move them
+    LLfree = LLfun;
+    LLfun = @(B) LLfree(B.*~held+b0.*held);
+end
 if exist('trial_points','file') ~= 2
     addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
 end

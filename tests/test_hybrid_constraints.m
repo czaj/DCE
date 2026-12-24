@@ -31,11 +31,19 @@ function test_hybrid_constraints(parts)
 %    (FullCov = 1, 2) are zero, as in MXL. Before the fix they were held at the
 %    starting values: the coefficient stayed random through the draws of the others,
 %    and with FullCov = 0 the table showed a standard deviation for a constant.
+% 7. A parameter with BActive = 0 stays at its starting value with every algorithm of
+%    fminunc (quasi-Newton, trust-region with the built-in or the supplied Hessian) and
+%    without the analytical gradient (GradObj = 'off'), and the estimation ends at the
+%    maximum of the restricted model. Before the fix it moved with the built-in Hessian
+%    of trust-region, which fminunc makes from differences of the other elements of the
+%    gradient (from -0.4 to -0.88 in MIMIC), while the table showed it as held. StrMatrix
+%    and LVMatrix hold parameters in the same way. With GradObj = 'off' the models switch
+%    the gradient on themselves.
 %
 %   test_hybrid_constraints            all parts
 %   test_hybrid_constraints('shapes')  one part: 'offsets' (1-3), 'shapes' (4), 'start' (5),
-%                                      'constant' (6)
-if nargin < 1 || isempty(parts), parts = {'offsets','shapes','start','constant'}; end
+%                                      'constant' (6), 'algorithm' (7)
+if nargin < 1 || isempty(parts), parts = {'offsets','shapes','start','constant','algorithm'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 if ismember('offsets',parts)
@@ -116,19 +124,40 @@ if ismember('constant',parts)
         fprintf('HMXL_CONSTANT_COEFFICIENT_PASS FullCov %d\n',fc);
     end
 end
+
+if ismember('algorithm',parts)
+    settings = {'quasi-newton',struct();'trust-region, built-in Hessian',struct('Algorithm','trust-region','Hessian','off');...
+        'trust-region, supplied Hessian',struct('Algorithm','trust-region','Hessian','user-supplied');'GradObj off',struct('GradObj','off')};
+    for m = {'MIMIC','HMNL','HMXL'}
+        F = hybrid_public_fixture(m{1}); held = F.index.bstr(2); active = ones(1,numel(F.b0)); active(held) = 0;
+        for k = 1:size(settings,1)
+            r = run(F,400,'BActive',active,'HessEstFix',5,'optim',settings{k,2});
+            if k == 1, LL = r.LL; end
+            assert(r.bhat(held) == F.b0(held),'%s, %s: the parameter held at %.4f moved to %.4f.',m{1},settings{k,1},F.b0(held),r.bhat(held));
+            assert(abs(r.LL-LL) < 0.01,'%s, %s: LL %.6f, with quasi-newton %.6f.',m{1},settings{k,1},r.LL,LL);
+        end
+        fprintf('HYBRID_HELD_EVERY_ALGORITHM_PASS %s LL %.6f\n',m{1},LL);
+    end
+end
 end
 
 function r = run(F,iterations,varargin)
 % DataCleanDCE and the entry function, quietly, from the data-generating values given as
 % Results.<model>.b0. 'start','backup': these values in the global B_backup instead, as an
-% earlier estimation leaves them; 'start',R: the fields of the struct R instead.
+% earlier estimation leaves them; 'start',R: the fields of the struct R instead. 'optim',S:
+% the properties of the struct S set in OptimOpt.
 global B_backup %#ok<GVMIS>
-E = F.EstimOpt; E.OutputDir = tempdir; start = 'user';
+E = F.EstimOpt; E.OutputDir = tempdir; start = 'user'; optim = struct();
 [~,I,R,E,O] = evalc('DataCleanDCE(F.INPUT,E)');
 for k = 1:2:numel(varargin)
-    if strcmp(varargin{k},'start'), start = varargin{k+1}; else, E.(varargin{k}) = varargin{k+1}; end
+    switch varargin{k}
+        case 'start', start = varargin{k+1};
+        case 'optim', optim = varargin{k+1};
+        otherwise, E.(varargin{k}) = varargin{k+1};
+    end
 end
 O.MaxIterations = iterations; O.Display = 'off'; O.OutputFcn = [];
+for f = fieldnames(optim)', O.(f{1}) = optim.(f{1}); end
 B_backup = [];
 if isstruct(start)
     for f = fieldnames(start)', R.(f{1}) = start.(f{1}); end
