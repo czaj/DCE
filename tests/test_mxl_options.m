@@ -35,7 +35,8 @@ function test_mxl_options(parts)
 % 'refit'       fixed importance sampling after unscrambled Sobol draws (Draws = 5), whose common
 %               points gave a wrong optimum or an error of the optimizer.
 % 'expb'        ExpB: the tables show the parameters of the model, not their logarithms.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit','expb'}; end
+% 'backup'      a matrix in the global B_backup, as GWMNL leaves it, is not taken for starting values.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit','expb','backup'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -252,6 +253,15 @@ for full = 0:1
     assert(abs(c.LL-a.LL) < 1e-6 && max(abs(exp(c.bhat(d))-abs(a.bhat(d)))) < 1e-3,'MXL, ExpB: Results.bhat must keep the logarithms.');
     fprintf('MXL_EXPB_PASS FullCov %d: tables differ from the model without ExpB by %.1e\n',full,worst);
 end
+end
+
+function part_backup()
+D = choices(12,60); F = struct('Dist',[0 0 0],'MaxIter',2,'HessEstFix',1); b = [.9;.7;-.8;.5;.5;.5];
+for full = 0:1
+    F.FullCov = full; if full, b = [.9;.7;-.8;.5;0;0;.5;0;.5]; end, a = estimate(D,F); G = F; G.B_backup = b*ones(1,60); c = estimate(D,G); G.B_backup = b; d = estimate(D,G);
+    assert(isequal(a.b0_old,c.b0_old) && isequal(a.bhat,c.bhat) && isequal(d.b0_old,b),'MXL, FullCov %d: starting values with a matrix or a vector in B_backup.',full);
+end
+fprintf('MXL_BACKUP_MATRIX_PASS\n');
 end
 
 function gap = se(a,b)

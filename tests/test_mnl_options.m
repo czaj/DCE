@@ -18,7 +18,8 @@ function test_mnl_options(parts)
 %               WTP_matrix as a column or empty; a warning if Xm has a wrong number of rows.
 % 'expb'        ExpB: the table shows the coefficients of the model, not their logarithms.
 % 'labels'      the output names the Hessian the standard errors come from.
-if nargin < 1, parts = {'underflow','optimizer','robust','held','wtp','zeros','checks','expb','labels'}; end
+% 'backup'      a matrix in the global B_backup, as GWMNL leaves it, is not taken for starting values.
+if nargin < 1, parts = {'underflow','optimizer','robust','held','wtp','zeros','checks','expb','labels','backup'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -104,6 +105,13 @@ assert(max(abs(r.std./a.std-1)) < 1e-4 && ~contains(text,'user-supplied, analyti
 [~,text] = estimate(D,struct('NumGrad',1,'HessEstFix',5,'Display',1)); assert(contains(text,'differences of the numerical gradient'),'MNL, HessEstFix = 5 with NumGrad = 1: label of the Hessian.');
 assert(numel(strfind(estimateText(D,struct('WTP_space',1)),'max|dB|')) == 1,'MNL in WTP-space: the iterations of the auxiliary model are printed.');
 fprintf('MNL_LABELS_PASS\n');
+end
+
+function part_backup()
+D = choices(62,60); a = estimate(D,struct()); b = [.6;-.4;.8;.5];
+c = estimate(D,struct('B_backup',b*ones(1,60))); d = estimate(D,struct('B_backup',b)); % one column for each respondent, one column
+assert(isequal(a.b0_old,c.b0_old) && isequal(a.bhat,c.bhat) && isequal(d.b0_old,b),'MNL: starting values with a matrix or a vector in B_backup.');
+fprintf('MNL_BACKUP_MATRIX_PASS\n');
 end
 
 function text = estimateText(D,F)

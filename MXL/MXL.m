@@ -440,7 +440,7 @@ if EstimOpt.FullCov == 0
             disp('Using provided MXL_d starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && any(size(B_backup,1) == NVar+[0 NVarSpike])
+    if ~exist('b0','var') && exist('B_backup','var') && size(B_backup,2) == 1 && any(size(B_backup,1) == NVar+[0 NVarSpike]) % one column: GWMNL leaves a matrix with one for each respondent
         b0 = B_backup(:);
         disp('Using the starting values from Backup')
     end
@@ -568,7 +568,7 @@ else % EstimOpt.FullCov == 1
             disp('Using provided MXL starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && any(size(B_backup,1) == NVar+[0 NVarSpike])
+    if ~exist('b0','var') && exist('B_backup','var') && size(B_backup,2) == 1 && any(size(B_backup,1) == NVar+[0 NVarSpike])
         b0 = B_backup(:);
         disp('Using the starting values from Backup')
     end

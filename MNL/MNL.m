@@ -248,7 +248,7 @@ if isfield(Results_old,'MNL') && isfield(Results_old.MNL,'b0') % MNL starting va
         end
     end
 end
-if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && size(B_backup,1) == EstimOpt.NVarA*(1+EstimOpt.NVarM) + EstimOpt.NVarS + EstimOpt.NVarNLT
+if ~exist('b0','var') && exist('B_backup','var') && size(B_backup,2) == 1 && size(B_backup,1) == EstimOpt.NVarA*(1+EstimOpt.NVarM) + EstimOpt.NVarS + EstimOpt.NVarNLT % one column: GWMNL leaves a matrix with one for each respondent
     b0 = B_backup(:);
     if EstimOpt.Display ~= 0
         disp('Using the starting values from Backup')
