@@ -36,6 +36,7 @@ LLX = zeros(NoReg,1);
 Xtmp = reshape(Xa, EstimOpt.NAlt, EstimOpt.NCT*EstimOpt.NP, EstimOpt.NVarA);
 Xstar = Xtmp(2:end,:,:)- Xtmp(ones(EstimOpt.NAlt-1,1),:,:);
 Xstar = reshape(Xstar, (EstimOpt.NAlt-1)*EstimOpt.NCT*EstimOpt.NP, EstimOpt.NVarA);
+Xstar(isnan(Xstar)) = 0; % missing alternatives (the last ones, with probability 0)
 
 for n = 1:NoReg
 

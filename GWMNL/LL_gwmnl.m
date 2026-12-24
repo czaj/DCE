@@ -22,6 +22,7 @@ evdiff = exp(v- maxv(ones(EstimOpt.NAlt,1),:)); %clear v maxv
 sum_evdiff = nansum(evdiff,1); %1 by N
 
 P = evdiff./sum_evdiff(ones(EstimOpt.NAlt,1),:); % NAlt x N
+P(isnan(y)) = 0; Xa(isnan(y),:) = 0; % missing alternatives
  
 probs = P(y == 1);
 

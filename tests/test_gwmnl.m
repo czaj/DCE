@@ -21,7 +21,10 @@ function test_gwmnl(parts)
 %           those of preference space. With HessEstFix = 1 the information matrix of
 %           preference space stood for that of WTP-space (standard errors off by a factor
 %           of up to two), with HessEstFix = 0 the AIC was wrong.
-if nargin < 1, parts = {'local','pattern','search','options','wtp'}; end
+% 'missing' Alternatives that are missing in some choice tasks: estimates, standard errors
+%           and AIC against the weighted MNL (only the estimates were right, with
+%           NumGrad = 1; with the analytical gradient the model stopped).
+if nargin < 1, parts = {'local','pattern','search','options','wtp','missing'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -117,6 +120,22 @@ for v = {{1,1},{1,0},{0,1}} % HessEstFix, Clustered
     F = r.EstimOpt; F.b0 = r.bhat(:,1); criterion = BandSearch(I.Y,I.Xa,I.Crds,r.Crds,r.CrdsMat,r.NoReg,F,r.OptimOpt,E.BandVal); % what BandSearch = 1 minimises
     assert(abs(criterion-p.AIC) < 1e-5,'GWMNL in WTP-space, HessEstFix %d, Clustered %d: criterion of the bandwidth search %.6f, AIC %.6f.',E.HessEstFix,E.Clustered,criterion,p.AIC);
     fprintf('GWMNL_WTP_PASS HessEstFix %d, Clustered %d: standard errors within %.1e of the delta method, AIC %.6f in both spaces\n',E.HessEstFix,E.Clustered,gap,r.AIC);
+end
+end
+
+%% Missing alternatives
+function part_missing()
+[I,R,E,O] = choices(struct('absent',1)); E.BandVal = .25;
+for v = {{0,1,1},{0,0,0},{1,1,1}} % NumGrad, HessEstFix, Clustered
+    [E.NumGrad,E.HessEstFix,E.Clustered] = v{1}{:}; r = estimate(I,R,E,O); gapB = 0; gapSE = 0; K = 0; LL = 0;
+    for n = 1:5:E.NP % one respondent of each location
+        w = r.Weights(:,n); [b,H,S] = wmnl(I,E,w,R.MNL.bhat(:)); V = inv(H); if E.Clustered, G = S.*w; V = V*(G'*G)*V; end %#ok<MINV>
+        gapB = max(gapB,max(abs(r.bhat(:,n)-b))); gapSE = max(gapSE,max(abs(r.std(:,n)./sqrt(diag(V))-1)));
+        [~,h,~,l] = wmnl(I,E,double((1:E.NP)' >= n & (1:E.NP)' < n+5),b,0); K = K+trace(V*h); LL = LL+l; % information and log-likelihood of the respondents of the location, their kernel weight is 1
+    end
+    N = E.NCT*E.NP; AIC = -2*LL/N+(2*K+1)/(N-K-2);
+    assert(any(isnan(I.Y)) && gapB < 1e-4 && gapSE < 1e-3 && abs(r.AIC-AIC) < 1e-5,'GWMNL with missing alternatives, NumGrad %d, HessEstFix %d, Clustered %d: estimates differ by %.2g, standard errors by %.2g from the weighted MNL, AIC %.6f and %.6f.',E.NumGrad,E.HessEstFix,E.Clustered,gapB,gapSE,r.AIC,AIC);
+    fprintf('GWMNL_MISSING_PASS NumGrad %d, HessEstFix %d, Clustered %d: estimates within %.1e, standard errors within %.1e, AIC %.6f\n',E.NumGrad,E.HessEstFix,E.Clustered,gapB,gapSE,AIC);
 end
 end
 

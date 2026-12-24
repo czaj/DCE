@@ -175,8 +175,8 @@ end
 if isfield(INPUT, 'Crds') == 0 || size(INPUT.Crds,1) ~= EstimOpt.NP || size(INPUT.Crds,2) ~= 2
    error('Coordinates are misspecified - check INPUT.Crds')
 end
-if any(isnan(INPUT.Y)) || any(isnan(INPUT.Xa(:)))
-   error('GWMNL:MissingData','GWMNL does not handle missing choice tasks or alternatives - INPUT.Y and INPUT.Xa must be complete')
+if any(all(isnan(reshape(INPUT.Y,EstimOpt.NAlt,[])),1))
+   error('GWMNL:MissingData','GWMNL does not handle missing choice tasks - every respondent must have answered all of them')
 end
 if isfield(INPUT,'W') && any(INPUT.W ~= 1)
    cprintf(rgb('DarkOrange'), 'WARNING: INPUT.W (weights of the respondents) is not used by GWMNL - the local models are weighted by the kernel only \n')
@@ -386,6 +386,7 @@ LLXXX = zeros(NoReg,1); % sum of all LL for every model, but weighted
 Xtmp = reshape(INPUT.Xa, EstimOpt.NAlt, EstimOpt.NCT*EstimOpt.NP, EstimOpt.NVarA);
 Xstar = Xtmp(2:end,:,:)- Xtmp(ones(EstimOpt.NAlt-1,1),:,:);
 Xstar = reshape(Xstar, (EstimOpt.NAlt-1)*EstimOpt.NCT*EstimOpt.NP, EstimOpt.NVarA);
+Xstar(isnan(Xstar)) = 0; % missing alternatives (the last ones, with probability 0)
 
 LocNoX = zeros(NoReg,1); % no. of locations
 
