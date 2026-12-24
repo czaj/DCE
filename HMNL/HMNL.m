@@ -821,11 +821,12 @@ if ~exist('b0','var')
         bstr = reshape(Results_old.MIMIC.bhat(1:EstimOpt.NVarStr*EstimOpt.NLatent),[EstimOpt.NVarStr,EstimOpt.NLatent]);
         LV = INPUT.Xstr*bstr;
         mLV = mean(LV,1);
-        sLV = std(LV);
-        LV = (LV - mLV)./sLV; % normalilzing for 0 mean and std
+        sLV = std(LV,0,1);
+        LVok = sLV > 0; % latent variables whose structural part varies between respondents (none without structural covariates): only these can be covariates of the auxiliary MNL
+        LV = (LV(:,LVok) - mLV(:,LVok))./sLV(:,LVok); % normalilzing for 0 mean and std
         LV = LV(:,:,ones(EstimOpt.NCT*EstimOpt.NAlt,1)); % NP x NLatent x NCT*NAlt
         LV = permute(LV,[3 1 2]);
-        LV = reshape(LV,[EstimOpt.NCT*EstimOpt.NAlt*EstimOpt.NP,EstimOpt.NLatent]);
+        LV = reshape(LV,[EstimOpt.NCT*EstimOpt.NAlt*EstimOpt.NP,sum(LVok)]);
         disp('Estimating additional MNL for starting values')
         INPUT0.Xa = INPUT.Xa;
         INPUT0.Y = INPUT.Y;
@@ -839,13 +840,23 @@ if ~exist('b0','var')
         EstimOpt0 = EstimOpt;
         EstimOpt0.Display = 0; % no table and no results file for this auxiliary model
         EstimOpt0.WTP_space = 0;
-        if isfield(EstimOpt,'BActive') == 1
-            EstimOpt0.BActive = EstimOpt.BActive(1:EstimOpt.NVarA*(1+EstimOpt.NLatent));
+        % Parameters of the auxiliary MNL among those of HMNL: attributes, covariates of the means,
+        % the latent variables kept, scale (EstimOpt.NVarS already counts the latent variables in scale)
+        idxLV = reshape(EstimOpt.NVarA*(1+EstimOpt.NVarM)+(1:EstimOpt.NVarA*EstimOpt.NLatent),[EstimOpt.NVarA,EstimOpt.NLatent]);
+        idxS = EstimOpt.NVarA*(1+EstimOpt.NVarM+EstimOpt.NLatent)+(1:EstimOpt.NVarS);
+        if EstimOpt.ScaleLV == 1
+            idxS = [idxS(1:end-EstimOpt.NLatent),idxS(end-EstimOpt.NLatent+find(LVok))];
+        end
+        idx0 = [1:EstimOpt.NVarA*(1+EstimOpt.NVarM),reshape(idxLV(:,LVok),1,[]),idxS];
+        if isfield(EstimOpt,'BActive') == 1 && ~isempty(EstimOpt.BActive)
+            EstimOpt0.BActive = EstimOpt.BActive(idx0);
         else
-            EstimOpt0.BActive = ones(1,EstimOpt.NVarA*(1+EstimOpt.NLatent));
+            EstimOpt0.BActive = ones(1,numel(idx0));
         end
         Results.MNL_LV = MNL(INPUT0,[],EstimOpt0,OptimOpt);
-        b0 = [Results.MNL_LV.bhat;Results_old.MIMIC.bhat];
+        b0 = zeros(EstimOpt.NVarA*(1+EstimOpt.NVarM+EstimOpt.NLatent)+EstimOpt.NVarS,1); % zeros for the latent variables left out
+        b0(idx0) = Results.MNL_LV.bhat;
+        b0 = [b0;Results_old.MIMIC.bhat];
     elseif isfield(Results_old,'MNL') && isfield(Results_old.MNL,'bhat')
         disp('Using MNL and MIMIC0 results as starting values')
         Results_old.MNL.bhat = Results_old.MNL.bhat(:);
