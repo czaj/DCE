@@ -1344,9 +1344,9 @@ if EstimOpt.FullCov == 0
                         B0exp_i = B0_i;
                         B0exp_i(:,log_idx) = exp(B0exp_i(:,log_idx));
                         bhat_new(i,:) = [mean(B0exp_i),median(B0exp_i), std(B0exp_i),quantile(B0exp_i, 0.025),quantile(B0exp_i,0.975)];
-                        B0M_i = BM_i;
-                        B0M_i(:,log_idx) = exp(B0M_i(:,log_idx) + B0_i(:,log_idx)) - B0exp_i(:,log_idx);
-                        bhatM_new(i,:) = [mean(B0M_i),median(B0M_i),std(B0M_i), quantile(B0M_i,0.025),quantile(B0M_i,0.975)];
+                        B0M_i = repmat(BM_i(i,:,:),[NSdSim,1,1]); % effects of the covariates in this draw of the parameters
+                        B0M_i(:,log_idx,:) = exp(B0M_i(:,log_idx,:) + B0_i(:,log_idx)) - B0exp_i(:,log_idx);
+                        bhatM_new(i,:) = reshape([mean(B0M_i,1),median(B0M_i,1),std(B0M_i,0,1),quantile(B0M_i,0.025,1),quantile(B0M_i,0.975,1)],1,[]);
                     end
                  else
                     bhat_new = zeros(NSdSim,5*EstimOpt.NVarA);
@@ -1372,13 +1372,15 @@ if EstimOpt.FullCov == 0
                 Results.DetailsV(log_idx,1) = ((exp(Results.DetailsV(log_idx,1).^2) - 1).*exp(2.*Results.bhat(log_idx) + Results.DetailsV(log_idx,1).^2)).^0.5; % We use analytical formula instead of simulated moment
                 Results.DetailsV(log_idx,3:4) = [Results.DistStats_Std(log_idx,3),pv(Results.DetailsV(log_idx,1),Results.DistStats_Std(log_idx,3))];
                 if EstimOpt.NVarM > 0
-                    Results.DistStatsM_Coef = reshape(median(bhatM_new,1),[EstimOpt.NVarA,5]);
-                    Results.DistStatsM_Std = reshape(std(bhatM_new,[],1),[EstimOpt.NVarA,5]);
-                    Results.DistStatsM_Q025 = reshape(quantile(bhatM_new,0.025),[EstimOpt.NVarA,5]);
-                    Results.DistStatsM_Q975 = reshape(quantile(bhatM_new,0.975),[EstimOpt.NVarA,5]);
+                    Results.DistStatsM_Coef = reshape(median(bhatM_new,1),[EstimOpt.NVarA,5,EstimOpt.NVarM]);
+                    Results.DistStatsM_Std = reshape(std(bhatM_new,[],1),[EstimOpt.NVarA,5,EstimOpt.NVarM]);
+                    Results.DistStatsM_Q025 = reshape(quantile(bhatM_new,0.025),[EstimOpt.NVarA,5,EstimOpt.NVarM]);
+                    Results.DistStatsM_Q975 = reshape(quantile(bhatM_new,0.975),[EstimOpt.NVarA,5,EstimOpt.NVarM]);
                     %                 Results.DetailsM(log_idx,1) = Results.DistStatsM_Coef(log_idx,1);
-                    Results.DetailsM(log_idx,1) = exp(Results.DetailsA_underlying(log_idx,1) + Results.DetailsM(log_idx,1) + Results.DetailsV_underlying(log_idx,1).^2./2) - Results.DetailsA(log_idx,1); % We use analytical formula instead of simulated moments
-                    Results.DetailsM(log_idx,3:4) = [Results.DistStatsM_Std(log_idx,1), pv(Results.DetailsM(log_idx,1), Results.DistStatsM_Std(log_idx,1))];
+                    for m = 1:EstimOpt.NVarM
+                        Results.DetailsM(log_idx,4*m-3) = exp(Results.DetailsA_underlying(log_idx,1) + Results.DetailsM(log_idx,4*m-3) + Results.DetailsV_underlying(log_idx,1).^2./2) - Results.DetailsA(log_idx,1); % We use analytical formula instead of simulated moments
+                        Results.DetailsM(log_idx,4*m-1:4*m) = [Results.DistStatsM_Std(log_idx,1,m), pv(Results.DetailsM(log_idx,4*m-3), Results.DistStatsM_Std(log_idx,1,m))];
+                    end
                 end
             catch % theErrorInfo
                 Results.DetailsA(log_idx,[1,3:4]) = NaN;
@@ -1579,9 +1581,9 @@ elseif EstimOpt.FullCov == 1
                         B0exp_i(:,log_idx) = exp(B0exp_i(:,log_idx));
                         bhat_new(i,:) = [mean(B0exp_i),median(B0exp_i), std(B0exp_i),quantile(B0exp_i,0.025), quantile(B0exp_i,0.975)];
                         
-                        B0M_i = BM_i;
-                        B0M_i(:,log_idx) = exp(B0M_i(:,log_idx) + B0_i(:,log_idx)) - B0exp_i(:,log_idx);
-                        bhatM_new(i,:) = [mean(B0M_i),median(B0M_i), std(B0M_i),quantile(B0M_i,0.025), quantile(B0M_i,0.975)];
+                        B0M_i = repmat(BM_i(i,:,:),[NSdSim,1,1]); % effects of the covariates in this draw of the parameters
+                        B0M_i(:,log_idx,:) = exp(B0M_i(:,log_idx,:) + B0_i(:,log_idx)) - B0exp_i(:,log_idx);
+                        bhatM_new(i,:) = reshape([mean(B0M_i,1),median(B0M_i,1),std(B0M_i,0,1),quantile(B0M_i,0.025,1),quantile(B0M_i,0.975,1)],1,[]);
                     end
                 else
                     bhat_new = zeros(NSdSim,5*EstimOpt.NVarA);
@@ -1607,13 +1609,15 @@ elseif EstimOpt.FullCov == 1
                 Results.DetailsV(log_idx,1) = ((exp(Results.DetailsV(log_idx,1).^2) - 1).*exp(2.*Results.bhat(log_idx) + Results.DetailsV(log_idx,1).^2)).^0.5; % We use analytical formula instead of simulated moment
                 Results.DetailsV(log_idx,3:4) = [Results.DistStats_Std(log_idx,3),pv(Results.DetailsV(log_idx,1),Results.DistStats_Std(log_idx,3))];
                 if EstimOpt.NVarM > 0
-                    Results.DistStatsM_Coef = reshape(median(bhatM_new,1),[EstimOpt.NVarA,5]);
-                    Results.DistStatsM_Std = reshape(std(bhatM_new,[],1),[EstimOpt.NVarA,5]);
-                    Results.DistStatsM_Q025 = reshape(quantile(bhatM_new,0.025),[EstimOpt.NVarA,5]);
-                    Results.DistStatsM_Q975 = reshape(quantile(bhatM_new,0.975),[EstimOpt.NVarA,5]);
+                    Results.DistStatsM_Coef = reshape(median(bhatM_new,1),[EstimOpt.NVarA,5,EstimOpt.NVarM]);
+                    Results.DistStatsM_Std = reshape(std(bhatM_new,[],1),[EstimOpt.NVarA,5,EstimOpt.NVarM]);
+                    Results.DistStatsM_Q025 = reshape(quantile(bhatM_new,0.025),[EstimOpt.NVarA,5,EstimOpt.NVarM]);
+                    Results.DistStatsM_Q975 = reshape(quantile(bhatM_new,0.975),[EstimOpt.NVarA,5,EstimOpt.NVarM]);
                     %                 Results.DetailsM(log_idx,1) = Results.DistStatsM_Coef(log_idx,1);
-                    Results.DetailsM(log_idx,1) = exp(Results.DetailsA_underlying(log_idx,1) + Results.DetailsM(log_idx,1) + Results.DetailsV_underlying(log_idx,1).^2./2) - Results.DetailsA(log_idx,1); % We use analytical formula instead of simulated moments
-                    Results.DetailsM(log_idx,3:4) = [Results.DistStatsM_Std(log_idx,1), pv(Results.DetailsM(log_idx,1), Results.DistStatsM_Std(log_idx,1))];
+                    for m = 1:EstimOpt.NVarM
+                        Results.DetailsM(log_idx,4*m-3) = exp(Results.DetailsA_underlying(log_idx,1) + Results.DetailsM(log_idx,4*m-3) + Results.DetailsV_underlying(log_idx,1).^2./2) - Results.DetailsA(log_idx,1); % We use analytical formula instead of simulated moments
+                        Results.DetailsM(log_idx,4*m-1:4*m) = [Results.DistStatsM_Std(log_idx,1,m), pv(Results.DetailsM(log_idx,4*m-3), Results.DistStatsM_Std(log_idx,1,m))];
+                    end
                 end
             catch % theErrorInfo
                 Results.DetailsA(log_idx,[1,3:4]) = NaN;

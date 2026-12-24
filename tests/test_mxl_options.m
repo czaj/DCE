@@ -15,7 +15,10 @@ function test_mxl_options(parts)
 %               6, ExpB). Before, wrong scores and standard errors, or an error after the estimation.
 % 'derivatives' HessEstFix = 4 and 5 with NumGrad = 1 and FullCov = 1, transformed variables or ExpB.
 %               Before, an error after the estimation, or half the standard errors with ExpB.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives'}; end
+% 'moments'     EffectiveMoments = 1 with covariates of means: standard errors of their effects near
+%               the delta method. Before, without the uncertainty of the effect itself, and NaN for
+%               the lognormal coefficients with two covariates.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -86,6 +89,28 @@ assert(gap(2) < 1e-3,'MXL, transformed variable, NumGrad = 1, HessEstFix = 5: SE
 D = choices(4,200); F = struct('Dist',[0 0 0],'ExpB',[0 0 0 1 1 1],'HessEstFix',3); a = estimate(D,F,[.9;.7;-.8;-.3;-.4;-.5]); F.HessEstFix = 4; [c,text] = estimate(D,F,[.9;.7;-.8;-.3;-.4;-.5]); gap(3) = se(c,a);
 assert(gap(3) < .03 && contains(text,'HessEstFix from 4 to 0'),'MXL, ExpB with HessEstFix = 4: SE differ by %.2g from the numerical Hessian.',gap(3));
 fprintf('MXL_DERIVATIVES_PASS SE differ by %.1e (FullCov = 1), %.1e (transformed variable), %.1e (ExpB)\n',gap);
+end
+
+function part_moments()
+s = RandStream('mt19937ar','Seed',8); D = choices(4,200); z = randn(s,200,2); D.Xm = repelem(z,18,1);
+for full = 0:1, for n = 1:2
+    I = D; I.Xm = D.Xm(:,1:n); r = estimate(I,struct('Dist',[0 0 1],'FullCov',full,'EffectiveMoments',1,'NSdSim',400,'HessEstFix',5)); K = 3; q = K+K*(1+full*(K-1)/2);
+    u = @(b,m) lognormalEffect(b,m,full); worst = [Inf -Inf];
+    for m = 1:n
+        g = zeros(1,numel(r.bhat)); for k = 1:numel(r.bhat), e = zeros(numel(r.bhat),1); e(k) = 1e-5; g(k) = (u(r.bhat+e,m)-u(r.bhat-e,m))/2e-5; end
+        want = [u(r.bhat,m),sqrt(g*r.ihess*g')]; got = r.DetailsM(3,[4*m-3,4*m-1]); ratio = got(2)/want(2); worst = [min(worst(1),ratio),max(worst(2),ratio)];
+        assert(abs(got(1)-want(1)) < 1e-8 && ratio > .75 && ratio < 1.4,'MXL, EffectiveMoments, FullCov %d, covariate %d of %d: effect %.4f (SE %.4f), delta method %.4f (%.4f).',full,m,n,got(1),got(2),want(1),want(2));
+        assert(isequal(r.DetailsM(1:2,4*m-3),r.bhat(q+(m-1)*K+(1:2))),'MXL, EffectiveMoments: effects on normal coefficients.');
+    end
+    assert(all(isfinite(r.DetailsA(:,[1 3 4])),'all') && all(isfinite(r.DetailsV(:,[1 3 4])),'all'),'MXL, EffectiveMoments, FullCov %d, %d covariate(s): moments of the lognormal coefficient missing.',full,n);
+    fprintf('MXL_EFFECTIVE_MOMENTS_PASS FullCov %d, %d covariate(s): SE %.2f to %.2f of the delta method\n',full,n,worst);
+end, end
+end
+
+function v = lognormalEffect(b,m,full)
+% Effect of covariate m on the mean of the lognormal third coefficient.
+if full, L = zeros(3); L(tril(true(3))) = b(4:9); s2 = sum(L(3,:).^2); c = b(9+3*(m-1)+3); else, s2 = b(6)^2; c = b(6+3*(m-1)+3); end
+v = exp(b(3)+c+s2/2)-exp(b(3)+s2/2);
 end
 
 function gap = se(a,b)
