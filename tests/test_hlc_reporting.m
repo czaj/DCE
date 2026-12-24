@@ -4,7 +4,12 @@ function test_hlc_reporting(parts)
 %          that of the choices and the indicators together, but it was compared with the
 %          constants-only model of the choices alone, so the pseudo-R2 was far too low and
 %          usually negative. As in HMNL and HMXL the reference is now MNL0 with MIMIC0.
-if nargin < 1, parts = {'stats'}; end
+% 'null'   the measurement model with constants only (Results.MIMIC0), which enters LL at
+%          constants: its optimizer started at 0.001 for every parameter, where the likelihood of
+%          an indicator far from zero is flat (a mean of 100: LL -69078 for 100 respondents),
+%          it left out the weights, and it censored counts at 80, which the likelihood of HLC does
+%          not. It equals the closed form for weighted data.
+if nargin < 1, parts = {'stats','null'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -24,6 +29,24 @@ assert(abs(R.MNL0.LL-choicesOnly) < 1e-6*abs(choicesOnly) && abs(r.MIMIC0.LL-ind
 assert(abs(r.stats(2)-(choicesOnly+indicators)) < 1e-5*abs(indicators),'HLC: LL at constants only is reported as %.4f; choices and indicators together give %.4f (choices alone %.4f).',r.stats(2),choicesOnly+indicators,choicesOnly);
 assert(abs(r.stats(3)-(1-r.LL/(choicesOnly+indicators))) < 1e-6 && r.stats(3) > 0,'HLC: McFadden''s pseudo-R2 is reported as %.4f; 1 - LL/LL0 is %.4f.',r.stats(3),1-r.LL/(choicesOnly+indicators));
 fprintf('HLC_STATS_PASS LL %.4f, LL at constants %.4f, McFadden''s pseudo-R2 %.4f\n',r.LL,r.stats(2),r.stats(3));
+end
+
+%% The measurement model with constants only: starting values and weights
+function part_null()
+[I,E,b] = choices(); rng(16,'twister'); rows = E.NAlt*E.NCT; weights = exp(.7*randn(E.NP,1)); count = poissrnd(100,E.NP,1);
+I.W = repelem(weights,rows,1); names = {'an OLS indicator with mean 100','counts around 100'};
+for k = 1:2
+    J = I; J.Xmea(:,1) = 100+I.Xmea(:,1); start = b; start(10) = 100+b(10);
+    if k == 2, J.Xmea(:,1) = repelem(count,rows,1); E.MeaSpecMatrix = [3 2]; start = [b(1:9);log(100);.05;b(13:16)]; end
+    [J,R,F,O] = prepare(J,E);
+    r = estimate(start,J,R,F,O,2);
+    w = J.W; m = J.Xmea(1:rows:end,:); average = sum(w.*m(:,1))/sum(w); share = accumarray(m(:,2),w)/sum(w);
+    if k == 1, density = log(normpdf(m(:,1),average,sqrt(sum(w.*(m(:,1)-average).^2)/sum(w)))); else, density = m(:,1)*log(average)-average-gammaln(m(:,1)+1); end
+    LL = sum(w.*density)+sum(w.*log(share(m(:,2))));
+    assert(numel(w) == E.NP && std(w) > .1,'The example needs one weight per respondent.');
+    assert(abs(r.MIMIC0.LL-LL) < 1e-5*abs(LL),'HLC, %s: LL of the indicators with constants only %.4f, closed form with weights %.4f.',names{k},r.MIMIC0.LL,LL);
+end
+fprintf('HLC_NULL_MEASUREMENT_PASS LL %.6f\n',r.MIMIC0.LL);
 end
 
 %% Helpers

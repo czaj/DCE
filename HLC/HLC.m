@@ -493,8 +493,10 @@ if size(INPUT.Xmea,2) > 0
     OptimOpt_0.Display = 'off';
     OptimOpt_0.FunValCheck = 'off';
     OptimOpt_0.Diagnostics = 'off';
-    LLfun0 = @(B) LL_hmnl0(INPUT.Xmea,EstimOpt,B);
-    [Results.MIMIC0.bhat,LL0] = fminunc(LLfun0,0.001*ones(EstimOpt.NVarcut0,1),OptimOpt_0);
+    EstimOpt_0 = EstimOpt;
+    EstimOpt_0.CountCut = Inf; % the likelihood of HLC does not censor counts
+    LLfun0 = @(B) LL_hmnl0(INPUT.Xmea,EstimOpt_0,B,INPUT.W);
+    [Results.MIMIC0.bhat,LL0] = fminunc(LLfun0,MIMIC0_starting_values(INPUT.Xmea,EstimOpt_0),OptimOpt_0); % weights and starting values as in HMNL, HMXL and MIMIC
     Results.MIMIC0.LL = -LL0;
 else
     Results.MIMIC0.bhat = [];
