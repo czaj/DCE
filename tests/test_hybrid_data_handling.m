@@ -54,10 +54,15 @@ function test_hybrid_data_handling(parts)
 %               or Inf (then the model stops). Before the fix nothing was said about the
 %               indicators and the covariates of the measurement equations, and HMXL
 %               said nothing about the structural ones.
+% 'novariation' A structural covariate and a covariate of the measurement equations that are
+%               the same for all respondents: the model says so, runs and reports their
+%               coefficients without standard errors. Before the fix HMNL and HMXL divided
+%               by a standard deviation of zero and stopped with a message about finite
+%               values; MIMIC ran, without a word.
 %
 %   test_hybrid_data_handling          all parts
 %   test_hybrid_data_handling('null')  one part (or a cell array of parts)
-if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','normsize','count','nolatent','ownnull','messages'}; end
+if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','normsize','count','nolatent','ownnull','messages','novariation'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 models = {'MIMIC','HMNL','HMXL'};
@@ -228,6 +233,18 @@ if ismember('messages',parts)
             assert(contains(text,expected{1+strcmp(f{1},'Xmea_exp')}) && isa(r,'MException'),'%s: NaN in %s: no message, or the model did not stop.',m{1},f{1});
         end
         fprintf('HYBRID_MESSAGES_PASS %s\n',m{1});
+    end
+end
+
+if ismember('novariation',parts)
+    for m = models
+        F = hybrid_public_fixture(m{1},'Q',1); F.INPUT.Xstr(:,2) = 3; F.INPUT.Xmea_exp(:) = 3;
+        [r,text] = run(F,2,'HessEstFix',5);
+        if isa(r,'MException'), rethrow(r); end
+        flat = [F.index.bstr(2),F.index.bmea([3 6])];
+        assert(r.exitf ~= -999 && isfinite(r.LL) && all(isnan(r.std(flat))),'%s: exit flag %g, standard errors %s for coefficients that cannot be estimated.',m{1},r.exitf,mat2str(r.std(flat)',3));
+        assert(contains(text,'Structural variable 2 is the same') && contains(text,'Covariate 1 of the measurement equations is the same'),'%s: no message about covariates without variation.',m{1});
+        fprintf('HYBRID_NO_VARIATION_PASS %s\n',m{1});
     end
 end
 end

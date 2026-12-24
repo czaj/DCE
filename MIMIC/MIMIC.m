@@ -333,10 +333,16 @@ for i = 1:EstimOpt.NVarStr
     if sum(isinf(INPUT.Xstr(INPUT.MissingInd == 0,i))) > 0
         cprintf(rgb('DarkOrange'),'WARNING: Structural variable %d contains Inf values \n',i)
     end
+    if max(INPUT.Xstr(INPUT.MissingInd == 0,i)) == min(INPUT.Xstr(INPUT.MissingInd == 0,i))
+        cprintf(rgb('DarkOrange'),'WARNING: Structural variable %d is the same for all respondents - its coefficient cannot be estimated \n',i)
+    end
 end
 for i = 1:EstimOpt.NVarMeaExp
     if any(~isfinite(INPUT.Xmea_exp(INPUT.MissingInd == 0,i)))
         cprintf(rgb('DarkOrange'),'WARNING: Covariate %d of the measurement equations contains NaN or Inf values \n',i)
+    end
+    if max(INPUT.Xmea_exp(INPUT.MissingInd == 0,i)) == min(INPUT.Xmea_exp(INPUT.MissingInd == 0,i))
+        cprintf(rgb('DarkOrange'),'WARNING: Covariate %d of the measurement equations is the same for all respondents - its coefficients cannot be estimated \n',i)
     end
 end
 

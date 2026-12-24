@@ -351,10 +351,16 @@ for i = 1:EstimOpt.NVarStr
     if sum(isinf(INPUT.Xstr(INPUT.MissingInd == 0,i))) > 0
         cprintf(rgb('DarkOrange'),'WARNING: Structural variable %d contains Inf values \n',i)
     end
+    if max(INPUT.Xstr(INPUT.MissingInd == 0,i)) == min(INPUT.Xstr(INPUT.MissingInd == 0,i))
+        cprintf(rgb('DarkOrange'),'WARNING: Structural variable %d is the same for all respondents - its coefficient cannot be estimated \n',i)
+    end
 end
 for i = 1:EstimOpt.NVarMeaExp
     if any(~isfinite(INPUT.Xmea_exp(INPUT.MissingInd == 0,i)))
         cprintf(rgb('DarkOrange'),'WARNING: Covariate %d of the measurement equations contains NaN or Inf values \n',i)
+    end
+    if max(INPUT.Xmea_exp(INPUT.MissingInd == 0,i)) == min(INPUT.Xmea_exp(INPUT.MissingInd == 0,i))
+        cprintf(rgb('DarkOrange'),'WARNING: Covariate %d of the measurement equations is the same for all respondents - its coefficients cannot be estimated \n',i)
     end
 end
 
@@ -632,6 +638,7 @@ end
 if any(EstimOpt.StrNorm > 0)
     meanx = mean(INPUT.Xstr);
     stdx = std(INPUT.Xstr);
+    stdx(stdx == 0) = 1; % a covariate without variation, as in MIMIC
     INPUT.Xstr(:,EstimOpt.StrNorm == 1) = (INPUT.Xstr(:,EstimOpt.StrNorm == 1) - meanx(:,EstimOpt.StrNorm == 1))./stdx(:,EstimOpt.StrNorm == 1);
 end
 
@@ -667,6 +674,7 @@ if EstimOpt.NVarMeaExp > 0
     if any(EstimOpt.MeaExpNorm > 0)
         meanx = mean(INPUT.Xmea_exp);
         stdx = std(INPUT.Xmea_exp);
+        stdx(stdx == 0) = 1;
         INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1) = (INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1) - meanx(:,EstimOpt.MeaExpNorm == 1))./stdx(:,EstimOpt.MeaExpNorm == 1);
     end
 end
