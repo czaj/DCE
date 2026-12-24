@@ -11,7 +11,10 @@ function test_gmxl_options(parts)
 %          reported standard deviations.
 % 'onetask' One choice task per respondent stopped the analytical gradient
 %          ("Arrays have incompatible sizes").
-if nargin < 1, parts = {'scale','constant','onetask'}; end
+% 'xs'     Covariates of scale that differ between the choice tasks of a respondent
+%          (e.g. the number of the task): the gradient of their parameters used the
+%          values of the first row only.
+if nargin < 1, parts = {'scale','constant','onetask','xs'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -61,6 +64,23 @@ for full = 0:1
     gap = max(abs(r.g(:)-g))/max(abs(g));
     assert(abs(r.LL-LL) < 1e-9*abs(LL) && gap < 1e-6,'GMXL, one choice task, FullCov %d: LL %.10f, direct %.10f, gradient differs by %.2g.',full,r.LL,LL,gap);
     fprintf('GMXL_ONE_TASK_PASS FullCov %d: LL %.6f, gradient difference %.1e\n',full,LL,gap);
+end
+end
+
+%% Covariates of scale
+function part_xs()
+% by respondent (the case that worked), by choice task, with missing data, with other covariates
+for v = {{'by respondent',struct('NS',2),0,0},{'by task',struct('NS',2,'byTask',1),0,0},{'by task, missing data',struct('NS',1,'byTask',1,'missing',1),1,0}, ...
+        {'by task, Xm, Xt, gamma',struct('NS',1,'byTask',1,'NM',1,'NT',1,'missing',1),0,.5}}
+    [name,opt,full,gamma] = v{1}{:};
+    [I,R,E,O,b] = choices(opt); E.FullCov = full; E.Gamma0 = gamma; E.Draws = 1; x = b;
+    if full, L = diag(b(4:6))+[0 0 0;.3 0 0;-.2 .25 0]; x = [b(1:3);L(tril(true(3)));b(7:end)]; end
+    if gamma > 0, x = [x;.3]; end %#ok<AGROW>
+    r = estimate(x,I,R,E,O,0); err = standardNormals(E,4);
+    LL = -sum(direct(I,E,x,err)); g = differences(I,E,x,err);
+    gap = max(abs(r.g(:)-g))/max(abs(g));
+    assert(abs(r.LL-LL) < 1e-9*abs(LL) && gap < 1e-6,'GMXL, Xs %s: LL %.10f, direct %.10f, gradient differs by %.2g.',name,r.LL,LL,gap);
+    fprintf('GMXL_XS_PASS %s: LL %.6f, gradient difference %.1e\n',name,LL,gap);
 end
 end
 
@@ -143,6 +163,7 @@ if opt.missing
     for n = 2:4:N, Y(1,Y(A,:,n) == 1,n) = 1; Y(A,:,n) = NaN; end                  % the last alternative is missing
 end
 I = struct('Y',Y(:),'Xa',reshape(X,[],K)); E = struct('NP',N,'NCT',T,'NAlt',A,'NamesA',{{'x1';'x2';'-cost'}});
+if opt.missing, I.MissingInd = double(isnan(Y(:))); end
 if opt.NM > 0, I.Xm = Xm(who,:); end
 if opt.NS > 0, I.Xs = XsRows; end
 if opt.NT > 0, I.Xt = Xt(who,:); end

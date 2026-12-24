@@ -205,8 +205,10 @@ if nargout == 1 % function value only
 else
     if NVarS > 0
         Xs_sliced = reshape(XXs,[NAlt*NCT,NP,NVarS]);
+        XsVaries = any(Xs_sliced ~= Xs_sliced(1,:,:),'all'); % covariates of scale differ between the rows of a respondent
     else
         Xs_sliced = reshape(XXs,[NAlt*NCT,NP,0]);
+        XsVaries = false;
     end
     if FullCov == 0
         g = zeros(NP,2*NVarA+NVarS+NVarT+1+(Gamma0 ~= 0 && Gamma0 ~= 1));
@@ -281,9 +283,13 @@ else
             end
 
             if NVarS >0
-                FScale = sum(sumFsqueezed2.*b_mtx_n,1); % 1 x NRep
-                Xs_tmp = squeeze(Xs_sliced(1,n,:));
-                FScale = FScale.*Xs_tmp; % NVarS x NRep
+                if XsVaries % row by row: the derivative of the utility of a row is the utility times its Xs
+                    FScale = reshape(Xs_sliced(:,n,:),[NAlt*NCT,NVarS])'*((YYy_n - reshape(U_prob,[NAlt*NCT,NRep])).*(XXa_n*b_mtx_n)); % NVarS x NRep
+                else
+                    FScale = sum(sumFsqueezed2.*b_mtx_n,1); % 1 x NRep
+                    Xs_tmp = squeeze(Xs_sliced(1,n,:));
+                    FScale = FScale.*Xs_tmp; % NVarS x NRep
+                end
             end
 
             sumBeta = sumFsqueezed.*sigma_n;
@@ -364,9 +370,13 @@ else
             end
 
             if NVarS >0
-                FScale = sum(sumFsqueezed2.*b_mtx_n,1); % 1 x NRep
-                Xs_tmp = squeeze(Xs_sliced(1,n,:));
-                FScale = FScale.*Xs_tmp; % NVarS x NRep
+                if XsVaries % row by row, over the rows that are not missing
+                    FScale = reshape(Xs_sliced(YnanInd,n,:),[NAltMiss(n)*NCTMiss(n),NVarS])'*((YYy_n(YnanInd) - reshape(U_prob,[NAltMiss(n)*NCTMiss(n),NRep])).*(XXa_n(YnanInd,:)*b_mtx_n)); % NVarS x NRep
+                else
+                    FScale = sum(sumFsqueezed2.*b_mtx_n,1); % 1 x NRep
+                    Xs_tmp = squeeze(Xs_sliced(1,n,:));
+                    FScale = FScale.*Xs_tmp; % NVarS x NRep
+                end
             end
 
             sumBeta = sumFsqueezed.*sigma_n;
