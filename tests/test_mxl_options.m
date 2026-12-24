@@ -11,7 +11,9 @@ function test_mxl_options(parts)
 %               fmincon, and an error after the estimation with L-BFGS.
 % 'weights'     HessEstFix = 1 with weights and a numerical gradient (NumGrad = 1, Dist 7). Before,
 %               weighted twice and differenced against unweighted values.
-if nargin < 1, parts = {'hessian','optimizer','weights'}; end
+% 'scores'      Results.jacobian and RobustStd = 1 where MXL has no analytical gradient (Dist 3 and
+%               6, ExpB). Before, wrong scores and standard errors, or an error after the estimation.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -44,6 +46,13 @@ function part_weights()
 D = weighted(3);
 checkScores(D,struct('Dist',[0 0 1],'NumGrad',1,'HessEstFix',1));
 checkScores(D,struct('Dist',[0 0 7],'HessEstFix',1));
+end
+
+function part_scores()
+D = weighted(3);
+checkScores(D,struct('Dist',[0 0 3],'RobustStd',1));
+checkScores(D,struct('Dist',[6 0 0],'RobustStd',1));
+checkScores(D,struct('Dist',[0 0 0],'ExpB',[0 0 0 1 1 1],'RobustStd',1));
 end
 
 function D = weighted(seed)

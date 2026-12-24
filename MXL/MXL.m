@@ -1176,14 +1176,15 @@ Results.b0_old = b0;
 
 LLfun2 = @(B) LL_mxl(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,err_mtx,EstimOpt,B);
 
-if EstimOpt.HessEstFix == 0 % this will fail if there is no gradient available!
-    try
+% LL_mxl returns scores without an error also for the specifications it has none for
+hasScores = isempty(EstimOpt.ExpB) && ~any(EstimOpt.Dist > 1 & ~ismember(EstimOpt.Dist,[4 9:17]));
+if EstimOpt.HessEstFix == 0
+    if hasScores
         [Results.LLdetailed,Results.jacobian] = LLfun2(Results.bhat);
         Results.jacobian = Results.jacobian.*INPUT.W;
-    catch % theErrorInfo
+    else
         Results.LLdetailed = LLfun2(Results.bhat);
-        Results.jacobian2 = numdiff(@(B) INPUT.W.*LLfun2(B),Results.LLdetailed,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
-        Results.jacobian2 = Results.jacobian2.*INPUT.W;
+        Results.jacobian = numdiff(@(B) INPUT.W.*LLfun2(B),INPUT.W.*Results.LLdetailed,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
     end
 elseif EstimOpt.HessEstFix == 1
     if isequal(OptimOpt.GradObj,'on') && EstimOpt.NumGrad == 0
@@ -1203,7 +1204,7 @@ elseif EstimOpt.HessEstFix == 4
     [Results.LLdetailed,~,Results.hess] = LLfun2(Results.bhat);
     % no weighting?
 elseif EstimOpt.HessEstFix == 5
-    if ~isempty(EstimOpt.ExpB) || any(EstimOpt.Dist > 1 & ~ismember(EstimOpt.Dist,[4 9:17]))
+    if ~hasScores
         cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - analytical gradient not available for this specification \n')
         EstimOpt.HessEstFix = 3;
         Results.LLdetailed = LLfun2(Results.bhat);
