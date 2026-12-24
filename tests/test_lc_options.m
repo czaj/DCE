@@ -30,7 +30,10 @@ function test_lc_options(parts)
 %          finite difference (no standard errors, or wrong ones); with ConstVarActive = 1 fmincon
 %          returned its quasi-Newton approximation; with L-BFGS fminunc returns none and LC
 %          stopped after the estimation. They equal those of the numerical Hessian.
-if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian'}; end
+% 'robust'  EstimOpt.RobustStd = 1: the sandwich covariance (Results.ihess) was symmetric only up
+%          to rounding, so with an ill-conditioned Hessian the simulation of the class shares
+%          failed and their standard errors were missing without a word. It is symmetric.
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -160,6 +163,14 @@ free = isfinite(reference.std); ratio = r.std(free)./reference.std(free);
 assert(r.EstimOpt.HessEstFix == used && all(isfinite(ratio)) && max(abs(ratio-1)) < .01,...
     'LC, %s: HessEstFix used %d (%d expected), %d of %d standard errors, relative to the numerical Hessian %.3f to %.3f.',name,r.EstimOpt.HessEstFix,used,sum(isfinite(ratio)),numel(ratio),min(ratio),max(ratio));
 fprintf('LC_OPTIMIZER_HESSIAN_PASS %s: standard errors relative to the numerical Hessian %.4f to %.4f\n',name,min(ratio),max(ratio));
+end
+
+%% Symmetry of the robust covariance
+function part_robust()
+[I,E,b] = choices(1); [J,R,F,O] = prepare(I,E); F.RobustStd = 1; F.HessEstFix = 5;
+r = estimate(b,J,R,F,O,[]);
+assert(isequal(r.ihess,r.ihess') && all(isfinite(r.std)) && all(isfinite(r.PClass([3 7]))),'LC, RobustStd = 1: the covariance matrix is not symmetric (largest difference %.1e).',max(abs(r.ihess-r.ihess'),[],'all'));
+fprintf('LC_ROBUST_SYMMETRIC_PASS\n');
 end
 
 %% Helpers

@@ -51,7 +51,10 @@ function test_hlc_options(parts)
 %          and there were no standard errors; with ConstVarActive = 1 fmincon returned its
 %          quasi-Newton approximation; with L-BFGS fminunc returns none and HLC stopped after
 %          the estimation. They equal second differences of the likelihood.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian'}; end
+% 'robust'  EstimOpt.RobustStd = 1: the sandwich covariance (Results.ihess) was symmetric only up
+%          to rounding, and with an ill-conditioned Hessian HLC stopped after the estimation. It
+%          is symmetric.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -238,6 +241,15 @@ end
 function z = draws(E)
 % The draws of the latent variable made from the settings of the model, one row.
 E = dceSimulationDefaults(E); rng(E.Seed1); z = -sqrt(2)*erfcinv(2*dceQuasiDraws(E,1))';
+end
+
+%% Symmetry of the robust covariance
+function part_robust()
+[I,E,b] = choices(); active = ones(1,numel(b)); active(1) = 0; E.NRep = 20;
+[J,R,F,O] = prepare(I,E); F.BActive = active; F.RobustStd = 1; F.HessEstFix = 3;
+r = estimate(b,J,R,F,O,60);
+assert(isequaln(r.ihess,r.ihess') && isequal(isfinite(r.std(:)'),active == 1),'HLC, RobustStd = 1: %d of %d standard errors, largest difference between the covariance matrix and its transpose %.1e.',sum(isfinite(r.std)),numel(b)-1,max(abs(r.ihess-r.ihess'),[],'all'));
+fprintf('HLC_ROBUST_SYMMETRIC_PASS\n');
 end
 
 %% Helpers

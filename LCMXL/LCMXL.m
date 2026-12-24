@@ -752,6 +752,7 @@ if EstimOpt.RobustStd == 1
     end
     RobustHess = Results.jacobian'*Results.jacobian;
     Results.ihess = Results.ihess*RobustHess*Results.ihess;
+    Results.ihess = (Results.ihess + Results.ihess')/2; % the product is symmetric up to rounding only
 end
 
 Results.std = sqrt(diag(Results.ihess));
@@ -813,7 +814,11 @@ Results.INPUT = INPUT;
 NSdSim = EstimOpt.NSdSim; % 1e4 unless set by the user
 bclass = reshape([Results.bhat(end-EstimOpt.NVarC*(EstimOpt.NClass-1)+1:end);zeros(EstimOpt.NVarC,1)],[EstimOpt.NVarC,EstimOpt.NClass]);
 if Results.HessDiagnostics.ValidInference
+    try % as in LC, in case the block of Results.ihess is not numerically positive semidefinite (avoid mvnrnd error)
     bclass_sim = reshape([mvnrnd(Results.bhat(end-EstimOpt.NVarC*(EstimOpt.NClass-1)+1:end),Results.ihess(end-EstimOpt.NVarC*(EstimOpt.NClass-1)+1:end,end-EstimOpt.NVarC*(EstimOpt.NClass-1)+1:end),NSdSim)';zeros(EstimOpt.NVarC,NSdSim)],[EstimOpt.NVarC,EstimOpt.NClass,NSdSim]);
+    catch % theErrorInfo
+        bclass_sim = NaN(size(bclass,1),EstimOpt.NClass,NSdSim);
+    end
 else
     bclass_sim = NaN(size(bclass,1),EstimOpt.NClass,NSdSim);
 end

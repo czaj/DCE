@@ -835,6 +835,7 @@ if EstimOpt.RobustStd == 1
     end
     RobustHess = Results.jacobian'*Results.jacobian;
     Results.ihess = Results.ihess*RobustHess*Results.ihess;
+    Results.ihess = (Results.ihess + Results.ihess')/2; % the product is symmetric up to rounding only
 end
 
 Results.std = sqrt(diag(Results.ihess));

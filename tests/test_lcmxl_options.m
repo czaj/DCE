@@ -61,7 +61,10 @@ function test_lcmxl_options(parts)
 %          and k counted those loadings; with loadings in the given starting values the
 %          coefficient was random. The table showed the starting value (0.3) as the st. deviation
 %          of a constant coefficient. Rows and columns are zero and held, as in MXL.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion'}; end
+% 'robust'  EstimOpt.RobustStd = 1: the sandwich covariance (Results.ihess) was symmetric only up
+%          to rounding, so with an ill-conditioned Hessian mvnrnd refused it and LCMXL stopped
+%          after the estimation. It is symmetric.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -263,6 +266,14 @@ F.Dist = [0 -1 1]; L = [.5;.2;.1;.5;.1;.3]; zero = L; zero([2 4 5]) = 0; R = rmf
 a = estimate([b(1:K*C);L;L;b(end)],J,R,F,O,0); z = estimate([b(1:K*C);zero;zero;b(end)],J,R,F,O,0);
 assert(a.LL == z.LL && isequal(a.bhat,z.bhat),'LCMXL, Dist = -1 with loadings in the starting values: LL %.6f, without them %.6f.',a.LL,z.LL);
 fprintf('LCMXL_CONSTANT_CORRELATED_PASS LL %.6f, %d free parameters\n',r.LL,numel(free));
+end
+
+%% Symmetry of the robust covariance
+function part_robust()
+[I,E,b] = choices(); [J,R,F,O] = prepare(I,E); F.RobustStd = 1; F.HessEstFix = 5;
+r = estimate(b,J,R,F,O,[]);
+assert(isequal(r.ihess,r.ihess') && all(isfinite(r.std)),'LCMXL, RobustStd = 1: the covariance matrix is not symmetric (largest difference %.1e).',max(abs(r.ihess-r.ihess'),[],'all'));
+fprintf('LCMXL_ROBUST_SYMMETRIC_PASS\n');
 end
 
 %% Helpers
