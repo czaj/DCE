@@ -34,7 +34,9 @@ if NVarAApprox > 0
     GridMat(Dist == 1,:) = log(GridMat(Dist == 1,:));
     GridMat(Dist == 1,:) = (GridMat(Dist == 1,:) - log(Bounds(Dist == 1,1)))./(log(Bounds(Dist == 1,2)) - log(Bounds(Dist == 1,1)));
     b_mtx(Dist == 0 | Dist == 1,:,1) = GridMat(Dist == 0 | Dist == 1,:);
-    b_mtx(Dist == 0 | Dist == 1,:,2) = GridMat(Dist == 0 | Dist == 1,:).^2;
+    if NOrder >= 2
+        b_mtx(Dist == 0 | Dist == 1,:,2) = GridMat(Dist == 0 | Dist == 1,:).^2;
+    end
    % GridMat(Dist == 0 | Dist == 1,:) = 10*GridMat(Dist == 0 | Dist == 1,:)./max(GridMat(Dist == 0 | Dist == 1,:),[],2);
 %     b_mtx(Dist == 0,:,1) = GridMat(Dist == 0,:);
 %     b_mtx(Dist == 1,:,1) = log(GridMat(Dist == 1,:));
@@ -58,7 +60,9 @@ if NVarAPoly > 0
     % GridMat(Dist == 3,:) = (GridMat(Dist == 3,:) - Bounds(Dist == 3,1))./(Bounds(Dist == 3,2) - Bounds(Dist == 3,1));
     GridMat(Dist == 3,:) = (GridMat(Dist == 3,:) - log(Bounds(Dist == 3,1)))./(log(Bounds(Dist == 3,2)) - log(Bounds(Dist == 3,1)));
     b_mtx(Dist == 2 | Dist == 3,:,1) = GridMat(Dist == 2 | Dist == 3,:);
-    b_mtx(Dist == 2 | Dist == 3,:,2) = ((2*2-1)/2)*GridMat(Dist == 2 | Dist == 3,:).*b_mtx(Dist == 2 | Dist == 3,:,1)-(2-1)/2;
+    if NOrder >= 2
+        b_mtx(Dist == 2 | Dist == 3,:,2) = ((2*2-1)/2)*GridMat(Dist == 2 | Dist == 3,:).*b_mtx(Dist == 2 | Dist == 3,:,1)-(2-1)/2;
+    end
     if NOrder >= 3
         b_mtx(Dist == 2 | Dist == 3,:,3) = ((2*3-1)/3)*GridMat(Dist == 2 | Dist == 3,:).*b_mtx(Dist == 2 | Dist == 3,:,2)-((3-1)/3)*b_mtx(Dist == 2 | Dist == 3,:,1);
     end

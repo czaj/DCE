@@ -468,7 +468,7 @@ if EstimOpt.Draws == 1
     err_mtx = rand(NP*NRep,NVarA);
 elseif EstimOpt.Draws == 2 % LHS
     cprintf('*blue','Latin Hypercube Sampling '); cprintf('draws \n');
-    err_mtx = lhsnorm(zeros((NVarA)*NP,1),diag(ones((NVarA)*NP,1)),NRep);
+    err_mtx = lhsdesign(NRep,NVarA*NP,'criterion','none'); % uniform: the draws select grid points (lhsnorm gives normal draws)
     err_mtx = reshape(err_mtx, NRep*NP, NVarA);
 elseif EstimOpt.Draws >= 3 % Quasi random draws
     fprintf('QMC draws (type %d; skip = %g; leap = %g)\n',EstimOpt.Draws,EstimOpt.HaltonSkip,EstimOpt.HaltonLeap);
