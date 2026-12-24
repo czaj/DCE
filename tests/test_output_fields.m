@@ -5,12 +5,13 @@ function test_output_fields(outDir)
 %   Results saved to: <full path>
 %   Screen output saved to: <full path>
 % Checked with MNL on simulated data: a relative output folder, the log, a
-% second run with xlsOverwrite = 0, an output folder that cannot be created
-% and Display = 0. Needs Tools with printOutputLinks.
+% second run with xlsOverwrite = 0, an output folder that cannot be created,
+% Display = 0, and a genOutput without the two names (an older Tools), with
+% which the estimation must still finish. Needs Tools with printOutputLinks.
 if nargin < 1 || isempty(outDir), outDir = tempname; end
 if ~isfolder(outDir), mkdir(outDir); end
-here = pwd; hadDiary = strcmpi(get(0,'Diary'),'on'); oldDiary = get(0,'DiaryFile'); oldWarn = warning;
-cleanup = onCleanup(@() restore(here,hadDiary,oldDiary,oldWarn)); %#ok<NASGU>
+here = pwd; hadDiary = strcmpi(get(0,'Diary'),'on'); oldDiary = get(0,'DiaryFile'); oldWarn = warning; oldPath = path;
+cleanup = onCleanup(@() restore(here,hadDiary,oldDiary,oldWarn,oldPath)); %#ok<NASGU>
 diary off
 cd(outDir); outDir = pwd;
 
@@ -86,6 +87,27 @@ e0 = e; e0.Display = 0; e0.ProjectName = 'quiet';
 assert(~isfield(r0,'OutputFile') && ~isfield(r0,'OutputLog') && isempty(r0.R_out) && ~contains(txt,'saved to:') && ...
     ~isfile(fullfile(outDir,'results','MNL_results_quiet.xlsx')));
 fprintf('OUTPUT_FIELDS_PASS Display = 0 writes and reports nothing\n');
+
+% An older Tools, whose genOutput does not return the two names: the estimation
+% finishes and returns the table, only the two fields are missing. A genOutput
+% with one output, put first on the path, stands for the older Tools here; it
+% passes the call on to the genOutput of the Tools under test.
+older = fullfile(outDir,'older tools'); mkdir(older);
+fid = fopen(fullfile(older,'genOutput.m'),'w');
+fprintf(fid,'%s\n','function ResultsOut = genOutput(varargin)','% one output, as before 2026-12-24', ...
+    'current = getappdata(0,''test_output_fields_genOutput'');','ResultsOut = current(varargin{:});','end');
+fclose(fid);
+setappdata(0,'test_output_fields_genOutput',@genOutput);     % bound to the genOutput of Tools before it is shadowed
+addpath(older);
+outputs = nargout('genOutput');
+e5 = e; e5.ProjectName = 'older';
+[~,r5] = evalc('MNL(in,old,e5,oo)');
+rmpath(older); rmappdata(0,'test_output_fields_genOutput');
+assert(outputs == 1 && nargout('genOutput') >= 3,'The stand-in for an older genOutput was not used.');
+assert(~isfield(r5,'OutputFile') && ~isfield(r5,'OutputLog'),'Fields that an older Tools cannot give.');
+assert(isequaln(r5.R_out(:,1),r.R_out(:,1)) && max(abs(r5.bhat - r.bhat)) < 1e-4 && ...
+    isfile(fullfile(outDir,'results','MNL_results_older.xlsx')),'With an older genOutput the results are not as before.');
+fprintf('OUTPUT_FIELDS_PASS a genOutput with one output (older Tools): estimation finishes, table returned, no new fields\n');
 end
 
 function L = printed(txt)
@@ -93,9 +115,11 @@ function L = printed(txt)
 L = regexp(strtrim(txt),'\r?\n','split')';
 end
 
-function restore(here,hadDiary,oldDiary,oldWarn)
+function restore(here,hadDiary,oldDiary,oldWarn,oldPath)
 diary off
 cd(here);
+path(oldPath);
+if isappdata(0,'test_output_fields_genOutput'), rmappdata(0,'test_output_fields_genOutput'); end
 warning(oldWarn);
 if hadDiary, diary(oldDiary); end
 end

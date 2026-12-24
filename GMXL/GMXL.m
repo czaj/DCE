@@ -1043,7 +1043,11 @@ end
 
 if EstimOpt.Display ~= 0
     Results.Dist = EstimOpt.Dist;
-    [Results.R_out,Results.OutputFile,Results.OutputLog] = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);
+    if nargout('genOutput') >= 3 % Tools of 2026-12-24 or later: also the paths of the results file and the log
+        [Results.R_out,Results.OutputFile,Results.OutputLog] = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);
+    else % older Tools
+        Results.R_out = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);
+    end
 end
 
 end

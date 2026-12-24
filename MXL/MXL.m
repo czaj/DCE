@@ -2022,7 +2022,11 @@ end
 
 
 if EstimOpt.Display~=0
-    [Results.R_out,Results.OutputFile,Results.OutputLog] = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);
+    if nargout('genOutput') >= 3 % Tools of 2026-12-24 or later: also the paths of the results file and the log
+        [Results.R_out,Results.OutputFile,Results.OutputLog] = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);
+    else % older Tools
+        Results.R_out = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);
+    end
 end
 if useIS
     try
@@ -2044,7 +2048,11 @@ if useIS
         if isfield(EstimOpt,'OutputFilePrefix') && ~isempty(EstimOpt.OutputFilePrefix)
             EstimOpt.OutputFilePrefix = ['IS_' char(EstimOpt.OutputFilePrefix)];
         end
-        [fit.R_out,fit.OutputFile,fit.OutputLog] = genOutput(EstimOpt,fit,Head,[isTail;isDiagnostics],Names,Template1,Template2,Heads,ST);
+        if nargout('genOutput') >= 3 % Tools of 2026-12-24 or later: also the path of the log
+            [fit.R_out,fit.OutputFile,fit.OutputLog] = genOutput(EstimOpt,fit,Head,[isTail;isDiagnostics],Names,Template1,Template2,Heads,ST);
+        else % older Tools
+            [fit.R_out,fit.OutputFile] = genOutput(EstimOpt,fit,Head,[isTail;isDiagnostics],Names,Template1,Template2,Heads,ST);
+        end
     end
     Results.IS = fit;
 end
