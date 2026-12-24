@@ -357,7 +357,7 @@ end
 
 if  isfield(EstimOpt,'BActive')
     EstimOpt.BActive = EstimOpt.BActive(:)';
-    if size(EstimOpt.BActive,2) ~= NVar
+    if size(EstimOpt.BActive,2) ~= length(b0) % with FullCov = 1 this includes the correlation parameters
         cprintf(rgb('DarkOrange'), 'WARNING: Incorrect no. of constraints - ignoring \n')
         EstimOpt.BActive = ones(1,length(b0));
     end
@@ -794,6 +794,7 @@ if EstimOpt.NoOutput == 0
 
     ST = {};
     Results.std = sqrt(diag(Results.ihess));
+    Results.std(EstimOpt.BActive == 0) = NaN; % held parameters (and those without curvature) have no standard error
     % for i=1:length(Results.bhat)/EstimOpt.NVarA
     %     Results.(strcat('Details',num2str(i)))(1:NVarA,1) = Results.bhat(1+(i-1)*EstimOpt.NVarA:i*EstimOpt.NVarA);
     %     Results.(strcat('Details',num2str(i)))(1:NVarA,3:4) = [Results.std(1+(i-1)*EstimOpt.NVarA:i*EstimOpt.NVarA),pv(Results.bhat(1+(i-1)*EstimOpt.NVarA:i*EstimOpt.NVarA),Results.std(1+(i-1)*EstimOpt.NVarA:i*EstimOpt.NVarA))];
