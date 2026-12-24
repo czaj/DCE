@@ -59,10 +59,15 @@ function test_hybrid_data_handling(parts)
 %               coefficients without standard errors. Before the fix HMNL and HMXL divided
 %               by a standard deviation of zero and stopped with a message about finite
 %               values; MIMIC ran, without a word.
+% 'manyindicators' 21 indicators, the first one zero-inflated Poisson: the results of its count
+%               part are in Results.Xmea2_1 and in the table. Before the fix they were
+%               stored as Results.Xmea21 and overwritten by those of indicator 21, and the
+%               table showed indicator 21 in their place. With fewer indicators the field
+%               is Xmea21 as before.
 %
 %   test_hybrid_data_handling          all parts
 %   test_hybrid_data_handling('null')  one part (or a cell array of parts)
-if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','normsize','count','nolatent','ownnull','messages','novariation'}; end
+if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','normsize','count','nolatent','ownnull','messages','novariation','manyindicators'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 models = {'MIMIC','HMNL','HMXL'};
@@ -245,6 +250,22 @@ if ismember('novariation',parts)
         assert(r.exitf ~= -999 && isfinite(r.LL) && all(isnan(r.std(flat))),'%s: exit flag %g, standard errors %s for coefficients that cannot be estimated.',m{1},r.exitf,mat2str(r.std(flat)',3));
         assert(contains(text,'Structural variable 2 is the same') && contains(text,'Covariate 1 of the measurement equations is the same'),'%s: no message about covariates without variation.',m{1});
         fprintf('HYBRID_NO_VARIATION_PASS %s\n',m{1});
+    end
+end
+
+if ismember('manyindicators',parts)
+    folder = tempname; mkdir(folder); removeFolder = onCleanup(@() rmdir(folder,'s')); %#ok<NASGU>
+    for m = models
+        for I = [2 21]
+            F = hybrid_public_fixture(m{1},'mea',[3 zeros(1,I-1)]); first = F.index.bmea(1);
+            F.EstimOpt.MeaSpecMatrix(1) = 5; F.b0 = [F.b0(1:first-1);-1;0.2;F.b0(first:end)];
+            r = run(F,0,'HessEstFix',5,'Display',1,'OutputDir',folder);
+            if I == 2, field = 'Xmea21'; else, field = 'Xmea2_1'; end
+            assert(isfield(r,field) && isequal(r.(field)(:,1),r.bhat(first+(2:3))) && isequal(r.(sprintf('Xmea%d',I))(:,1),r.bhat(end-2:end)),...
+                '%s with %d indicators: Results has no field %s with the count part of the first one.',m{1},I,field);
+            assert(sum(strcmp(r.R_out(:),'Poisson model')) == 1,'%s with %d indicators: the count part of the first one is not in the table.',m{1},I);
+        end
+        fprintf('HYBRID_MANY_INDICATORS_PASS %s\n',m{1});
     end
 end
 end

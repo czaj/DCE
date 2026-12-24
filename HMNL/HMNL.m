@@ -1465,25 +1465,27 @@ for i = 1:size(INPUT.Xmea,2)
     end
 
     if EstimOpt.MeaSpecMatrix(i) == 5 || EstimOpt.MeaSpecMatrix(i) == 6
+        part2 = strcat('Xmea2',num2str(i)); % the count part of indicator i
+        if str2double(part2(5:end)) <= size(INPUT.Xmea,2), part2 = strcat('Xmea2_',num2str(i)); end % Xmea21 is the block of indicator 21 if there are so many
         Heads.(strcat('Xmea',num2str(i)))(1:2,2) = [{'Probability of Non-participation (logit)'};{'lb'}];
         Results.(strcat('Xmea',num2str(i)))(:,1:4) = Results.DetailsM(k+1:k+floor(EstimOpt.CutMatrix(i)/2),:);
-        Results.(strcat('Xmea2',num2str(i)))(:,1:4) = Results.DetailsM(k+floor(EstimOpt.CutMatrix(i)/2)+1:k+EstimOpt.CutMatrix(i),:);
+        Results.(part2)(:,1:4) = Results.DetailsM(k+floor(EstimOpt.CutMatrix(i)/2)+1:k+EstimOpt.CutMatrix(i),:);
         Names.(strcat('Xmea',num2str(i))) = EstimOpt.NamesMea_tmp(k+1:k+floor(EstimOpt.CutMatrix(i)/2));
-        Names.(strcat('Xmea2',num2str(i))) = EstimOpt.NamesMea_tmp(k+floor(EstimOpt.CutMatrix(i)/2)+1:k+EstimOpt.CutMatrix(i));
+        Names.(part2) = EstimOpt.NamesMea_tmp(k+floor(EstimOpt.CutMatrix(i)/2)+1:k+EstimOpt.CutMatrix(i));
         if EstimOpt.MeaSpecMatrix(i) == 5
-            Heads.(strcat('Xmea2',num2str(i))) = [{'Poisson model'};{'lb'}];
+            Heads.(part2) = [{'Poisson model'};{'lb'}];
         else %if EstimOpt.MeaSpecMatrix(i) == 6
-            Heads.(strcat('Xmea2',num2str(i))) = [{'Negative binomial model'};{'lb'}];
+            Heads.(part2) = [{'Negative binomial model'};{'lb'}];
         end
         Temp1 = cell(2, size(Template1,2));
         Temp1(1,1) = {strcat('Xmea',num2str(i))};
-        Temp1(2,1) = {strcat('Xmea2',num2str(i))};
+        Temp1(2,1) = {part2};
         Template1 = [Template1;Temp1]; %#ok<AGROW>
         Temp2 = cell(2, size(Template2,2));
         Temp2(1,1) = {strcat('Xmea',num2str(i))};
-        Temp2(2,1) = {strcat('Xmea2',num2str(i))};
+        Temp2(2,1) = {part2};
         Template2 = [Template2;Temp2]; %#ok<AGROW>
-        ST = [ST,{strcat('Xmea',num2str(i))},{strcat('Xmea2',num2str(i))}]; %#ok<AGROW>
+        ST = [ST,{strcat('Xmea',num2str(i))},{part2}]; %#ok<AGROW>
     else
         Results.(strcat('Xmea',num2str(i)))(1:EstimOpt.CutMatrix(i),1:4) = Results.DetailsM(k+1:k+EstimOpt.CutMatrix(i),:);
         Names.(strcat('Xmea',num2str(i))) = EstimOpt.NamesMea_tmp(k+1:k+EstimOpt.CutMatrix(i));
