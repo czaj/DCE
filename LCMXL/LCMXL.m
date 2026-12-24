@@ -334,9 +334,10 @@ if EstimOpt.FullCov == 0
             disp('Using MNL results as starting values')
             Results_old.MNL.bhat = Results_old.MNL.bhat(:);
             if EstimOpt.WTP_space > 0
-                Results_old.MNL.bhat(end-EstimOpt.WTP_space+1:end) = log(Results_old.MNL.bhat((end-EstimOpt.WTP_space+1:end)));
+                Results_old.MNL.bhat(EstimOpt.NVarA-EstimOpt.WTP_space+1:EstimOpt.NVarA) = log(abs(Results_old.MNL.bhat(EstimOpt.NVarA-EstimOpt.WTP_space+1:EstimOpt.NVarA))); % the monetary attributes; MNL has its scale covariates after them
             end
-            b0 = [Results_old.MNL.bhat((1:EstimOpt.NVarA)'*ones(1,EstimOpt.NClass),:).*(EstimOpt.jitter1.*unifrnd(0,ones(EstimOpt.NVarA.*EstimOpt.NClass,1)));zeros(EstimOpt.NVarS*EstimOpt.NClass,1);0.3*ones(EstimOpt.NVarA*EstimOpt.NClass,1);EstimOpt.jitter2+unifrnd(-1,ones(EstimOpt.NVarC.*(EstimOpt.NClass-1),1))];
+            % means; st. deviations; scale covariates; class membership
+            b0 = [Results_old.MNL.bhat((1:EstimOpt.NVarA)'*ones(1,EstimOpt.NClass),:).*(EstimOpt.jitter1.*unifrnd(0,ones(EstimOpt.NVarA.*EstimOpt.NClass,1)));0.3*ones(EstimOpt.NVarA*EstimOpt.NClass,1);zeros(EstimOpt.NVarS*EstimOpt.NClass,1);EstimOpt.jitter2+unifrnd(-1,ones(EstimOpt.NVarC.*(EstimOpt.NClass-1),1))];
         else
             error('No starting values available - run MNL, LC or MXL_d first')
         end
@@ -370,8 +371,9 @@ else % EstimOpt.FullCov == 1
 %             end
             b0 = Results_old.LCMXL_d.bhat(1:EstimOpt.NVarA*EstimOpt.NClass);
             for i = 1:EstimOpt.NClass
+                % the st. deviations themselves on the diagonal of the factor (not their squares): the model with
+                % correlations starts at the solution of the one without
                 vc_tmp = diag(Results_old.LCMXL_d.bhat(EstimOpt.NVarA*EstimOpt.NClass+(i-1)*EstimOpt.NVarA+1:EstimOpt.NVarA*(EstimOpt.NClass+(i-1)+1)));
-                vc_tmp(EstimOpt.Dist((i-1)*EstimOpt.NVarA+1:i*EstimOpt.NVarA) < 3,EstimOpt.Dist((i-1)*EstimOpt.NVarA+1:i*EstimOpt.NVarA) < 3) = vc_tmp(EstimOpt.Dist((i-1)*EstimOpt.NVarA+1:i*EstimOpt.NVarA) < 3,EstimOpt.Dist((i-1)*EstimOpt.NVarA+1:i*EstimOpt.NVarA) < 3).^2;
                 b0 = [b0;vc_tmp(tril(ones(size(vc_tmp))) == 1)]; %#ok<AGROW>
             end
             b0 = [b0;Results_old.LCMXL_d.bhat(EstimOpt.NVarA*(EstimOpt.NClass+(EstimOpt.NClass-1)+1)+1:end)];
@@ -387,7 +389,7 @@ else % EstimOpt.FullCov == 1
         elseif isfield(Results_old,'MNL') && isfield(Results_old.MNL,'bhat')
             disp('Using MNL results as starting values')
             Results_old.MNL.bhat = Results_old.MNL.bhat(:);
-            b0 = [Results_old.MNL.bhat((1:size(Results_old.MNL.bhat,1))'*ones(1,EstimOpt.NClass),:) .* ...
+            b0 = [Results_old.MNL.bhat((1:EstimOpt.NVarA)'*ones(1,EstimOpt.NClass),:) .* ... % the attributes only: MNL has its scale covariates after them
                 (EstimOpt.jitter1 .* unifrnd(0,ones(EstimOpt.NVarA.*EstimOpt.NClass,1))) ; zeros(EstimOpt.NVarS*EstimOpt.NClass,1); ...
                 zeros(sum(1:EstimOpt.NVarA)*EstimOpt.NClass,1); EstimOpt.jitter2 + unifrnd(-1,ones(EstimOpt.NVarC.*(EstimOpt.NClass-1),1))];
         else
@@ -664,6 +666,7 @@ else
 end
 
 Results.LL = -LL;
+Results.b0_old = b0;
 if EstimOpt.Scores ~= 0
     %[Results.PScores,Results.BScores] = BayesScoresLCMXL(INPUT.YY,INPUT.XXa,INPUT.XXc,INPUT.Xs,err_sliced,EstimOpt,Results.bhat);
     [Results.PScores,Results.BScores] = BayesScoresLCMXL(INPUT.YY,INPUT.XXa,INPUT.XXc,INPUT.Xs,err_sliced,EstimOpt,Results.bhat);

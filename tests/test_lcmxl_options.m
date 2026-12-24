@@ -18,7 +18,14 @@ function test_lcmxl_options(parts)
 %          estimation (BayesScoresLCMXL assumed NAlt alternatives in every completed task).
 %          Posterior class probabilities and posterior means of the coefficients equal a
 %          direct computation, with unavailable alternatives and skipped choice tasks.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores'}; end
+% 'start'  starting values. From MNL with scale covariates (INPUT.Xs) the blocks were in the
+%          wrong order (the first st. deviations started at 0, the scale parameters at 0.3)
+%          and the model with correlations stopped ("Arrays have incompatible sizes"). From
+%          the model without correlations (LCMXL_d) the st. deviations were squared, so the
+%          model with correlations did not start at the likelihood LCMXL_d had reached.
+%          From MNL in WTP-space with the cost entered with a plus sign the logarithm of the
+%          negative cost coefficient was complex and the optimizer refused to start.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -83,6 +90,28 @@ assert(gapP < 1e-10 && gapB < 1e-10,'LCMXL, Scores with unavailable alternatives
 fprintf('LCMXL_SCORES_MISSING_PASS differences from the direct computation: %.1e (classes), %.1e (coefficients)\n',gapP,gapB);
 end
 
+%% Starting values from MNL with a scale covariate, and from the model without correlations
+function part_start()
+[I,E,b] = choices(); K = 3; C = 2;
+rng(9,'twister'); I.Xs = repelem(double(rand(E.NP,1) > .5),E.NAlt*E.NCT,1);
+[J,R,F,O] = prepare(I,E);
+rng(7,'twister'); [r,text] = estimate([],J,R,F,O,0);
+start = initialValues(text);
+assert(numel(start) == 2*K*C+C+1 && all(start(K*C+(1:K*C)) == .3) && all(start(2*K*C+(1:C)) == 0),...
+    'LCMXL_d, starting values from MNL with Xs: st. deviations %s (0.3 expected), scale parameters %s (0 expected).',mat2str(start(K*C+(1:K*C))'),mat2str(start(2*K*C+(1:C))'));
+assert(all(abs(r.b0_old(:)-start) <= .05*abs(start)+1e-12),'LCMXL: Results.b0_old is not the vector of starting values that was printed (to two digits).');
+F.FullCov = 1; rng(7,'twister'); [~,text] = estimate([],J,R,F,O,0);
+full = initialValues(text); Q = K*(K+1)/2;
+assert(numel(full) == K*C+Q*C+C+1 && all(full(K*C+1:end-1) == 0),'LCMXL, starting values from MNL with Xs: the factors and the scale parameters start at 0.');
+F.FullCov = 0; d = estimate([b(1:2*K*C);zeros(C,1);b(end)],J,R,F,O,8);
+R.LCMXL_d = d; F.FullCov = 1; r = estimate([],J,R,F,O,0);
+assert(abs(r.LL-d.LL) < 1e-8*abs(d.LL),'LCMXL from LCMXL_d: LL at the starting values %.8f, LL of LCMXL_d %.8f.',r.LL,d.LL);
+I = rmfield(I,'Xs'); I.Xa(:,3) = -I.Xa(:,3); E.WTP_space = 1; [J,R,F,O] = prepare(I,E);
+w = estimate([],J,R,F,O,0);
+assert(R.MNL.bhat(3) < 0 && isreal(w.b0_old) && isfinite(w.LL),'LCMXL_d in WTP-space from MNL with a negative cost coefficient: complex starting values.');
+fprintf('LCMXL_START_PASS from MNL with Xs: st. deviations 0.3, scale 0; from LCMXL_d: LL %.6f at the start\n',r.LL);
+end
+
 %% Helpers
 function [I,E,b] = choices(missing)
 % Synthetic choices of two latent classes with three normally distributed coefficients in
@@ -90,10 +119,14 @@ function [I,E,b] = choices(missing)
 % vector of the model without correlations: [means by class; st. deviations by class;
 % class membership], used as starting values. missing = true: the last alternative is
 % unavailable in about a third of the choice tasks and every second respondent skips a task.
-rng(6,'twister'); N = 100; T = 5; A = 3; K = 3;
-X = zeros(A,T,N,K); X(1:2,:,:,1) = randi([0 1],2,T,N); X(1:2,:,:,2) = randn(2,T,N); X(:,:,:,3) = -abs(randn(A,T,N));
+% missing = 'even': four alternatives in six choice tasks, the second and the third of them
+% unavailable in the odd tasks.
+rng(6,'twister'); N = 100; T = 5; A = 3; K = 3; even = nargin > 0 && ischar(missing);
+if even, T = 6; A = 4; end
+X = zeros(A,T,N,K); X(1:A-1,:,:,1) = randi([0 1],A-1,T,N); X(1:A-1,:,:,2) = randn(A-1,T,N); X(:,:,:,3) = -abs(randn(A,T,N));
 B = [1.1 -.4;.7 .3;.6 1.3]; S = [.5 .4;.4 .5;.3 .3]; theta = .3; Y = zeros(A,T,N); M = false(A,T,N);
-if nargin > 0 && missing, M(A,rand(T,N) < 1/3) = true; for n = 1:2:N, M(:,2+mod(n,T-1),n) = true; end, end
+if even, M(2:3,1:2:T,:) = true;
+elseif nargin > 0 && missing, M(A,rand(T,N) < 1/3) = true; for n = 1:2:N, M(:,2+mod(n,T-1),n) = true; end, end
 for n = 1:N
     c = 1+(rand > 1/(1+exp(-theta))); a = B(:,c)+S(:,c).*randn(K,1); a(3) = B(3,c)*exp(S(3,c)*randn);
     u = reshape(reshape(X(:,:,n,:),A*T,K)*a,A,T)-log(-log(rand(A,T))); u(M(:,:,n)) = -Inf;
@@ -106,8 +139,16 @@ M = B; M(3,:) = log(M(3,:));
 b = [M(:);S(:);theta];
 end
 
+function start = initialValues(text)
+% The vector in the printed line "Initial values: [...]" (two significant digits).
+values = regexp(text,'Initial values: \[([^\]]*)\]','tokens','once');
+start = sscanf(values{1},'%f');
+end
+
 function [I,R,E,O] = prepare(I,E)
-E.Display = 0; E.SaveTxtOutput = 0; E.OutputDir = tempdir; E.ProjectName = 'test_lcmxl_options'; %#ok<STRNU>
+if ~isfield(E,'Display'), E.Display = 0; end
+if ~isfield(E,'OutputDir'), E.OutputDir = tempdir; end
+E.SaveTxtOutput = 0; E.ProjectName = 'test_lcmxl_options'; %#ok<STRNU>
 [~,I,R,E,O] = evalc('DataCleanDCE(I,E)');
 O.Display = 'off'; E.HessEstFix = 1; E.RobustStd = 0;
 if E.ConstVarActive == 0, [~,R.MNL] = evalc('MNL(I,R,E,O)'); end % with constraints MNL would ask for its own BActive
