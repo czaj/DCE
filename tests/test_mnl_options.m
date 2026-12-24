@@ -1,0 +1,48 @@
+function test_mnl_options(parts)
+% Options of MNL on small simulated data, against direct computations or the same model
+% estimated in another way.
+% 'underflow'   the log-probability of an alternative far below the best one is finite, and
+%               ConstVarActive = 1 (fmincon) gives the estimates of BActive. Before, fmincon stopped
+%               at its first step ("returned Inf or -Inf") on ordinary data.
+if nargin < 1, parts = {'underflow'}; end
+for p = cellstr(parts), feval(['part_' p{1}]); end
+end
+
+function part_underflow()
+s = RandStream('mt19937ar','Seed',3); A = 3; T = 50; K = 2; X = [randn(s,A*T,1),1000*randn(s,A*T,1)]; [~,c] = max(rand(s,A,T),[],1); y = zeros(A,T); y(sub2ind([A,T],c,1:T)) = 1;
+for t = 3:9:T, y(mod(c(t),A)+1,t) = NaN; end, X(isnan(y),:) = NaN; Y = y(:); Xm = zeros(A*T,0);
+E = struct('RealMin',0,'NVarA',K,'NVarM',0,'NVarS',0,'WTP_space',0,'WTP_matrix',[],'NP',T,'NAlt',A,'NCTMiss',ones(T,1),'NVarNLT',0,'NumGrad',0,'ExpB',[],'mCT',0);
+b = [.5;1]; [f,g] = LL_mnl(Y,X,Xm,Xm,E,b); v = reshape(X*b,A,T); v(isnan(v)) = -Inf; d = v(y == 1)-max(v,[],1)'-log(sum(exp(v-max(v,[],1)),1))'; J = zeros(size(g));
+for k = 1:K, e = zeros(K,1); e(k) = 1e-6; J(:,k) = (LL_mnl(Y,X,Xm,Xm,E,b+e)-LL_mnl(Y,X,Xm,Xm,E,b-e))/2e-6; end
+assert(min(d) < -745 && max(abs(f(:)-d)./max(1,abs(d))) < 1e-12 && max(abs(g-J)./max(1,abs(J)),[],'all') < 1e-4,'LL_mnl far from the maximum: log-likelihood %.4g, direct %.4g, gradient differs by %.2g.',sum(f),sum(d),max(abs(g-J),[],'all'));
+D = choices(606,200); b0 = [.1;.1;.3;.1]; a = estimate(D,struct('BActive',[1 1 0 1],'HessEstFix',4),b0); c = estimate(D,struct('BActive',[1 1 0 1],'ConstVarActive',1,'HessEstFix',4),b0);
+assert(c.exitf > 0 && abs(c.bhat(3)-.3) < 1e-10 && max(abs(c.bhat-a.bhat)) < 1e-4 && abs(c.LL-a.LL) < 1e-6,'MNL, ConstVarActive = 1: held parameter %.4f, LL %.5f instead of %.5f.',c.bhat(3),c.LL,a.LL);
+fprintf('MNL_UNDERFLOW_PASS smallest log-probability %.0f, ConstVarActive = 1: LL %.4f\n',min(d),c.LL);
+end
+
+function D = choices(seed,N)
+% Three normal attributes and minus the cost; 6 choice tasks, 3 alternatives.
+s = RandStream('mt19937ar','Seed',seed); n = 18*N; D.Xa = [randn(s,n,3),-.5-3.5*rand(s,n,1)]; v = reshape(D.Xa*[.6;-.4;.8;.5],3,[]);
+[~,k] = max(v-log(-log(rand(s,3,6*N))),[],1); Y = zeros(3,6*N); Y(sub2ind(size(Y),k,1:6*N)) = 1; D.Y = Y(:);
+end
+
+function [r,text] = estimate(I,F,b0)
+% DataCleanDCE and MNL, quietly. ConstVarActive is set before DataCleanDCE, which needs it; the other
+% options, and an Xm of a wrong size, are set after it.
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+E = struct('NP',numel(I.Y)/18,'NCT',6,'NAlt',3,'Display',0,'SaveTxtOutput',0,'OutputDir',tempdir,'ProjectName','mnl_options','CheckSeparation',0);
+if isfield(F,'ConstVarActive') && F.ConstVarActive == 1, E.ConstVarActive = 1; end
+Xm = []; if isfield(I,'Xm') && size(I.Xm,1) ~= numel(I.Y), Xm = I.Xm; I = rmfield(I,'Xm'); end
+[~,I,~,E,O] = evalc('DataCleanDCE(I,E)'); O.Display = 'off'; if ~isempty(Xm), I.Xm = Xm; end
+backup = []; if isfield(F,'B_backup'), backup = F.B_backup; F = rmfield(F,'B_backup'); end
+for f = fieldnames(F)', if any(strcmp(f{1},{'Algorithm','Hessian','HessianApproximation','MaxIter'})), O.(f{1}) = F.(f{1}); else, E.(f{1}) = F.(f{1}); end, end
+R = struct(); if nargin > 2, R.MNL.b0 = b0; end
+if E.Display ~= 0, E.OutputDir = tempname; mkdir(E.OutputDir); remove = onCleanup(@() rmdir(E.OutputDir,'s')); end %#ok<NASGU>
+B_backup = backup; if isfield(E,'Arguments'), E = rmfield(E,'Arguments'); [text,r] = evalc('MNL(I,E,O)'); else, [text,r] = evalc('MNL(I,R,E,O)'); end
+end
+
+function setBackup(b)
+global B_backup %#ok<GVMIS>
+B_backup = b;
+end

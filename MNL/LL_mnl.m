@@ -170,6 +170,11 @@ if RealMin == 1
     logprobs = log(max(probs,realmin));
 else
     logprobs = log(probs);
+    low = probs < realmin; % exp() underflows if the chosen alternative is far below the best one; the log-probability is finite
+    if any(low)
+        logLow = reshape(v(y == 1),[N,1]) - maxv' - log(sum_evdiff)';
+        logprobs(low) = logLow(low);
+    end
     % f = logprobs'.*EstimOpt.WT(1:end,:);
 end
 
