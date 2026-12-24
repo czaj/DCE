@@ -1,4 +1,4 @@
-function f = LL_hmnl0(Xmea,EstimOpt,b)
+function f = LL_hmnl0(Xmea,EstimOpt,b,W)
 % LL_hmnl0_missing null measurement-equation likelihood for HMNL/MIMIC starts.
 %
 % Robust version:
@@ -7,7 +7,9 @@ function f = LL_hmnl0(Xmea,EstimOpt,b)
 %   - ordered-probit upper-tail probabilities use normcdf(-x), avoiding
 %     numerical cancellation from 1 - normcdf(x);
 %   - each probability contribution is floored in log space by ProbMin;
-%   - scale/rate exponentials are guarded against numerical overflow.
+%   - scale/rate exponentials are guarded against numerical overflow;
+%   - W (optional, NP x 1) are the weights of the respondents, as in the
+%     weighted log-likelihood of the full model; without it all are 1.
 
 if isfield(EstimOpt,'ProbMin') && ~isempty(EstimOpt.ProbMin)
     ProbMin = EstimOpt.ProbMin;
@@ -166,7 +168,11 @@ for i = 1:size(Xmea,2)
     end
 end
 
-f = -sum(ll);
+if nargin < 4 || isempty(W)
+    f = -sum(ll);
+else
+    f = -sum(W(:).*ll);
+end
 if ~isfinite(f)
     f = 1e100;
 end

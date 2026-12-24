@@ -574,7 +574,7 @@ OptimOpt_0.FunValCheck = 'off';
 OptimOpt_0.Diagnostics = 'off';
 
 if size(INPUT.Xmea,2) > 0
-    LLfun0 = @(B) LL_hmnl0(INPUT.Xmea,EstimOpt,B);
+    LLfun0 = @(B) LL_hmnl0(INPUT.Xmea,EstimOpt,B,INPUT.W);
     b0_mimic0 = MIMIC0_starting_values(INPUT.Xmea,EstimOpt);
     LL0_start = LLfun0(b0_mimic0);
     if ~isfinite(LL0_start)

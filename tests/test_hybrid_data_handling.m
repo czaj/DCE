@@ -12,10 +12,13 @@ function test_hybrid_data_handling(parts)
 %               (Results.MIMIC0.LL, part of "LL at constant(s) only" and of
 %               McFadden's pseudo-R2) covers all respondents. Before the fix HMNL and
 %               HMXL left out those whose first row is missing.
+% 'weights'     With weights (INPUT.W) that log-likelihood is weighted like the
+%               log-likelihood of the model and of the constants-only MNL it is added
+%               to. Before the fix it ignored the weights.
 %
 %   test_hybrid_data_handling          all parts
 %   test_hybrid_data_handling('null')  one part (or a cell array of parts)
-if nargin < 1 || isempty(parts), parts = {'categories','null'}; end
+if nargin < 1 || isempty(parts), parts = {'categories','null','weights'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 models = {'MIMIC','HMNL','HMXL'};
@@ -48,6 +51,23 @@ if ismember('null',parts)
         fprintf('HYBRID_NULL_MEASUREMENT_PASS %s LL0 %.6f\n',m{1},r.MIMIC0.LL);
     end
 end
+
+if ismember('weights',parts)
+    for m = models
+        F = hybrid_public_fixture(m{1},'mea',[0 2],'weights',1);
+        r = run(F,1);
+        y = F.raw.Ymea; w = F.raw.W;
+        mu = sum(w.*y(:,1))/sum(w); sigma = sqrt(sum(w.*(y(:,1)-mu).^2)/sum(w));
+        expected = sum(w.*log(normpdf(y(:,1),mu,sigma)));
+        for level = unique(y(:,2))'
+            n = sum(w(y(:,2) == level)); expected = expected+n*log(n/sum(w));
+        end
+        assert(abs(r.MIMIC0.LL-expected) < 1e-4,'%s: MIMIC0.LL is %.6f, the weighted constants-only measurement model gives %.6f.',...
+            m{1},r.MIMIC0.LL,expected);
+        fprintf('HYBRID_NULL_WEIGHTS_PASS %s LL0 %.6f\n',m{1},r.MIMIC0.LL);
+    end
+end
+
 end
 
 function r = run(F,iterations,varargin)
