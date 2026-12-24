@@ -867,16 +867,16 @@ if  isfield(EstimOpt,'BActive')
     EstimOpt.BActive = EstimOpt.BActive(:)';
 end
 
-if isfield(EstimOpt,'StrMatrix')
+if isfield(EstimOpt,'StrMatrix') && ~isempty(EstimOpt.StrMatrix)
     if size(EstimOpt.StrMatrix,1) == EstimOpt.NLatent && (size(EstimOpt.StrMatrix,2) == 1 || size(EstimOpt.StrMatrix,2) == EstimOpt.NVarStr) && any(any(EstimOpt.StrMatrix ~= 1))
         if size(EstimOpt.StrMatrix,2) ~= EstimOpt.NVarStr
             EstimOpt.StrMatrix = repmat(EstimOpt.StrMatrix,[1,EstimOpt.NVarStr]);
         end
-        if ~isfield(EstimOpt,'BActive')
+        if ~isfield(EstimOpt,'BActive') || isempty(EstimOpt.BActive)
             EstimOpt.BActive = ones(1,size(b0,1));
         end
         EstimOpt.BActive = StrSelect(EstimOpt,EstimOpt.FullCov+2);
-    else
+    elseif size(EstimOpt.StrMatrix,1) ~= EstimOpt.NLatent || (size(EstimOpt.StrMatrix,2) ~= 1 && size(EstimOpt.StrMatrix,2) ~= EstimOpt.NVarStr) % a matrix of ones of the right size restricts nothing
         error('Structural variables matrix (EstimOpt.StrMatrix) erroneously defined')
     end
 end

@@ -656,11 +656,18 @@ if  isfield(EstimOpt,'BActive')
 	EstimOpt.BActive = EstimOpt.BActive(:)';
 end
 
-if isfield(EstimOpt,'StrMatrix') && size(EstimOpt.StrMatrix,1) == EstimOpt.NLatent && size(EstimOpt.StrMatrix,2) == EstimOpt.NVarStr && any(any(EstimOpt.StrMatrix ~= 1))
-    if ~isfield(EstimOpt,'BActive')
-        EstimOpt.BActive = ones(1,EstimOpt.NVarStr*EstimOpt.NLatent+EstimOpt.NVarMea+EstimOpt.NVarcut);
+if isfield(EstimOpt,'StrMatrix') && ~isempty(EstimOpt.StrMatrix) % as in HMNL and HMXL: NLatent x NVarStr, or one column (one value per latent variable)
+    if size(EstimOpt.StrMatrix,1) == EstimOpt.NLatent && (size(EstimOpt.StrMatrix,2) == 1 || size(EstimOpt.StrMatrix,2) == EstimOpt.NVarStr) && any(any(EstimOpt.StrMatrix ~= 1))
+        if size(EstimOpt.StrMatrix,2) ~= EstimOpt.NVarStr
+            EstimOpt.StrMatrix = repmat(EstimOpt.StrMatrix,[1,EstimOpt.NVarStr]);
+        end
+        if ~isfield(EstimOpt,'BActive') || isempty(EstimOpt.BActive)
+            EstimOpt.BActive = ones(1,EstimOpt.NVarStr*EstimOpt.NLatent+EstimOpt.NVarMea+EstimOpt.NVarcut);
+        end
+        EstimOpt.BActive = StrSelect(EstimOpt,0);
+    elseif size(EstimOpt.StrMatrix,1) ~= EstimOpt.NLatent || (size(EstimOpt.StrMatrix,2) ~= 1 && size(EstimOpt.StrMatrix,2) ~= EstimOpt.NVarStr) % a matrix of ones of the right size restricts nothing
+        error('Structural variables matrix (EstimOpt.StrMatrix) erroneously defined')
     end
-    EstimOpt.BActive = StrSelect(EstimOpt,0);
 end
 
 if EstimOpt.ConstVarActive == 1

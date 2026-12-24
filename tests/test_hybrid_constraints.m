@@ -1,4 +1,4 @@
-function test_hybrid_constraints
+function test_hybrid_constraints(parts)
 % EstimOpt.StrMatrix and EstimOpt.LVMatrix hold the parameters they name, in every
 % model and with covariates of scale (data of hybrid_public_fixture, one iteration
 % from the data-generating values).
@@ -12,7 +12,20 @@ function test_hybrid_constraints
 %    constraints" / "Wrong length of EstimOpt.BActive".
 % 3. LVMatrix = [1;0;1] in HMNL with Xs holds the interaction of the second attribute.
 %    Before the fix HMNL stopped with "Check no. of constraints".
+% 4. The shapes of StrMatrix are read alike in the three models: a matrix of ones of
+%    the right size restricts nothing, one column gives one value per latent variable,
+%    any other size is an error. Before the fix HMNL and HMXL stopped on a matrix of
+%    ones ("erroneously defined"), and MIMIC ignored the one-column form and every
+%    matrix of a wrong size without a message, estimating the unrestricted model.
+%    With BActive = [] (no restriction, as for LVMatrix) all three stopped with "Wrong
+%    length of EstimOpt.BActive".
+%
+%   test_hybrid_constraints            all parts
+%   test_hybrid_constraints('shapes')  one part: 'offsets' (1-3) or 'shapes' (4)
+if nargin < 1 || isempty(parts), parts = {'offsets','shapes'}; end
+if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
+if ismember('offsets',parts)
 cases = {{'MIMIC'},{'HMNL'},{'HMXL','FullCov',0},{'HMXL','FullCov',1},{'HMXL','FullCov',2},...
     {'HMNL','NS',1},{'HMNL','ScaleLV',1},{'HMXL','FullCov',0,'NS',1},{'HMXL','FullCov',1,'ScaleLV',1},...
     {'HMXL','FullCov',2,'NS',1,'ScaleLV',1}};
@@ -36,15 +49,45 @@ assert(isequal(held(:)',F.index.bl(2)) && r.bhat(F.index.bl(2)) == F.b0(F.index.
 fprintf('HYBRID_LVMATRIX_PASS HMNL with Xs (parameter %d)\n',F.index.bl(2));
 end
 
+if ismember('shapes',parts)
+    for m = {'MIMIC','HMNL','HMXL'}
+        F = hybrid_public_fixture(m{1});
+        r = run(F,1,'StrMatrix',ones(1,2));
+        assert(all(r.EstimOpt.BActive == 1) && all(r.bhat(F.index.bstr) ~= F.b0(F.index.bstr)),'%s: a StrMatrix of ones restricted something.',m{1});
+        r = run(F,1,'StrMatrix',0);
+        held = find(r.EstimOpt.BActive == 0);
+        assert(isequal(held(:)',F.index.bstr(:)') && isequal(r.bhat(F.index.bstr),F.b0(F.index.bstr)),...
+            '%s: StrMatrix = 0 (one column: no structural covariate) holds parameter(s) %s, expected %s.',m{1},mat2str(held(:)'),mat2str(F.index.bstr(:)'));
+        message = '';
+        try, run(F,1,'StrMatrix',[1;0]); catch err, message = err.message; end
+        assert(contains(message,'StrMatrix'),'%s: a StrMatrix of a wrong size (2 x 1 for one latent variable) was accepted.',m{1});
+        r = run(F,1,'StrMatrix',[1 0],'BActive',[]);
+        held = find(r.EstimOpt.BActive == 0);
+        assert(isequal(held(:)',F.index.bstr(2)),'%s: StrMatrix = [1 0] with BActive = [] holds parameter(s) %s, expected %d.',m{1},mat2str(held(:)'),F.index.bstr(2));
+        fprintf('HYBRID_STRMATRIX_SHAPES_PASS %s\n',m{1});
+    end
+end
+end
+
 function r = run(F,iterations,varargin)
-% DataCleanDCE and the entry function from the data-generating values, quietly.
+% DataCleanDCE and the entry function, quietly, from the data-generating values given as
+% Results.<model>.b0. 'start','backup': these values in the global B_backup instead, as an
+% earlier estimation leaves them; 'start',R: the fields of the struct R instead.
 global B_backup %#ok<GVMIS>
-E = F.EstimOpt; E.OutputDir = tempdir;
+E = F.EstimOpt; E.OutputDir = tempdir; start = 'user';
 [~,I,R,E,O] = evalc('DataCleanDCE(F.INPUT,E)');
-for k = 1:2:numel(varargin), E.(varargin{k}) = varargin{k+1}; end
+for k = 1:2:numel(varargin)
+    if strcmp(varargin{k},'start'), start = varargin{k+1}; else, E.(varargin{k}) = varargin{k+1}; end
+end
 O.MaxIterations = iterations; O.Display = 'off'; O.OutputFcn = [];
-R.(F.field).b0 = F.b0;
 B_backup = [];
+if isstruct(start)
+    for f = fieldnames(start)', R.(f{1}) = start.(f{1}); end
+elseif strcmp(start,'backup')
+    B_backup = F.b0;
+else
+    R.(F.field).b0 = F.b0;
+end
 [~,r] = evalc('feval(F.model,I,R,E,O)');
 B_backup = [];
 end
