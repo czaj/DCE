@@ -837,7 +837,7 @@ if ~exist('b0','var')
             INPUT0.Xs = [INPUT0.Xs,LV];
         end
         EstimOpt0 = EstimOpt;
-        EstimOpt0.DISPLAY = 0;
+        EstimOpt0.Display = 0; % no table and no results file for this auxiliary model
         EstimOpt0.WTP_space = 0;
         if isfield(EstimOpt,'BActive') == 1
             EstimOpt0.BActive = EstimOpt.BActive(1:EstimOpt.NVarA*(1+EstimOpt.NLatent));
