@@ -221,7 +221,11 @@ else
         error('Incorrect no. of random parameters'' distributions provided')
     end
 end
-disp(['Random parameters distributions: ',num2str(EstimOpt.Dist),' (-1 - constant, 0 - normal, 1 - lognormal, 2 - spike, 5 - Weibull)'])
+if any(~ismember(EstimOpt.Dist,[-1 0 1 2]))
+    error('HMXL:UnsupportedDist',['EstimOpt.Dist = %s: HMXL has no distribution %s. Available: -1 (constant), 0 (normal), ',...
+        '1 (lognormal), 2 (normal censored at zero, "spike").'],mat2str(EstimOpt.Dist(:)'),mat2str(unique(EstimOpt.Dist(~ismember(EstimOpt.Dist,[-1 0 1 2])))'))
+end
+disp(['Random parameters distributions: ',num2str(EstimOpt.Dist),' (-1 - constant, 0 - normal, 1 - lognormal, 2 - spike)'])
 
 if EstimOpt.WTP_space > 0 && sum(EstimOpt.Dist(end-EstimOpt.WTP_space+1:end)==1) > 0 && any(mean(INPUT.Xa(:,end-EstimOpt.WTP_space+1:end)) >= 0)
     cprintf(rgb('DarkOrange'),'WARNING: Cost attributes with log-normally distributed parameters should enter utility function with a ''-'' sign \n')

@@ -1,0 +1,57 @@
+function test_hybrid_options_checked(parts)
+% Requests that HMNL and HMXL cannot serve stop with an error instead of estimating
+% something else or returning starting values (data of hybrid_public_fixture).
+%
+% 'dist'       EstimOpt.Dist other than -1, 0, 1, 2 is the error <model>:UnsupportedDist.
+%              Before the fix such a coefficient was estimated as normal without a
+%              message (same log-likelihood as Dist = 0). The four supported values
+%              still run; HMNL takes a scalar or empty Dist like HMXL.
+if nargin < 1 || isempty(parts), parts = {'dist'}; end
+if ischar(parts), parts = {parts}; end
+state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
+
+if ismember('dist',parts)
+    for m = {'HMNL','HMXL'}
+        F = hybrid_public_fixture(m{1});
+        for d = [3 4 5 6 7 9 0.5 -2]
+            id = '';
+            try
+                run(F,1,'Dist',[d 0 0]);
+            catch ex
+                id = ex.identifier;
+            end
+            assert(strcmp(id,[m{1} ':UnsupportedDist']),'%s with Dist = %g: expected the error %s:UnsupportedDist, got "%s".',m{1},d,m{1},id);
+        end
+        for d = [-1 0 1 2]
+            r = run(F,1,'Dist',[d 0 0]);
+            assert(r.exitf ~= -999 && isfinite(r.LL),'%s with Dist = %g: no finite likelihood.',m{1},d);
+        end
+        fprintf('HYBRID_UNSUPPORTED_DIST_PASS %s\n',m{1});
+    end
+    F = hybrid_public_fixture('HMNL');
+    r0 = run(F,1,'Dist',[0 0 0]); r1 = run(F,1,'Dist',0); r2 = run(F,1,'Dist',[]);
+    assert(r0.LL == r1.LL && r0.LL == r2.LL,'HMNL: a scalar or empty Dist differs from zeros.');
+    fprintf('HMNL_SCALAR_DIST_PASS\n');
+end
+
+end
+
+function r = run(F,iterations,varargin)
+% DataCleanDCE and the entry function from the data-generating values, quietly.
+% 'noStart',true: no b0; Results holds an HMNL with bhat only.
+global B_backup %#ok<GVMIS>
+E = F.EstimOpt; E.OutputDir = tempdir; noStart = false;
+for k = 1:2:numel(varargin)
+    if strcmp(varargin{k},'noStart'), noStart = varargin{k+1}; else, E.(varargin{k}) = varargin{k+1}; end
+end
+[~,I,R,E,O] = evalc('DataCleanDCE(F.INPUT,E)');
+O.MaxIterations = iterations; O.Display = 'off'; O.OutputFcn = [];
+if noStart
+    R.HMNL = struct('bhat',zeros(10,1),'EstimOpt',E);
+else
+    R.(F.field).b0 = F.b0;
+end
+B_backup = [];
+[~,r] = evalc('feval(F.model,I,R,E,O)');
+B_backup = [];
+end

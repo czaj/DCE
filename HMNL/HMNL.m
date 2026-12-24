@@ -353,13 +353,20 @@ if EstimOpt.NVarMeaExp > 0
     end
 end
 
-if isfield(EstimOpt,'Dist')
+if isfield(EstimOpt,'Dist') && ~isempty(EstimOpt.Dist)
     EstimOpt.Dist = EstimOpt.Dist(:);
+    if isscalar(EstimOpt.Dist)
+        EstimOpt.Dist = EstimOpt.Dist*ones(EstimOpt.NVarA,1); % one value for all attributes, as in HMXL
+    end
     if size(EstimOpt.Dist,1) ~= EstimOpt.NVarA
         error('Incorrect no. of random parameters'' distributions provided')
     end
 else
     EstimOpt.Dist = zeros(EstimOpt.NVarA,1); % no transformations
+end
+if any(~ismember(EstimOpt.Dist,[-1 0 1 2]))
+    error('HMNL:UnsupportedDist',['EstimOpt.Dist = %s: HMNL has no transformation %s. Available: 0 or -1 (the coefficient as it is), ',...
+        '1 (its exponent, lognormal), 2 (censored at zero, max(b,0)).'],mat2str(EstimOpt.Dist(:)'),mat2str(unique(EstimOpt.Dist(~ismember(EstimOpt.Dist,[-1 0 1 2])))'))
 end
 
 if isfield(EstimOpt,'CountCut') == 0
