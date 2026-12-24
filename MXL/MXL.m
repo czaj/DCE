@@ -910,6 +910,13 @@ if NVarSpike > 0 && (EstimOpt.ApproxHess == 0 || EstimOpt.HessEstFix == 4)
     EstimOpt = hessSettingsOff(EstimOpt,'exact Hessian not available for models with estimated probability masses');
 end
 
+if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)))
+    % The Hessian the optimizer returns is not the observed one here: fmincon gives its quasi-Newton
+    % approximation, fminunc differences a gradient that is itself a finite difference, and with L-BFGS it returns none.
+    EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
+end
+
 if any(INPUT.W ~= 1) && ((EstimOpt.ApproxHess == 0 && EstimOpt.NumGrad == 0) || EstimOpt.HessEstFix == 4)
     error('MXL:WeightsWithAnalyticalHessian', ...
         ['Weights are not supported with the analytical Hessian (EstimOpt.ApproxHess = %d, ', ...
@@ -2062,13 +2069,14 @@ end
 end
 
 function label = optimHessianApproximation(OptimOpt)
-if isprop(OptimOpt,'HessUpdate')
-    label = char(OptimOpt.HessUpdate);
-elseif isprop(OptimOpt,'HessianApproximation')
-    label = char(OptimOpt.HessianApproximation);
+if isprop(OptimOpt,'HessianApproximation')
+    label = OptimOpt.HessianApproximation;
+elseif isprop(OptimOpt,'HessUpdate') % fminunc of older versions of MATLAB
+    label = OptimOpt.HessUpdate;
 else
-    label = char(OptimOpt.Hessian);
+    label = OptimOpt.Hessian;
 end
+if iscell(label), label = sprintf('%s(%d)',label{1},label{2}); else, label = char(label); end
 end
 
 function [EstimOpt,NVarSpike] = spikeOptions(EstimOpt)

@@ -291,7 +291,7 @@ if ~exist('b0','var')
         EstimOpt0 = rmfield(EstimOpt,intersect(fieldnames(EstimOpt),{'BActive','WTP_matrix'}));
         EstimOpt0.WTP_space = 0;
         EstimOpt0.Display = 0;
-        EstimOpt0.HessEstFix = 0;
+        EstimOpt0.HessEstFix = 1; % only the estimates are used
         EstimOpt0.ConstVarActive = 0;
         OptimOpt0 = OptimOpt;
         OptimOpt0.Display = 'off';
@@ -376,6 +376,15 @@ if (isfield(EstimOpt,'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) && 
         cprintf(rgb('DarkOrange'), 'WARNING: Setting user-supplied Hessian off - quasi-newton algorithm does not use it anyway \n')
     end
     OptimOpt.Hessian = 'off';
+end
+
+if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)))
+    % The Hessian the optimizer returns is not the observed one here: fmincon gives its quasi-Newton
+    % approximation, fminunc differences a gradient that is itself a finite difference, and with L-BFGS it returns none.
+    EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
+    if EstimOpt.Display ~= 0
+        cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
+    end
 end
 
 if EstimOpt.Display ~= 0
@@ -857,10 +866,10 @@ end
 function label = optimHessianApproximation(OptimOpt)
 % Name of the optimizer's Hessian approximation. HessUpdate exists in the
 % options of fminunc only, not in those of fmincon (EstimOpt.ConstVarActive = 1).
-if isprop(OptimOpt,'HessUpdate')
-    label = OptimOpt.HessUpdate;
-elseif isprop(OptimOpt,'HessianApproximation')
+if isprop(OptimOpt,'HessianApproximation')
     label = OptimOpt.HessianApproximation;
+elseif isprop(OptimOpt,'HessUpdate') % fminunc of older versions of MATLAB
+    label = OptimOpt.HessUpdate;
 else
     label = OptimOpt.Hessian;
 end

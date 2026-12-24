@@ -4,7 +4,11 @@ function test_mnl_options(parts)
 % 'underflow'   the log-probability of an alternative far below the best one is finite, and
 %               ConstVarActive = 1 (fmincon) gives the estimates of BActive. Before, fmincon stopped
 %               at its first step ("returned Inf or -Inf") on ordinary data.
-if nargin < 1, parts = {'underflow'}; end
+% 'optimizer'   NumGrad = 1, ConstVarActive = 1 and L-BFGS with the default HessEstFix = 0 give the
+%               standard errors of the observed Hessian. Before, the difference of a numerical
+%               gradient (off by up to 24%, or not available), the quasi-Newton approximation of
+%               fmincon, and an error after the estimation with L-BFGS.
+if nargin < 1, parts = {'underflow','optimizer'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -18,6 +22,18 @@ assert(min(d) < -745 && max(abs(f(:)-d)./max(1,abs(d))) < 1e-12 && max(abs(g-J).
 D = choices(606,200); b0 = [.1;.1;.3;.1]; a = estimate(D,struct('BActive',[1 1 0 1],'HessEstFix',4),b0); c = estimate(D,struct('BActive',[1 1 0 1],'ConstVarActive',1,'HessEstFix',4),b0);
 assert(c.exitf > 0 && abs(c.bhat(3)-.3) < 1e-10 && max(abs(c.bhat-a.bhat)) < 1e-4 && abs(c.LL-a.LL) < 1e-6,'MNL, ConstVarActive = 1: held parameter %.4f, LL %.5f instead of %.5f.',c.bhat(3),c.LL,a.LL);
 fprintf('MNL_UNDERFLOW_PASS smallest log-probability %.0f, ConstVarActive = 1: LL %.4f\n',min(d),c.LL);
+end
+
+function part_optimizer()
+for space = 0:1
+    D = choices(31+space,300); a = estimate(D,struct('WTP_space',space,'HessEstFix',5)); [c,text] = estimate(D,struct('WTP_space',space,'NumGrad',1,'Display',1)); gap = max(abs(c.std./a.std-1));
+    assert(abs(c.LL-a.LL) < 1e-5 && gap < 5e-3 && c.EstimOpt.HessEstFix == 3 && contains(text,'HessEstFix from 0 to 3'),'MNL, WTP_space %d, NumGrad = 1: SE differ by %.2g from those of the analytical gradient.',space,gap);
+    fprintf('MNL_NUMERICAL_GRADIENT_SE_PASS WTP_space %d: SE differ by %.1e\n',space,gap);
+end
+D = choices(606,200); b0 = [.1;.1;.3;.1]; k = [1 2 4]; a = estimate(D,struct('BActive',[1 1 0 1],'HessEstFix',4),b0); c = estimate(D,struct('BActive',[1 1 0 1],'ConstVarActive',1),b0); gap = max(abs(c.std(k)./a.std(k)-1));
+assert(gap < 1e-3 && c.EstimOpt.HessEstFix == 5,'MNL, ConstVarActive = 1: SE differ by %.2g.',gap);
+for h = {'lbfgs',{'lbfgs',5}}, c = estimate(D,struct('BActive',[1 1 0 1],'HessianApproximation',h),b0); gap(end+1) = max(abs(c.std(k)./a.std(k)-1)); assert(gap(end) < 1e-3 && c.EstimOpt.HessEstFix == 5,'MNL, L-BFGS: SE differ by %.2g.',gap(end)); end %#ok<AGROW>
+fprintf('MNL_CONSTRAINED_SE_PASS SE differ by %.1e, with L-BFGS by %.1e and %.1e\n',gap);
 end
 
 function D = choices(seed,N)

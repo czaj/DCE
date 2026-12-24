@@ -5,7 +5,11 @@ function test_mxl_options(parts)
 %               the gradient with FullCov 0 and 1, and parameters with BActive = 0 stay with
 %               trust-region and this Hessian. Before, FullCov = 0 had the derivatives of another
 %               model (mean + sd^2*draw): SE of the standard deviations divided by 2*sd.
-if nargin < 1, parts = {'hessian'}; end
+% 'optimizer'   NumGrad = 1, ConstVarActive = 1 and L-BFGS with the default HessEstFix = 0 give the
+%               standard errors of the observed Hessian. Before, the difference of a numerical
+%               gradient (noise, usually no standard errors), the quasi-Newton approximation of
+%               fmincon, and an error after the estimation with L-BFGS.
+if nargin < 1, parts = {'hessian','optimizer'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -22,6 +26,21 @@ for full = 0:1
     assert(r.bhat(end) == b(end) && r.exitf > 0,'FullCov %d, trust-region with the analytical Hessian: the parameter held at %.4f moved to %.4f.',full,b(end),r.bhat(end));
     fprintf('MXL_ANALYTICAL_HESSIAN_PASS FullCov %d: Hessian %.1e, gradient %.1e\n',full,gap);
 end
+end
+
+function part_optimizer()
+D = choices(2,120); F = struct('Dist',[0 0 1],'HessEstFix',5); a = estimate(D,F);
+[c,text] = estimate(D,struct('Dist',[0 0 1],'NumGrad',1),a.bhat); gap = se(c,a);
+assert(gap < 5e-3 && c.EstimOpt.HessEstFix == 3 && contains(text,'HessEstFix from 0 to 3'),'MXL, NumGrad = 1: SE differ by %.2g from those of the analytical gradient.',gap);
+F.BActive = [1 1 1 1 0 1]; b = [a.bhat(1:4);.4;a.bhat(6)]; h = estimate(D,F,b); F = rmfield(F,'HessEstFix'); F.ConstVarActive = 1; k = estimate(D,F,b); gap(2) = se(k,h);
+assert(k.bhat(5) == .4 && abs(k.LL-h.LL) < 1e-4 && gap(2) < 5e-3 && k.EstimOpt.HessEstFix == 5,'MXL, ConstVarActive = 1: held parameter %.4f, LL %.4f instead of %.4f, SE differ by %.2g.',k.bhat(5),k.LL,h.LL,gap(2));
+F = struct('Dist',[0 0 1],'HessianApproximation','lbfgs'); c = estimate(D,F,a.bhat); gap(3) = se(c,a); assert(gap(3) < 5e-3 && c.EstimOpt.HessEstFix == 5,'MXL, L-BFGS: SE differ by %.2g.',gap(3));
+fprintf('MXL_OPTIMIZER_HESSIAN_PASS SE differ by %.1e with NumGrad = 1, %.1e with ConstVarActive = 1, %.1e with L-BFGS\n',gap);
+end
+
+function gap = se(a,b)
+free = isfinite(b.std); gap = max(abs(a.std(free)./b.std(free)-1));
+if ~any(free) || any(~isfinite(a.std(free))), gap = Inf; end
 end
 
 function D = choices(seed,N)
