@@ -20,7 +20,10 @@ function test_mdcev_options(parts)
 %               of wrong size and covariates that vary where the models take one value give a
 %               warning; demand without INPUT.I gives MDCEV:Income / MMDCEV:Income.
 % 'labels'      Display = 1: 'Optimization algorithm', the heading of a profile with alphas and gammas.
-if nargin < 1, parts = {'constraints','bactive','start','fixed','messages','labels'}; end
+% 'nocurvature' a good that nobody consumes: its gamma has no effect on the likelihood and gets no
+%               standard error; with HessEstFix = 3 the other parameters keep theirs (all were NaN,
+%               because differences of the likelihood leave rounding noise off the diagonal).
+if nargin < 1, parts = {'constraints','bactive','start','fixed','messages','labels','nocurvature'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -152,6 +155,34 @@ for m = {'MDCEV','MMDCEV'}
         '%s: a profile with alphas and gammas must not be headed as a gamma profile.',m{1});
     fprintf('%s_LABELS_PASS\n',m{1});
 end
+end
+
+%% A parameter without effect on the likelihood
+function part_nocurvature()
+rng(7,'twister'); A = 3; N = 400; beta = [.6;1]; gamma = [.6;1.5;2.5]; sigma = .7;
+Xa = zeros(A,N,2); Xa(1,:,1) = 1; Xa(:,:,2) = rand(A,N); E = 4+exp(1+.5*randn(1,N));
+price = exp(.5*randn(A,N)); price(3,:) = 1e7*price(3,:);            % good 3 is too expensive for anybody
+Y = zeros(A,N);
+for t = 1:N                                                         % exact demand of the gamma profile
+    mu = exp(reshape(Xa(:,t,:),A,2)*beta-sigma*log(-log(rand(A,1))))./price(:,t); [~,order] = sort(mu,'descend');
+    for M = 1:A
+        i = order(1:M); lambda = sum(gamma(i).*price(i,t).*mu(i))/(E(t)+sum(price(i,t).*gamma(i)));
+        if M == A || mu(order(M+1)) <= lambda, Y(i,t) = max(gamma(i).*(mu(i)/lambda-1),0); break, end
+    end
+end
+assert(all(Y(3,:) == 0) && all(sum(Y > 0,1) > 0),'The fixture must leave good 3 unconsumed.');
+I = struct('Y',Y(:),'Xa',reshape(Xa,A*N,2),'priceMat',price(:));
+E = struct('NP',N,'NCT',1,'NAlt',A,'Profile',2,'Display',0,'GPU','cpu');
+O = optimset('Algorithm','quasi-newton','GradObj','on','MaxIter',500,'Display','off','TolFun',1e-8,'TolX',1e-8);
+se = zeros(6,2); fix = [5 3];
+for k = 1:2
+    E.HessEstFix = fix(k); r = estimate('MDCEV',I,struct,E,O); se(:,k) = r.std;
+end
+free = [1:4 6];                                                     % parameter 5 is the gamma of good 3
+assert(isnan(se(5,1)) && all(isfinite(se(free,1))),'MDCEV, HessEstFix = 5: standard errors [%s].',num2str(se(:,1)'));
+assert(isnan(se(5,2)) && max(abs(se(free,2)./se(free,1)-1)) < 1e-4, ...
+    'MDCEV, HessEstFix = 3 with a good that nobody consumes: standard errors [%s], with HessEstFix = 5 [%s].',num2str(se(:,2)'),num2str(se(:,1)'));
+fprintf('MDCEV_NOCURVATURE_PASS\n');
 end
 
 %% Helpers

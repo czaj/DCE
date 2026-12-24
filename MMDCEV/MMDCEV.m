@@ -585,7 +585,9 @@ if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
 end
 % Results.ihess = inv(Results.hess);
 
-EstimOpt.BLimit = (all(Results.hess == 0,1) & EstimOpt.BActive == 1);
+% differences of the likelihood (HessEstFix = 3) give a parameter without effect an exact zero on the diagonal and rounding noise elsewhere
+noCurvature = diag(Results.hess)' == 0 & all(abs(Results.hess) <= 1e-8*max(abs(Results.hess(:))),1);
+EstimOpt.BLimit = ((all(Results.hess == 0,1) | noCurvature) & EstimOpt.BActive == 1);
 EstimOpt.BActive(EstimOpt.BLimit == 1) = 0; % zero curvature: report without SE, invert the rest
 Results.hess = Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1);
 [Results.ihess, Results.HessDiagnostics] = hessianInverse(Results.hess,'MMDCEV',true);
