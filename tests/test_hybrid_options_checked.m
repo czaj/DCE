@@ -15,11 +15,14 @@ function test_hybrid_options_checked(parts)
 %              exitf = -999, so a batch script went on. With EstimOpt.RealMin = 2
 %              the error became a likelihood of 1e50 at the starting values, which was
 %              returned as the solution of a converged estimation.
+% 'approxhess' EstimOpt.ApproxHess = 0 with a trust-region algorithm and the user-supplied
+%              Hessian: it is BHHH in these models, whatever ApproxHess is. The output
+%              says so. Before the fix it said "user-supplied, analytical".
 % 'arguments'  The call with three arguments, MODEL(INPUT,EstimOpt,OptimOpt), as in the help
 %              texts: MIMIC gives the results of the call with four, HMNL and HMXL, which
 %              need starting values, say so. Before the fix all three stopped with a message
 %              about the options of the optimizer.
-if nargin < 1 || isempty(parts), parts = {'dist','start','firsteval','arguments'}; end
+if nargin < 1 || isempty(parts), parts = {'dist','start','firsteval','approxhess','arguments'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 
@@ -73,6 +76,16 @@ if ismember('firsteval',parts)
                 m{1},realMin,id,~isempty(r));
         end
         fprintf('HYBRID_FIRST_EVALUATION_ERROR_PASS %s\n',m{1});
+    end
+end
+
+if ismember('approxhess',parts)
+    for m = {'MIMIC','HMNL','HMXL'}
+        F = hybrid_public_fixture(m{1});
+        [r,text] = run(F,2,'ApproxHess',0,'trust',true);
+        assert(r.EstimOpt.ApproxHess == 1 && contains(text,'user-supplied, BHHH') && ~contains(text,'user-supplied, analytical, '),...
+            '%s, ApproxHess = 0: the output does not say that the supplied Hessian is BHHH.',m{1});
+        fprintf('HYBRID_APPROXHESS_PASS %s\n',m{1});
     end
 end
 
