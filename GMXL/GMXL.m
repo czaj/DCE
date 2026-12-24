@@ -651,7 +651,7 @@ else
             cprintf('Hessian: '); cprintf('*Black','user-supplied, analytical, ')
         end
     else
-        cprintf('Hessian: '); cprintf('*Black',['built-in, ' OptimOpt.HessUpdate ', '])
+        cprintf('Hessian: '); cprintf('*Black',['built-in, ' optimHessianApproximation(OptimOpt) ', '])
     end
     switch EstimOpt.HessEstFix
         case 0
@@ -727,7 +727,7 @@ elseif EstimOpt.ConstVarActive == 1 % equality constraints
 
     EstimOpt.CONS1 = diag(1-EstimOpt.BActive);
     EstimOpt.CONS1(sum(EstimOpt.CONS1,1) == 0,:) = [];
-    EstimOpt.CONS2 = zeros(size(EstimOpt.CONS1,1),1);
+    EstimOpt.CONS2 = EstimOpt.CONS1*b0(:);
     %     EstimOpt.CONS1 = sparse(EstimOpt.CONS1);
     %     EstimOpt.CONS2 = sparse(EstimOpt.CONS2);
     if EstimOpt.HessEstFix == 0
@@ -1055,7 +1055,7 @@ else
             outHessian = 'user-supplied, analytical, ';
         end
     else
-        outHessian = ['built-in, ',num2str(OptimOpt.HessUpdate),', '];
+        outHessian = ['built-in, ',optimHessianApproximation(OptimOpt),', '];
     end
     switch EstimOpt.HessEstFix
         case 0
@@ -1099,4 +1099,17 @@ function g = gmxlGradient(INPUT,EstimOpt,err_sliced,b)
 % Analytical gradient of the weighted negative simulated log-likelihood.
 [~,j] = LL_gmxl(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,INPUT.XXt,err_sliced,EstimOpt,b);
 g = sum(j.*INPUT.W,1)';
+end
+
+function label = optimHessianApproximation(OptimOpt)
+% Name of the optimizer's Hessian approximation. HessUpdate exists in the
+% options of fminunc only, not in those of fmincon (EstimOpt.ConstVarActive = 1).
+if isprop(OptimOpt,'HessUpdate')
+    label = OptimOpt.HessUpdate;
+elseif isprop(OptimOpt,'HessianApproximation')
+    label = OptimOpt.HessianApproximation;
+else
+    label = OptimOpt.Hessian;
+end
+if iscell(label), label = sprintf('%s(%d)',label{1},label{2}); else, label = char(label); end
 end

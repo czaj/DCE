@@ -278,7 +278,7 @@ else
     if strcmp(OptimOpt.Hessian,'user-supplied')
         cprintf('Hessian: '); cprintf('*Black','user-supplied, BHHH, ')
     else
-        cprintf('Hessian: '); cprintf('*Black',['built-in, ' OptimOpt.HessUpdate ', '])
+        cprintf('Hessian: '); cprintf('*Black',['built-in, ' optimHessianApproximation(OptimOpt) ', '])
     end
     switch EstimOpt.HessEstFix
         case 0
@@ -569,4 +569,17 @@ Results.tocnote = tocnote;
 
 % save(EstimOpt.fnameout, 'Results')
 
+end
+
+function label = optimHessianApproximation(OptimOpt)
+% Name of the optimizer's Hessian approximation. HessUpdate exists in the
+% options of fminunc only, not in those of fmincon (EstimOpt.ConstVarActive = 1).
+if isprop(OptimOpt,'HessUpdate')
+    label = OptimOpt.HessUpdate;
+elseif isprop(OptimOpt,'HessianApproximation')
+    label = OptimOpt.HessianApproximation;
+else
+    label = OptimOpt.Hessian;
+end
+if iscell(label), label = sprintf('%s(%d)',label{1},label{2}); else, label = char(label); end
 end
