@@ -43,7 +43,14 @@ function test_lcmxl_options(parts)
 % 'labels'  Draws = 7 (MLHS) had no description in the output: the row "Simulation with" was
 %          empty. With a user-supplied Hessian and ApproxHess = 0 the output said "analytical",
 %          although the model always supplies BHHH.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels'}; end
+% 'hessian'  standard errors when the Hessian the optimizer returns (HessEstFix = 0, the default)
+%          is not the observed one: with a numerical gradient (NumGrad = 1, which LCMXL itself
+%          sets for Dist = 2) fminunc differenced a gradient that is a finite difference and
+%          there were no standard errors; with ConstVarActive = 1 fmincon returned its
+%          quasi-Newton approximation; with L-BFGS fminunc returns none and LCMXL stopped after
+%          the estimation. They equal those of the analytical gradient under fminunc with the
+%          same BActive.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -200,6 +207,22 @@ first = r.R_out(:,1); first(~cellfun(@ischar,first)) = {''}; row = @(name) char(
 assert(contains(row('Simulation with'),'MLHS'),'LCMXL, Draws = 7: the output does not describe the draws ("%s").',row('Simulation with'));
 assert(contains(row('Hessian'),'user-supplied, BHHH') && ~contains(text,'user-supplied, analytical, '),'LCMXL, user-supplied Hessian with ApproxHess = 0: the output says "%s", the model supplies BHHH.',row('Hessian'));
 fprintf('LCMXL_LABELS_PASS %s; %s\n',row('Simulation with'),row('Hessian'));
+end
+
+%% Standard errors when the optimizer does not return the observed Hessian
+function part_hessian()
+[I,E,b] = choices(); active = ones(1,numel(b)); active(2) = 0;
+[J,R,F,O] = prepare(I,E); F.BActive = active; F.HessEstFix = 5; held = estimate(b,J,R,F,O,[]);
+E.ConstVarActive = 1; [J,R1,F,O] = prepare(I,E); R1.MNL = R.MNL; F.BActive = active; F.HessEstFix = 0;
+r = estimate(held.bhat,J,R1,F,O,[]); free = active == 1; ratio = r.std(free)./held.std(free);
+assert(r.EstimOpt.HessEstFix == 5 && all(isfinite(ratio)) && max(abs(ratio-1)) < .02,...
+    'LCMXL, ConstVarActive = 1: HessEstFix used %d (5 expected), standard errors relative to those of fminunc %.3f to %.3f.',r.EstimOpt.HessEstFix,min(ratio),max(ratio));
+E.ConstVarActive = 0; [J,R,F,O] = prepare(I,E); F.BActive = active; F.HessEstFix = 0; F.NumGrad = 1;
+c = estimate(held.bhat,J,R,F,O,[]); q = c.std(free)./held.std(free);
+assert(c.EstimOpt.HessEstFix == 3 && all(isfinite(q)) && max(abs(q-1)) < .02,'LCMXL, NumGrad = 1 with the default Hessian: HessEstFix used %d (3 expected), %d of %d standard errors, relative to those of the analytical gradient %.3f to %.3f.',c.EstimOpt.HessEstFix,sum(isfinite(q)),sum(free),min(q),max(q));
+F.NumGrad = 0; O.HessianApproximation = 'lbfgs'; l = estimate(held.bhat,J,R,F,O,[]); p = l.std(free)./held.std(free);
+assert(l.EstimOpt.HessEstFix == 5 && all(isfinite(p)) && max(abs(p-1)) < .02,'LCMXL, L-BFGS with the default Hessian: HessEstFix used %d (5 expected), %d of %d standard errors, relative to those of BFGS %.3f to %.3f.',l.EstimOpt.HessEstFix,sum(isfinite(p)),sum(free),min(p),max(p));
+fprintf('LCMXL_OPTIMIZER_HESSIAN_PASS relative standard errors: ConstVarActive = 1 %.4f to %.4f, NumGrad = 1 %.4f to %.4f, L-BFGS %.4f to %.4f\n',min(ratio),max(ratio),min(q),max(q),min(p),max(p));
 end
 
 %% Helpers

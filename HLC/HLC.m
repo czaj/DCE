@@ -570,6 +570,8 @@ if ~exist('b0','var')
         OptimOpt0 = OptimOpt;
         if isa(OptimOpt,'optim.options.Fmincon') % EstimOpt.ConstVarActive = 1
             OptimOpt0 = optimoptions('fminunc',OptimOpt);
+        elseif isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(hybrid_hessian_name(OptimOpt),'lbfgs',5) % MNL needs the Hessian, which fminunc does not return with L-BFGS
+            OptimOpt0.HessianApproximation = 'bfgs';
         end
         INPUT0 = INPUT;
         INPUT0.Xm = zeros(size(INPUT.Y,1),0); % HLC has no covariates of means and of scale
@@ -694,6 +696,13 @@ if EstimOpt.RobustStd == 1 && (EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix =
     EstimOpt.RobustStd = 0;
     cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH approximation of hessian \n')
 end
+if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(hybrid_hessian_name(OptimOpt),'lbfgs',5)))
+    % The Hessian the optimizer returns is not the observed one here: fmincon gives its quasi-Newton
+    % approximation, fminunc differences a gradient that is itself a finite difference, and with L-BFGS it returns none.
+    EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
+end
+
 cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
 
 if strcmp(OptimOpt.GradObj,'on')

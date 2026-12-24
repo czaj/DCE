@@ -24,7 +24,13 @@ function test_lc_options(parts)
 % 'unused'  covariates of means (INPUT.Xm), which LC does not have: with given starting values
 %          they were ignored without a word, with starting values from MNL the model stopped
 %          with "Run correct MNL options". Now a warning and an error that names the reason.
-if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused'}; end
+% 'hessian'  standard errors when the Hessian the optimizer returns (HessEstFix = 0, the default)
+%          is not the observed one: with NumGrad = 1, and with BActive and missing choice tasks,
+%          where LC takes the numerical gradient itself, fminunc differenced a gradient that is a
+%          finite difference (no standard errors, or wrong ones); with ConstVarActive = 1 fmincon
+%          returned its quasi-Newton approximation; with L-BFGS fminunc returns none and LC
+%          stopped after the estimation. They equal those of the numerical Hessian.
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -133,6 +139,27 @@ catch problem
 end
 assert(contains(message,'INPUT.Xm'),'LC with INPUT.Xm, starting values from MNL: the error should name the reason, it says "%s".',message);
 fprintf('LC_UNUSED_INPUT_PASS\n');
+end
+
+%% Standard errors when the optimizer does not return the observed Hessian
+function part_hessian()
+[I,E,b] = choices(0); active = ones(1,numel(b)); active(2) = 0;
+[J,R,F,O] = prepare(I,E); F.HessEstFix = 3; reference = estimate(b,J,R,F,O,[]);
+F.HessEstFix = 0; F.NumGrad = 1; check('NumGrad = 1',estimate(reference.bhat,J,R,F,O,[]),reference,3);
+F.NumGrad = 0; for name = {'lbfgs',{'lbfgs',7}}, P = O; P.HessianApproximation = name{1}; check('L-BFGS',estimate(reference.bhat,J,R,F,P,[]),reference,5); end
+[J,R,F,O] = prepare(I,E); F.BActive = active; F.HessEstFix = 3; reference = estimate(b,J,R,F,O,[]);
+E.ConstVarActive = 1; [J,R,F,O] = prepare(I,E); F.BActive = active; F.HessEstFix = 0; check('ConstVarActive = 1',estimate(reference.bhat,J,R,F,O,[]),reference,5);
+E.ConstVarActive = 0; skipped = false(E.NCT,E.NP); skipped(2,1:3:end) = true; skipped(4,2:3:end) = true;
+I.MissingInd = double(repelem(skipped(:),E.NAlt,1)); I.Y(I.MissingInd == 1) = NaN;
+[J,R,F,O] = prepare(I,E); F.BActive = active; F.HessEstFix = 3; reference = estimate(b,J,R,F,O,[]);
+F.HessEstFix = 0; check('BActive with missing choice tasks',estimate(reference.bhat,J,R,F,O,[]),reference,3);
+end
+
+function check(name,r,reference,used)
+free = isfinite(reference.std); ratio = r.std(free)./reference.std(free);
+assert(r.EstimOpt.HessEstFix == used && all(isfinite(ratio)) && max(abs(ratio-1)) < .01,...
+    'LC, %s: HessEstFix used %d (%d expected), %d of %d standard errors, relative to the numerical Hessian %.3f to %.3f.',name,r.EstimOpt.HessEstFix,used,sum(isfinite(ratio)),numel(ratio),min(ratio),max(ratio));
+fprintf('LC_OPTIMIZER_HESSIAN_PASS %s: standard errors relative to the numerical Hessian %.4f to %.4f\n',name,min(ratio),max(ratio));
 end
 
 %% Helpers

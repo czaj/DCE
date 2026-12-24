@@ -45,7 +45,13 @@ function test_hlc_options(parts)
 %          were ignored without a word: now a warning.
 % 'labels'  Draws = 7 (MLHS) had no description in the output: the row "Simulation with" was
 %          empty; the heading of the measurement equations was misspelt, as in HMNL, HMXL, MIMIC.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels'}; end
+% 'hessian'  standard errors when the Hessian the optimizer returns (HessEstFix = 0, the default)
+%          is not the observed one: HLC has no analytical gradient, so with a held parameter
+%          (BActive) or NumGrad = 1 fminunc differenced a gradient that is a finite difference
+%          and there were no standard errors; with ConstVarActive = 1 fmincon returned its
+%          quasi-Newton approximation; with L-BFGS fminunc returns none and HLC stopped after
+%          the estimation. They equal second differences of the likelihood.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -210,6 +216,28 @@ for shift = 0:1 % the indicator coded 1 to 4, then 0 to 3
 end
 assert(abs(LL(2)-LL(1)) < 1e-10*abs(LL(1)),'HLC: LL %.8f with an MNL indicator coded 1 to 4, %.8f with the same indicator coded 0 to 3.',LL(1),LL(2));
 fprintf('HLC_RECODE_PASS LL %.6f with both codings\n',LL(1));
+end
+
+%% Standard errors when the optimizer does not return the observed Hessian
+function part_hessian()
+[I,E,b] = choices(); active = ones(1,numel(b)); active(1) = 0; E.NRep = 20;
+[J,R,F,O] = prepare(I,E); F.BActive = active; F.HessEstFix = 0;
+r = estimate(b,J,R,F,O,60); z = draws(r.EstimOpt); x = r.bhat; free = find(active == 1); n = numel(free); H = zeros(n); s = 1e-3*max(1,abs(x)); D = diag(s);
+f = @(y) sum(LL_hlc(r.INPUT.YY,r.INPUT.Xa,r.INPUT.XXc,r.INPUT.Xstr,r.INPUT.Xmea,r.INPUT.Xmea_exp,z,r.EstimOpt,y));
+for i = 1:n, for k = 1:i, u = D(:,free(i)); v = D(:,free(k)); H(i,k) = (f(x+u+v)-f(x+u-v)-f(x-u+v)+f(x-u-v))/(4*s(free(i))*s(free(k))); H(k,i) = H(i,k); end, end
+reference = sqrt(diag(inv(H))); q = r.std(free)./reference;
+assert(r.EstimOpt.HessEstFix == 3 && isnan(r.std(1)) && all(isfinite(q)) && max(abs(q-1)) < .05,'HLC, BActive: HessEstFix used %d (3 expected), %d of %d standard errors, relative to second differences %.3f to %.3f.',r.EstimOpt.HessEstFix,sum(isfinite(q)),n,min(q),max(q));
+E.ConstVarActive = 1; [J,R,F,O] = prepare(I,E); F.BActive = active; F.HessEstFix = 0;
+c = estimate(x,J,R,F,O,60); p = c.std(free)./reference;
+assert(c.EstimOpt.HessEstFix == 3 && all(isfinite(p)) && max(abs(p-1)) < .05,'HLC, ConstVarActive = 1: HessEstFix used %d (3 expected), standard errors relative to second differences %.3f to %.3f.',c.EstimOpt.HessEstFix,min(p),max(p));
+E.ConstVarActive = 0; [J,R,F,O] = prepare(I,E); F.HessEstFix = 0; O.HessianApproximation = 'lbfgs'; l = estimate(x,J,R,F,O,0);
+assert(l.EstimOpt.HessEstFix == 3 && ~isempty(l.hess),'HLC, L-BFGS: HessEstFix used %d (3 expected).',l.EstimOpt.HessEstFix);
+fprintf('HLC_OPTIMIZER_HESSIAN_PASS relative standard errors: BActive %.4f to %.4f, ConstVarActive = 1 %.4f to %.4f\n',min(q),max(q),min(p),max(p));
+end
+
+function z = draws(E)
+% The draws of the latent variable made from the settings of the model, one row.
+E = dceSimulationDefaults(E); rng(E.Seed1); z = -sqrt(2)*erfcinv(2*dceQuasiDraws(E,1))';
 end
 
 %% Helpers

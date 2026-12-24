@@ -535,6 +535,13 @@ if EstimOpt.RobustStd == 1 && (EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix =
     cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH approximation of hessian \n')
 end
 
+if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)))
+    % The Hessian the optimizer returns is not the observed one here: fmincon gives its quasi-Newton
+    % approximation, fminunc differences a gradient that is itself a finite difference, and with L-BFGS it returns none.
+    EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
+end
+
 cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
 
 if strcmp(OptimOpt.GradObj,'on')
@@ -1065,10 +1072,14 @@ end
 function label = optimHessianApproximation(OptimOpt)
 % fmincon options (EstimOpt.ConstVarActive = 1) have no HessUpdate property
 if isprop(OptimOpt,'HessUpdate')
-    label = char(OptimOpt.HessUpdate);
+    label = OptimOpt.HessUpdate;
 elseif isprop(OptimOpt,'HessianApproximation')
-    label = char(OptimOpt.HessianApproximation);
+    label = OptimOpt.HessianApproximation;
 else
-    label = char(OptimOpt.Hessian);
+    label = OptimOpt.Hessian;
 end
+if iscell(label) % {'lbfgs',memory}
+    label = label{1};
+end
+label = char(label);
 end
