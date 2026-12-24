@@ -59,6 +59,28 @@
 - Regression tests: `tests/test_mnl_transformations.m` and the parts `'scores'` of
   `tests/test_mxl_distributions.m` and `tests/test_mxl_spike.m`, which fail on the
   previous code.
+- Documentation and tests; no estimate changes. `README.md` is now a guide:
+  requirements, installation, a minimal example on the demo data, the main
+  options, what an estimation returns and writes (results file, log), batch
+  runs. `AGENTS.md` (and `CLAUDE.md`) has the rules for AI coding agents.
+  `tests/run_all_tests.m` runs the self-contained tests in one session, prints
+  PASS or FAIL for each and ends with an error when one fails (`run_all_tests`,
+  `run_all_tests('all')`, `run_all_tests('list')`). It keeps MATLAB from
+  starting a parallel pool during the run: in one session `test_sobol_draws`,
+  `test_hybrid_estimators`, `test_vce_estimators` and `test_hybrid_memory`
+  failed after any test whose `parfor` had started one.
+- Headers corrected where they contradicted the code: `BActive` in GMXL, LC and
+  LCMXL (1 for every parameter by default, 0 holds a parameter at its starting
+  value); `BActiveClass` in LC (one entry per attribute, 0 makes its parameter
+  equal in all classes) and in LCMXL (not used there); `StepTolerance` instead
+  of `TolX`, which nothing reads; `WTP_space` in GMXL (not available);
+  `NamesM` and `NamesS` in HLC (it has no covariates of means or scale); the
+  example `Estimopt.DataFile` (wrong capital letter, and not an option) and
+  `DataFile`. The characters lost in the headers of MDCEV and MMDCEV are back.
+- Demo scripts: the commented templates `NamesMea_exp` and `Estimopt.RealMin`
+  were misspelt, so uncommenting them had no effect (`NamesMeaExp`,
+  `EstimOpt.RealMin`); `BActive = ones(30)`, a 30 by 30 matrix, is
+  `ones(30,1)`; the comment on `HessEstFix` lists 4 and 5; `OutputDir` is shown.
 - **MXL with `Scores = 1`: `Results.Scores` changes for every `Dist` other than
   0 and -1.** The scores are again the posterior means of each respondent's
   coefficient itself, on the scale on which it enters utility (in WTP-space, of
