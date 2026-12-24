@@ -133,6 +133,9 @@ end
 EstimOpt.NVarA = size(INPUT.Xa,2);
 
 if isfield(EstimOpt,'SpecProfile') == 0 || isempty(EstimOpt.SpecProfile) || size(EstimOpt.SpecProfile,1) ~= 2 || size(EstimOpt.SpecProfile,2) ~= EstimOpt.NAlt
+    if isfield(EstimOpt,'SpecProfile') && ~isempty(EstimOpt.SpecProfile)
+        cprintf(rgb('DarkOrange'), 'WARNING: EstimOpt.SpecProfile is not a 2 x NAlt matrix - it is ignored and EstimOpt.Profile is used \n')
+    end
     if isfield(EstimOpt,'Profile') == 0 || isempty(EstimOpt.Profile) || ~ismember(EstimOpt.Profile, [1, 2])
         if EstimOpt.Display ~= 0
             cprintf(rgb('DarkOrange'), 'WARNING: Assuming alpha-profile. For gamma-profile specify EstimOpt.Profile = 2 or use EstimOpt.SpecProfile.\n')
@@ -264,6 +267,12 @@ end
 if isfield(EstimOpt,'HessEstFix') == 0 
     EstimOpt.HessEstFix = 0;
 end 
+if isfield(EstimOpt,'RobustStd') && ~isempty(EstimOpt.RobustStd) && EstimOpt.RobustStd ~= 0
+    if EstimOpt.Display ~= 0
+        cprintf(rgb('DarkOrange'), 'WARNING: Robust standard errors (EstimOpt.RobustStd) are not available in MDCEV - the standard errors come from the Hessian chosen with EstimOpt.HessEstFix \n')
+    end
+    EstimOpt.RobustStd = 0;
+end
 %INPUT.W = ones(EstimOpt.NP,1); % Weights not supported for now
 
 if ~isfield(EstimOpt,'NumGrad') || isempty(EstimOpt.NumGrad)
@@ -352,10 +361,16 @@ if any(~isfinite(INPUT.priceMat(:))) || any(INPUT.priceMat(:) <= 0)
     error('MDCEV:Prices','INPUT.priceMat must contain finite, strictly positive prices.')
 end
 if EstimOpt.NVarU > 0
+    if size(INPUT.Xu,1) == EstimOpt.NAlt*NTasks && ~isequaln(INPUT.Xu,repelem(INPUT.Xu(1:EstimOpt.NAlt:end,:),EstimOpt.NAlt,1))
+        cprintf(rgb('DarkOrange'), 'WARNING: INPUT.Xu varies between the alternatives of a choice task - the values of the first alternative of each task are used \n')
+    end
     INPUT.Xu = INPUT.Xu(1:EstimOpt.NAlt:end,:);
     INPUT.Xu = [ones(size(INPUT.Xu,1),1), INPUT.Xu];
 end
 if EstimOpt.NVarM > 0
+    if size(INPUT.Xm,1) == EstimOpt.NAlt*NTasks && ~isequaln(INPUT.Xm,repelem(INPUT.Xm(1:EstimOpt.NAlt:end,:),EstimOpt.NAlt,1))
+        cprintf(rgb('DarkOrange'), 'WARNING: INPUT.Xm varies between the alternatives of a choice task - the values of the first alternative of each task are used \n')
+    end
     INPUT.Xm = INPUT.Xm(1:EstimOpt.NAlt:end,:);
 end
 % idx = sum(reshape(INPUT.MissingInd,[EstimOpt.NAlt,EstimOpt.NCT*EstimOpt.NP])) == EstimOpt.NAlt;
