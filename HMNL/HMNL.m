@@ -1000,7 +1000,7 @@ end
 
 EstimOpt = dceSimulationDefaults(EstimOpt);
 
-rngCaller = rng; rngRestore = onCleanup(@() rng(rngCaller)); %#ok<NASGU> % the draws are seeded with Seed1: the caller's random stream is put back when the function ends
+callerStream = RandStream.getGlobalStream; putBack = onCleanup(@() RandStream.setGlobalStream(callerStream)); %#ok<NASGU> % rng(Seed1) makes a new stream for the draws: the caller's own is put back when the function ends
 if isfield(EstimOpt,'Seed1') == 1
    rng(EstimOpt.Seed1);
 end
