@@ -189,11 +189,17 @@ if nargout == 1 % function value only
             U_prod = panel_limit(prod(U_selected./U_sum,1),YY(:,n),XXa(:,:,n),base(:,:,n),scaleDraw(:,:,n),EstimOpt);
             p0(n) = mean(U_prod,2);
         end
-    else  % this works only if NAlt is constant for each respondent and if missing ALT is not the first in NCT
+    else  % missing choice tasks or alternatives
+        [rows,absent,NAltMiss] = answered_rows(YY,NAltMiss,NAlt,NCT);
         parfor n = 1:NP
-            YnanInd = ~isnan(YY(:,n));
+            YnanInd = rows(:,n);
+            absent_n = absent(:,n);
             XXa_n = XXa(:,:,n);
+            XXa_n(absent_n,:) = 0;
             U = reshape(XXa_n(YnanInd,:,:)*b_mtx(:,:,n),[NAltMiss(n),NCTMiss(n),NRep]);
+            if any(absent_n)
+                U(repmat(reshape(absent_n(YnanInd),[NAltMiss(n),NCTMiss(n)]),[1,1,NRep])) = -Inf; % no probability
+            end
             U = exp(U - max(U));
             U_sum = reshape(sum(U,1),[NCTMiss(n),NRep]);
             YYy_n = YY(:,n) == 1;
@@ -322,11 +328,17 @@ else
         end
     else
         YYy = (YY == 1);
+        [rows,absent,NAltMiss] = answered_rows(YY,NAltMiss,NAlt,NCT);
         parfor n = 1:NP
-            YnanInd = ~isnan(YY(:,n));
+            YnanInd = rows(:,n);
+            absent_n = absent(:,n);
             b_mtx_n = b_mtx(:,:,n);
             XXa_n = XXa(:,:,n);
+            XXa_n(absent_n,:) = 0;
             U = reshape(XXa_n(YnanInd,:)*b_mtx_n,[NAltMiss(n),NCTMiss(n),NRep]);  % NAlt x NCT x NRep
+            if any(absent_n)
+                U(repmat(reshape(absent_n(YnanInd),[NAltMiss(n),NCTMiss(n)]),[1,1,NRep])) = -Inf; % no probability
+            end
             U = exp(U - max(U));  % rescale utility to avoid exploding
             U_prob = U./sum(U,1); % NAlt x NCT x NRep
             YYy_n = YYy(:,n);
@@ -371,7 +383,9 @@ else
 
             if NVarS >0
                 if XsVaries % row by row, over the rows that are not missing
-                    FScale = reshape(Xs_sliced(YnanInd,n,:),[NAltMiss(n)*NCTMiss(n),NVarS])'*((YYy_n(YnanInd) - reshape(U_prob,[NAltMiss(n)*NCTMiss(n),NRep])).*(XXa_n(YnanInd,:)*b_mtx_n)); % NVarS x NRep
+                    Xs_n = reshape(Xs_sliced(YnanInd,n,:),[NAltMiss(n)*NCTMiss(n),NVarS]);
+                    Xs_n(absent_n(YnanInd),:) = 0;
+                    FScale = Xs_n'*((YYy_n(YnanInd) - reshape(U_prob,[NAltMiss(n)*NCTMiss(n),NRep])).*(XXa_n(YnanInd,:)*b_mtx_n)); % NVarS x NRep
                 else
                     FScale = sum(sumFsqueezed2.*b_mtx_n,1); % 1 x NRep
                     Xs_tmp = squeeze(Xs_sliced(1,n,:));
@@ -423,6 +437,19 @@ if RealMin == 1
 else
     f = -log(p0);
 end
+end
+
+function [rows,absent,NAltMiss] = answered_rows(YY,NAltMiss,NAlt,NCT)
+% Rows of each respondent that enter the likelihood: those that are not missing (NaN in
+% YY). If the number of alternatives differs between the answered choice tasks of a
+% respondent, all NAlt rows of these tasks are kept, the missing alternatives are marked
+% in absent and get the utility -Inf, that is no probability.
+rows = ~isnan(YY);
+NAltCT = reshape(sum(reshape(rows,[NAlt,NCT,size(YY,2)]),1),[NCT,size(YY,2)]); % alternatives by choice task
+uneven = any(NAltCT > 0 & NAltCT ~= max(NAltCT,[],1),1);
+absent = repelem(NAltCT > 0 & uneven,NAlt,1) & ~rows;
+rows = rows | absent;
+NAltMiss(uneven) = NAlt;
 end
 
 function [base,scaleDraw] = keep_base(b_mtx,sigma,Dist)

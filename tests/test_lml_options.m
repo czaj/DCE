@@ -21,7 +21,10 @@ function test_lml_options(parts)
 %           attributes) stood in the rows of single attributes, those beyond a multiple
 %           of the number of attributes were left out, and with approximating functions
 %           of different sizes (mixed Dist) the rows were shifted.
-if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table'}; end
+% 'uneven'  The number of available alternatives differs between the choice tasks of a
+%           respondent: the alternatives of different tasks were mixed without a message
+%           when their average number is an integer, otherwise the model stopped.
+if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','uneven'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -130,6 +133,16 @@ assert(isequaln(r.Details(:,1:4:end),want),'LML, Dist [0 4 5]: coefficients in t
 fprintf('LML_TABLE_PASS correlation terms by pair of attributes; functions of different sizes by attribute\n');
 end
 
+%% Choice tasks with different numbers of alternatives
+function part_uneven()
+for A = [3 4]
+    [I,R,E,O] = choices(struct('A',A,'uneven',1)); b = [.3;-.2;.4;-.5;.2;.1]; r = estimate(b,I,R,E,O,0);
+    n = E.NAltMissInd; n(n == 0) = NaN; average = E.NAltMiss(max(n,[],1) > min(n,[],1)); LL = -sum(direct(I,E,b,r.err));
+    assert(~isempty(average) && any(average == round(average)) == (A == 4) && abs(r.LL-LL) < 1e-9*abs(LL),'LML, %d alternatives, some not available in some choice tasks: LL %.10f, direct %.10f.',A,r.LL,LL);
+    fprintf('LML_UNEVEN_PASS %d alternatives, some not available in some choice tasks: LL %.6f\n',A,LL);
+end
+end
+
 %% Common
 function f = direct(I,E,b,beta)
 % Minus log probability of each respondent's choices (N x 1): P = sum_r L(beta_r) w_r / sum_r w_r,
@@ -154,24 +167,29 @@ end
 
 function [I,R,E,O] = choices(opt)
 % Simulated choices: two dummies and -cost with normal coefficients. Options:
-% weights = 1; missing = 1 (some choice tasks are missing).
-d = struct('weights',0,'missing',0);
+% weights = 1; missing = 1 (some choice tasks are missing); A alternatives; uneven = 1 (all
+% but the first two alternatives are missing in half of the choice tasks of some
+% respondents); constrained = 1 (EstimOpt.ConstVarActive = 1 before DataCleanDCE).
+d = struct('weights',0,'missing',0,'A',3,'uneven',0,'constrained',0);
 for k = fieldnames(d)', if ~isfield(opt,k{1}), opt.(k{1}) = d.(k{1}); end, end
-rng(4,'twister'); N = 50; T = 6; A = 3; K = 3;
-X = zeros(A,T,N,K); X(1:2,:,:,1:2) = randi([0 1],2,T,N,2); price = [1 2 4 6 8]/2; X(1:2,:,:,3) = -price(randi(5,2,T,N));
+rng(4,'twister'); N = 50; T = 6; A = opt.A; K = 3; Q = A-1;
+X = zeros(A,T,N,K); X(1:Q,:,:,1:2) = randi([0 1],Q,T,N,2); price = [1 2 4 6 8]/2; X(1:Q,:,:,3) = -price(randi(5,Q,T,N));
 m = [1.2;1;.6]; s = [.8;.6;.2]; Y = zeros(A,T,N);
 for n = 1:N
     v = reshape(X(:,:,n,:),A*T,K)*(m+s.*randn(K,1));
     [~,c] = max(reshape(v,A,T)-log(-log(rand(A,T))),[],1); Y(:,:,n) = double((1:A)' == c);
 end
 if opt.missing, for n = 1:3:N, Y(:,[2 5],n) = NaN; end, end
+if opt.uneven, for n = 1:4:N, for t = 4:T, Y(1,t,n) = Y(1,t,n)+sum(Y(3:A,t,n)); Y(3:A,t,n) = NaN; end, end, end
 I = struct('Y',Y(:),'Xa',reshape(X,[],K)); E = struct('NP',N,'NCT',T,'NAlt',A,'NamesA',{{'x1';'x2';'-cost'}});
-if opt.missing, I.MissingInd = double(isnan(Y(:))); end
+if opt.missing || opt.uneven, I.MissingInd = double(isnan(Y(:))); end
+if opt.constrained, E.ConstVarActive = 1; end
 if opt.weights, w = .5+mod((1:N)',3)/2; I.W = kron(w/mean(w),ones(A*T,1)); end
 E.Display = 0; E.SaveTxtOutput = 0; E.OutputDir = tempdir; E.ProjectName = 'options_LML'; %#ok<STRNU>
 [~,I,R,E,O] = evalc('DataCleanDCE(I,E)');
 O.Display = 'off'; E.HessEstFix = 1; E.RobustStd = 0;
-[~,R.MNL] = evalc('MNL(I,R,E,O)');
+F = E; F.ConstVarActive = 0; P = optimoptions('fminunc','Algorithm','quasi-newton','GradObj','on','Display','off'); if ~opt.constrained, P = O; end %#ok<NASGU>
+[~,R.MNL] = evalc('MNL(I,R,F,P)');
 E.WTP_space = 0; E.FullCov = 0; E.Dist = [0 0 0]; E.NOrder = 2; E.NRep = 40; E.NGrid = 100; E.Bounds = [-1 3;-1 3;.05 2]; E.Drawskeep = 1;
 end
 

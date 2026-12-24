@@ -26,9 +26,13 @@ function test_gmxl_options(parts)
 %          of Results.bhat, like the starting values in Results_old.GMXL_d.b0.
 % 'count'  A parameter without curvature has no standard error but was estimated: it is
 %          counted in k, AIC and BIC, as in MXL (it was left out).
+% 'uneven' The number of available alternatives differs between the choice tasks of a
+%          respondent: the alternatives of different tasks were mixed without a message
+%          when their average number is an integer, otherwise the model stopped ("Size
+%          arguments must be real integers").
 % Part 'scale' also checks that the respondents do not share the draws of the scale
 % term (Draws = 5 with the layout 'respondent' removed the scale heterogeneity).
-if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths','count'}; end
+if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths','count','uneven'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -174,6 +178,23 @@ assert(r.stats(9) == n && abs(r.stats(5)-(2*n-2*r.LL)/E.NObs) < 1e-12,'GMXL: k i
 fprintf('GMXL_COUNT_PASS %d parameters, one of them without curvature: k = %d\n',n,r.stats(9));
 end
 
+%% Choice tasks with different numbers of alternatives
+function part_uneven()
+for v = {{struct('A',3,'uneven',1),0,0},{struct('A',4,'uneven',1),0,0},{struct('A',4,'uneven',1),1,0},{struct('A',4,'uneven',1,'missing',1,'NS',1,'byTask',1,'NM',1),0,.5}}
+    [opt,full,gamma] = v{1}{:}; [I,R,E,O,b] = choices(opt); E.FullCov = full; E.Gamma0 = gamma; E.Draws = 1; x = b;
+    if full, L = diag(b(4:6))+[0 0 0;.3 0 0;-.2 .25 0]; x = [b(1:3);L(tril(true(3)));b(7:end)]; end
+    if gamma > 0, x = [x;.3]; end %#ok<AGROW>
+    n = E.NAltMissInd; n(n == 0) = NaN; uneven = max(n,[],1) > min(n,[],1); average = E.NAltMiss(uneven);
+    err = standardNormals(E,4); LL = -sum(direct(I,E,x,err)); g = differences(I,E,x,err);
+    for numerical = 0:1
+        E.NumGrad = numerical; O.FinDiffType = 'central'; r = estimate(x,I,R,E,O,0); gap = max(abs(r.g(:)-g))/max(abs(g));
+        assert(any(uneven) && any(average == round(average)) == (opt.A == 4) && abs(r.LL-LL) < 1e-9*abs(LL) && abs(sum(r.LLdetailed)+LL) < 1e-9*abs(LL) && gap < 1e-5, ...
+            'GMXL, %d alternatives, some not available in some choice tasks, NumGrad %d: LL %.10f, direct %.10f, gradient differs by %.2g.',opt.A,numerical,r.LL,LL,gap);
+    end
+    fprintf('GMXL_UNEVEN_PASS %d alternatives, FullCov %d, Gamma0 %.1f: LL %.6f, gradient difference %.1e\n',opt.A,full,gamma,LL,gap);
+end
+end
+
 %% Common
 function g = differences(I,E,b,err)
 % Gradient of minus the log-likelihood by central differences of direct().
@@ -237,11 +258,12 @@ function [I,R,E,O,b] = choices(opt)
 % Simulated choices: two dummies and -cost, with a log-normal scale. Options:
 % NM, NS, NT columns of Xm, Xs, Xt; byTask = 1: Xs differs between the choice tasks;
 % T choice tasks; missing = 1: some choice tasks and some last alternatives are missing;
-% flip = 1: the cost enters with a plus sign.
-d = struct('NM',0,'NS',0,'NT',0,'byTask',0,'T',6,'missing',0,'flip',0);
+% flip = 1: the cost enters with a plus sign; A alternatives; uneven = 1: all but the first
+% two alternatives are missing in half of the choice tasks of some respondents.
+d = struct('NM',0,'NS',0,'NT',0,'byTask',0,'T',6,'missing',0,'flip',0,'A',3,'uneven',0);
 for k = fieldnames(d)', if ~isfield(opt,k{1}), opt.(k{1}) = d.(k{1}); end, end
-rng(3,'twister'); N = 50; T = opt.T; A = 3; K = 3;
-X = zeros(A,T,N,K); X(1:2,:,:,1:2) = randi([0 1],2,T,N,2); price = [1 2 4 6 8]/2; X(1:2,:,:,3) = -price(randi(5,2,T,N));
+rng(3,'twister'); N = 50; T = opt.T; A = opt.A; K = 3; Q = A-1;
+X = zeros(A,T,N,K); X(1:Q,:,:,1:2) = randi([0 1],Q,T,N,2); price = [1 2 4 6 8]/2; X(1:Q,:,:,3) = -price(randi(5,Q,T,N));
 m = [1.2;1;.6]; s = [.8;.6;.2]; Y = zeros(A,T,N); who = kron((1:N)',ones(A*T,1));
 Xm = randn(N,opt.NM); Xs = .5*randn(N,opt.NS); Xt = .5*randn(N,opt.NT); XsRows = Xs(who,:);
 if opt.byTask, XsRows = XsRows+kron(.5*randn(T*N,opt.NS),ones(A,1)); end
@@ -254,9 +276,10 @@ if opt.missing
     for n = 1:3:N, Y(:,2,n) = NaN; end                                            % a missing choice task
     for n = 2:4:N, Y(1,Y(A,:,n) == 1,n) = 1; Y(A,:,n) = NaN; end                  % the last alternative is missing
 end
+if opt.uneven, for n = 1:4:N, for t = 4:T, Y(1,t,n) = Y(1,t,n)+sum(Y(3:A,t,n)); Y(3:A,t,n) = NaN; end, end, end
 if opt.flip, X(:,:,:,3) = -X(:,:,:,3); end
 I = struct('Y',Y(:),'Xa',reshape(X,[],K)); E = struct('NP',N,'NCT',T,'NAlt',A,'NamesA',{{'x1';'x2';'-cost'}});
-if opt.missing, I.MissingInd = double(isnan(Y(:))); end
+if opt.missing || opt.uneven, I.MissingInd = double(isnan(Y(:))); end
 if opt.NM > 0, I.Xm = Xm(who,:); end
 if opt.NS > 0, I.Xs = XsRows; end
 if opt.NT > 0, I.Xt = Xt(who,:); end

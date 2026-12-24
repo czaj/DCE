@@ -640,7 +640,17 @@ else
     for n = 1:NP % switch parfor off for now and run Matlab in paralell processes instead
         YnanInd = ~isnan(INPUT.YY(:,n));
         XXa_n = XXa(:,:,n);
-        U = reshape(XXa_n(YnanInd,:)*b_gird(:,:,n),[NAltMiss(n),NCTMiss(n),NRep]);
+        NAltCT = sum(reshape(YnanInd,[NAlt,NCT]),1); % alternatives in each choice task
+        if any(NAltCT > 0 & NAltCT ~= max(NAltCT)) % not the same number: keep all rows of the answered tasks, without probability for the missing alternatives
+            answered = repelem(NAltCT(:) > 0,NAlt);
+            XXa_n(~YnanInd,:) = 0;
+            U = XXa_n(answered,:)*b_gird(:,:,n);
+            U(~YnanInd(answered),:) = -Inf;
+            U = reshape(U,[NAlt,NCTMiss(n),NRep]);
+            YnanInd = answered;
+        else
+            U = reshape(XXa_n(YnanInd,:)*b_gird(:,:,n),[NAltMiss(n),NCTMiss(n),NRep]);
+        end
         U = exp(U - max(U,[],1)); % rescale utility to avoid exploding
         U_sum = reshape(sum(U,1),[NCTMiss(n),NRep]);
         YYy_n = INPUT.YY(:,n)==1;
