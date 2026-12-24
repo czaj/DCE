@@ -10,7 +10,10 @@ function test_hlc_options(parts)
 %          whose first choice task is missing kept the old code and the indicator seemed to
 %          have more levels ("No starting values available", or another model if the number
 %          of parameters happened to fit). The likelihood does not depend on the coding.
-if nargin < 1, parts = {'missing','recode'}; end
+% 'namesc'  names of two or more class-membership covariates (EstimOpt.NamesC) given as a
+%          column stopped the model ("Dimensions of arrays being concatenated are not
+%          consistent"); a row worked. Both give the same names.
+if nargin < 1, parts = {'missing','recode','namesc'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -30,6 +33,19 @@ assert(abs(r.LL-LL) < 1e-9*abs(LL),'HLC with missing indicator values: LL %.10f,
 r = estimate(b,I,R,E,O,3);
 assert(isfinite(r.LL) && r.LL > LL && r.exitf >= 0,'HLC with missing indicator values does not improve on its starting values.');
 fprintf('HLC_MISSING_INDICATORS_PASS LL %.6f at the starting values\n',LL);
+end
+
+%% Names of the class-membership covariates
+function part_namesc()
+[I,E,b] = choices(); rng(12,'twister'); I.Xc = repelem(randn(E.NP,2),E.NAlt*E.NCT,1);
+b = [b(1:7);0;0;b(8:end)]; names = {'age';'income'};
+for shape = 1:2
+    F = E; F.NamesC = names; if shape == 2, F.NamesC = names'; end
+    [J,R,F,O] = prepare(I,F);
+    r = estimate(b,J,R,F,O,0);
+    assert(isequal(r.EstimOpt.NamesC,{'Cons';'age';'income';'LV 1'}),'HLC, NamesC as a %d x %d cell: the names of the class-membership parameters are wrong.',size(F.NamesC));
+end
+fprintf('HLC_NAMESC_PASS\n');
 end
 
 %% An MNL indicator that is not coded from 1, with missing choice tasks

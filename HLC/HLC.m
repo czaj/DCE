@@ -419,7 +419,7 @@ if EstimOpt.NVarC > 1
     if isfield(EstimOpt,'NamesC') == 0 || isempty(EstimOpt.NamesC)|| length(EstimOpt.NamesC) ~= (EstimOpt.NVarC-1)
         EstimOpt.NamesC = (1:EstimOpt.NVarC-1)';
         EstimOpt.NamesC = cellstr(num2str(EstimOpt.NamesC));
-    elseif size(EstimOpt.NamesC,1) ~= EstimOpt.NVarC
+    elseif size(EstimOpt.NamesC,1) ~= EstimOpt.NVarC - 1 % NVarC counts the constant, NamesC does not
         EstimOpt.NamesC = EstimOpt.NamesC';
     end
     EstimOpt.NamesC = [{'Cons'};EstimOpt.NamesC];
