@@ -9,7 +9,11 @@ function test_hybrid_options_checked(parts)
 % 'start'      HMXL with FullCov = 0, Results.HMNL but no Results.MXL_d and no b0 says
 %              that starting values are missing. Before the fix it stopped with
 %              "Unrecognized function or variable 'b0'".
-if nargin < 1 || isempty(parts), parts = {'dist','start'}; end
+% 'firsteval'  An error in the first likelihood evaluation (here an invalid
+%              EstimOpt.HybridBlockSize) is an error of HMNL and HMXL. Before the fix
+%              they printed a warning and returned the starting values as bhat with
+%              exitf = -999, so a batch script went on.
+if nargin < 1 || isempty(parts), parts = {'dist','start','firsteval'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 
@@ -49,6 +53,20 @@ if ismember('start',parts)
     fprintf('HMXL_MISSING_START_PASS\n');
 end
 
+if ismember('firsteval',parts)
+    for m = {'HMNL','HMXL'}
+        F = hybrid_public_fixture(m{1});
+        id = ''; r = [];
+        try
+            r = run(F,1,'HybridBlockSize',2.5);
+        catch ex
+            id = ex.identifier;
+        end
+        assert(isempty(r) && strcmp(id,'DCE:Hybrid:BlockSize'),'%s with an invalid HybridBlockSize: expected the error DCE:Hybrid:BlockSize, got "%s" (returned: %d).',...
+            m{1},id,~isempty(r));
+        fprintf('HYBRID_FIRST_EVALUATION_ERROR_PASS %s\n',m{1});
+    end
+end
 end
 
 function r = run(F,iterations,varargin)

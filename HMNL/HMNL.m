@@ -1150,6 +1150,9 @@ try
     end
 catch ME
     if strcmp(ME.identifier,'HMNL:NonFiniteStart'), rethrow(ME); end
+    if ~(isstruct(HMNL_OPT_STATE) && isfield(HMNL_OPT_STATE,'best_B') && ~isempty(HMNL_OPT_STATE.best_B))
+        rethrow(ME); % no finite evaluation before the error: nothing was estimated, the starting values are not a result
+    end
     Results.OptimizationError = ME;
     Results.exitf = -999;
     Results.output.message = ME.message;
