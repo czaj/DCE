@@ -32,7 +32,9 @@ function test_mxl_options(parts)
 % 'undefined'   RealMin = 1 gives no value to an undefined probability.
 % 'toolbox'     the likelihood without the Parallel Computing Toolbox on the path.
 % 'logarithm'   Scores = 1 with a Box-Cox parameter of 0.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm'}; end
+% 'refit'       fixed importance sampling after unscrambled Sobol draws (Draws = 5), whose common
+%               points gave a wrong optimum or an error of the optimizer.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -226,6 +228,19 @@ r = estimate(D,F,b); D.Xa(:,1) = log(D.Xa(:,1)); a = estimate(D,struct('Dist',[0
 assert(max(abs(r.Scores-a.Scores),[],'all') < 1e-12,'MXL: scores with a Box-Cox parameter of 0 differ from those with the logarithm of the attribute.');
 fprintf('MXL_LOGARITHM_SCORES_PASS\n');
 end
+
+function part_refit()
+s = RandStream('mt19937ar','Seed',77); N = 120; X = randn(s,3,6,N,3); X(:,:,:,3) = -abs(randn(s,3,6,N))-.2; b = [.8;-.5;0]+[.6;.5;0].*randn(s,3,N); b(3,:) = exp(-.2+.4*randn(s,1,N)); D.Y = zeros(3,6,N);
+for n = 1:N, v = reshape(X(:,:,n,:),18,3)*b(:,n); [~,k] = max(reshape(v,3,6)-log(-log(rand(s,3,6))),[],1); D.Y(sub2ind([3 6 N],k,1:6,n*ones(1,6))) = 1; end
+D.Y = D.Y(:); D.Xa = reshape(X,[],3); F = struct('Dist',[0 0 1],'ImportanceSampling','fixed','HessEstFix',5,'Draws',5);
+for c = {'global',512;'respondent',64}'
+    F.SobolLayout = c{1}; F.NRep = c{2}; F.ISNRep = c{2}; r = estimate(D,F,[.8;-.5;-.2;.6;.5;.4]);
+    assert(r.IS.success && abs(r.IS.LL-r.LL) < 5,'MXL, fixed refit after Draws = 5, SobolLayout %s, %d draws: success %d, LL %.2f (ordinary draws %.2f).',c{1},c{2},r.IS.success,field(r.IS,'LL'),r.LL);
+    fprintf('MXL_FIXED_REFIT_PASS SobolLayout %s, %d draws: LL %.3f and SDs %s, refit %.3f and %s\n',c{1},c{2},r.LL,mat2str(abs(r.bhat(4:6))',3),r.IS.LL,mat2str(r.IS.bhat(4:6)',3));
+end
+end
+
+function v = field(s,name), v = NaN; if isfield(s,name), v = s.(name); end, end
 
 function gap = se(a,b)
 free = isfinite(b.std); gap = max(abs(a.std(free)./b.std(free)-1));

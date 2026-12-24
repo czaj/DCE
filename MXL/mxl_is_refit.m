@@ -28,7 +28,10 @@ fit.Seed = E.ISSeed;
 fit.RefreshSeed = mod(double(E.ISSeed)+97531,2^32);
 fit.NRep = E.ISNRep;
 fixed = strcmp(fit.Method,'fixed');
-if fixed && ~(E.ISNRep==E.NRep && E.ISSeed==E.Seed1)
+if fixed && (E.Draws==5 || any(abs(err)>8,'all') || ~(E.ISNRep==E.NRep && E.ISSeed==E.Seed1))
+    % Not the pilot's points if they are the same for all respondents (unscrambled Sobol) or
+    % include an end of the unit interval, 8.2 standard deviations away: the refitted density
+    % could concentrate on them, and the criterion would grow without a better model.
     err = sobolNormals(E,fit.Seed);
 end
 [Z,logQ] = populationDraws(mu,raw,err,E.NP);
@@ -53,7 +56,11 @@ for k = 1:rounds
     if ~isfinite(startValue) || any(~isfinite(startScore))
         error('MXL:ISFit','Nonfinite initial criterion or score in IS round %d.',k);
     end
-    [x,~,flag,output] = fminunc(objective,x,options);
+    try
+        [x,~,flag,output] = fminunc(objective,x,options);
+    catch ME % MXL keeps the pilot for errors with this identifier
+        error('MXL:ISFit','The optimizer stopped with an error in IS round %d: %s',k,ME.message);
+    end
     if flag <= 0 || any(~isfinite(x))
         error('MXL:ISFit','IS round %d stopped with exit flag %d.',k,flag);
     end
@@ -68,6 +75,10 @@ for k = 1:rounds
 end
 
 [~,g,J,~,nll] = objective(x);
+if any(nll < -.5)
+    error('MXL:ISFit',['The refitted choice probability of %d respondent(s) is above 1 (largest: exp(%.3g)): the draws do not cover the refitted distribution. ' ...
+        'Use more draws (EstimOpt.ISNRep) or another EstimOpt.ISSeed.'],sum(nll < -.5),-min(nll));
+end
 H = hessianFromGradient(@(t) gradientAt(objective,t),x);
 % Transform derivatives from log-SDs to the public (means, positive SDs) coordinates.
 npar = numel(x);
