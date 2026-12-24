@@ -963,7 +963,7 @@ if EstimOpt.NoOutput == 0
 
         Results.Dist = EstimOpt.Dist;
 
-        Results.R_out = genOutput(EstimOpt, Results, Head, Tail, Names, Template1, Template2, Heads, ST, 'lml', Statistics);
+        [Results.R_out,Results.OutputFile,Results.OutputLog] = genOutput(EstimOpt, Results, Head, Tail, Names, Template1, Template2, Heads, ST, 'lml', Statistics);
     end
 else
     Results.LL = -LL;

@@ -2022,7 +2022,7 @@ end
 
 
 if EstimOpt.Display~=0
-    Results.R_out = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);
+    [Results.R_out,Results.OutputFile,Results.OutputLog] = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);
 end
 if useIS
     try
@@ -2044,7 +2044,7 @@ if useIS
         if isfield(EstimOpt,'OutputFilePrefix') && ~isempty(EstimOpt.OutputFilePrefix)
             EstimOpt.OutputFilePrefix = ['IS_' char(EstimOpt.OutputFilePrefix)];
         end
-        [fit.R_out,fit.OutputFile] = genOutput(EstimOpt,fit,Head,[isTail;isDiagnostics],Names,Template1,Template2,Heads,ST);
+        [fit.R_out,fit.OutputFile,fit.OutputLog] = genOutput(EstimOpt,fit,Head,[isTail;isDiagnostics],Names,Template1,Template2,Heads,ST);
     end
     Results.IS = fit;
 end

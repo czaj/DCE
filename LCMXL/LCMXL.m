@@ -1021,7 +1021,7 @@ end
 
 if EstimOpt.Display ~= 0
     Results.Dist = transpose(EstimOpt.Dist);
-    Results.R_out = genOutput_LCMXL(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);
+    [Results.R_out,Results.OutputFile,Results.OutputLog] = genOutput_LCMXL(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);
 end
 
 

@@ -1109,7 +1109,7 @@ end
 
 if EstimOpt.Display ~= 0
     Results.Dist = zeros(size(INPUT.Xa,2),1);
-    Results.R_out = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST,'MIMIC');
+    [Results.R_out,Results.OutputFile,Results.OutputLog] = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST,'MIMIC');
 end
 
 end
