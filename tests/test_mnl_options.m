@@ -11,7 +11,9 @@ function test_mnl_options(parts)
 % 'robust'      RobustStd = 1 with a numerical gradient. Before, standard errors of the order of 1e7.
 % 'held'        ExpB with BActive = 0 or ConstVarActive = 1: the parameter stays at its starting value
 %               (before, it was estimated); a negative regression coefficient gives a real start.
-if nargin < 1, parts = {'underflow','optimizer','robust','held'}; end
+% 'wtp'         Results.WTP has the non-monetary attributes also with Xm and Xs. Before, the cost and
+%               the interactions as well, without the last parameters.
+if nargin < 1, parts = {'underflow','optimizer','robust','held','wtp'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -54,6 +56,13 @@ assert(abs(d.bhat(3)-.3) < 1e-10 && abs(d.LL-a.LL) < 1e-5,'MNL, ExpB with ConstV
 D.Xa(:,3) = -D.Xa(:,3); r = estimate(D,struct('ExpB',[0 0 1 0],'HessEstFix',5)); % negative coefficient of attribute 3
 assert(isreal(r.b0_old) && r.b0_old(3) == 1 && isreal(r.bhat),'MNL, ExpB: starting value %s for a negative regression coefficient.',num2str(r.b0_old(3)));
 fprintf('MNL_EXPB_HELD_PASS held at %.2f, LL %.4f\n',c.bhat(3),c.LL);
+end
+
+function part_wtp()
+D = choices(51,150); s = RandStream('mt19937ar','Seed',5); D.Xs = repelem(randn(s,150,1)/3,18); D.Xm = repelem(double(rand(s,150,1) > .5),18);
+r = estimate(D,struct('WTP_space',1)); z = norminv(.975); want = [r.bhat(1:3),r.std(1:3),r.bhat(1:3)-z*r.std(1:3),r.bhat(1:3)+z*r.std(1:3)];
+assert(isequal(size(r.WTP),[3 4]) && max(abs(r.WTP-want),[],'all') < 1e-12,'Results.WTP: %s.',mat2str(r.WTP,3));
+fprintf('MNL_WTP_PASS %d rows for %d parameters\n',size(r.WTP,1),numel(r.bhat));
 end
 
 function D = choices(seed,N)

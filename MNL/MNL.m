@@ -658,8 +658,9 @@ if isfield(Results_old,'MNL0') && isfield(Results_old.MNL0,'LL')
     Results.stats = [Results.LL;Results_old.MNL0.LL;1-Results.LL/Results_old.MNL0.LL;R2;((2*EstimOpt.Params - 2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.Params - 2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.Params];
 end
 
-if EstimOpt.WTP_space ~= 0
-    Results.WTP = [Results.bhat(1:end-EstimOpt.WTP_space) Results.std(1:end-EstimOpt.WTP_space) Results.bhat(1:end-EstimOpt.WTP_space)-norminv(0.975,0,1)*Results.std(1:end-EstimOpt.WTP_space) Results.bhat(1:end-EstimOpt.WTP_space)+norminv(0.975,0,1)*Results.std(1:end-EstimOpt.WTP_space)];
+if EstimOpt.WTP_space ~= 0 % one row for each non-monetary attribute; bhat goes on with the cost and the parameters of Xm, Xs and NLTVariables
+    WTPIdx = 1:EstimOpt.NVarA-EstimOpt.WTP_space;
+    Results.WTP = [Results.bhat(WTPIdx) Results.std(WTPIdx) Results.bhat(WTPIdx)-norminv(0.975,0,1)*Results.std(WTPIdx) Results.bhat(WTPIdx)+norminv(0.975,0,1)*Results.std(WTPIdx)];
 end
 
 Results.INPUT = INPUT;
