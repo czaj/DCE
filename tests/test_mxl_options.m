@@ -18,7 +18,9 @@ function test_mxl_options(parts)
 % 'moments'     EffectiveMoments = 1 with covariates of means: standard errors of their effects near
 %               the delta method. Before, without the uncertainty of the effect itself, and NaN for
 %               the lognormal coefficients with two covariates.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments'}; end
+% 'scale'       gradient with Xs that differ between the alternatives of a task, for Dist 4 and 9 and
+%               transformed variables. Before, it used the Xs of the first alternative.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -111,6 +113,24 @@ function v = lognormalEffect(b,m,full)
 % Effect of covariate m on the mean of the lognormal third coefficient.
 if full, L = zeros(3); L(tril(true(3))) = b(4:9); s2 = sum(L(3,:).^2); c = b(9+3*(m-1)+3); else, s2 = b(6)^2; c = b(6+3*(m-1)+3); end
 v = exp(b(3)+c+s2/2)-exp(b(3)+s2/2);
+end
+
+function part_scale()
+s = RandStream('mt19937ar','Seed',9); worst = 0; count = 0;
+for missing = 0:1, for full = 0:1
+    D = choices(5,30); n = numel(D.Y); D.Xs = [randn(s,n,1),repelem(randn(s,n/3,1),3)]/3; D.Xa(:,1) = abs(D.Xa(:,1))+.2;
+    if missing, D.MissingInd = zeros(n,1); t = reshape(1:n,3,[]); D.MissingInd(t(:,2:7:end)) = 1; for k = 4:7:n/3, j = find(D.Y(t(:,k)) == 0,1); D.MissingInd(t(j,k)) = 1; end, end
+    for c = {struct('Dist',[4 0 0]),struct('Dist',[9 0 1],'WTP_space',1),struct('Dist',[0 0 1],'NLTVariables',1,'NLTType',1),struct('Dist',[0 0 1],'NLTVariables',1,'NLTType',2,'WTP_space',1,'Xm',1),struct('Dist',[0 0 0],'NLTVariables',1,'NLTType',2,'Xm',1)}
+        F = c{1}; I = D; nm = 0; if isfield(F,'Xm'), I.Xm = repelem(randn(s,n/3,1),3); F = rmfield(F,'Xm'); nm = 1; end
+        F.FullCov = full; F.MaxIter = 0; F.Drawskeep = 1; F.HessEstFix = 1; m = [.3;.5;-.4]; if F.Dist(1) == 9, m(1) = -1; end
+        v = [.5;.6;.4]; if full, v = [.5;.1;-.1;.6;.2;.4]; end, b = [m;v;.1*ones(3*nm,1);.4;-.3;.8*ones(isfield(F,'NLTType'),1)];
+        r = estimate(I,F,b); f = likelihood(r); [~,g] = f(b); J = zeros(size(g));
+        for k = 1:numel(b), e = zeros(size(b)); e(k) = 1e-5; J(:,k) = (f(b+e)-f(b-e))/2e-5; end
+        gap = max(abs(g-J),[],'all')/max(1,max(abs(J),[],'all')); worst = max(worst,gap); count = count+1; [~,k] = max(max(abs(g-J),[],1));
+        assert(gap < 1e-6,'MXL, Xs by alternative, Dist %s, %d transformed, FullCov %d, missing %d, Xm %d: gradient of parameter %d is %.6g, finite differences %.6g.',mat2str(F.Dist),isfield(F,'NLTType'),full,missing,nm,k,sum(g(:,k)),sum(J(:,k)));
+    end
+end, end
+fprintf('MXL_SCALE_GRADIENT_PASS %d cases: %.1e\n',count,worst);
 end
 
 function gap = se(a,b)

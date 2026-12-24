@@ -688,9 +688,11 @@ if nargout == 1 % function value only
     
 elseif nargout == 2 %% function value + gradient
    
+    XsByAlt = false; % true if Xs differ between the available alternatives of a choice task
     if NVarS > 0
-        Xs_sliced = reshape(Xs,[NAlt*NCT,NP,NVarS]);
-        Xs_sliced = permute(Xs_sliced(1:NAlt:end,:,:),[1,3,2]); % NCT x NVarS x NP
+        Xs_rows = permute(reshape(Xs,[NAlt*NCT,NP,NVarS]),[1,3,2]); % NAlt*NCT x NVarS x NP
+        Xs_sliced = Xs_rows(1:NAlt:end,:,:); % NCT x NVarS x NP
+        XsByAlt = any(Xs_rows ~= repelem(Xs_sliced,NAlt,1) & reshape(~isnan(YY),[NAlt*NCT,1,NP]),'all');
     else
         Xs_sliced = reshape(Xs,[NAlt*NCT,NP,0]);
         Xs_sliced = permute(Xs_sliced,[1,3,2]);
@@ -892,6 +894,14 @@ elseif nargout == 2 %% function value + gradient
                     XXtt = XXt(:,:,n).*b_mtx_n(:,NLTVariables,:); % NAlt*NCT x NVarNLT x NRep
                     F3sum = mxl_task_gradient(XXtt,U_prob,YYy_n,TaskSize,NRep); % NVarNLT x NRep
                 end
+            end
+            if XsByAlt % the utility of each alternative times its own Xs, not the Xs of the first alternative
+                if mCT == 0
+                    Ub = reshape(XXa_n*b_mtx_n,[NAlt*NCT,1,NRep]);
+                else
+                    Ub = sum(XXa_n.*b_mtx_n,2);
+                end
+                FScale = mxl_task_gradient(Ub.*Xs_rows(:,:,n),U_prob,YYy_n,NAlt*ones(NCT,1),NRep); % NVarS x NRep
             end
             
             if any(otherDist) % derivatives of the coefficients that are not normal or lognormal
@@ -1190,6 +1200,14 @@ elseif nargout == 2 %% function value + gradient
                     sumF2_m = mxl_task_gradient(pX_m,U_prob,YYy_n(YnanInd),NAltMissInd_n,NRep);
                     sumFsqueezed_m = reshape(cat(1,reshape(sumF1_m,[NVarA-WTP_space,NVarM,NRep]),reshape(sumF2_m,[WTP_space,NVarM,NRep])),[NVarA*NVarM,NRep]);
                 end
+            end
+            if XsByAlt % the utility of each alternative times its own Xs, not the Xs of the first alternative
+                if mCT == 0
+                    Ub = reshape(XXa_n(YnanInd,:)*b_mtx_n,[sum(YnanInd),1,NRep]);
+                else
+                    Ub = sum(XXa_n(YnanInd,:).*b_mtx_n(YnanInd,:,:),2);
+                end
+                FScale = mxl_task_gradient(Ub.*Xs_rows(YnanInd,:,n),U_prob,YYy_n(YnanInd),NAltMissInd(MissingCT(:,n) == 0,n),NRep); % NVarS x NRep
             end
             
             if any(otherDist) % derivatives of the coefficients that are not normal or lognormal
