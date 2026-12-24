@@ -607,6 +607,7 @@ if isfield(Results_old,'MIMIC') && isfield(Results_old.MIMIC,'b0') % starting va
         disp('Using provided MIMIC starting values')
     end
 end
+b0User = exist('b0','var') == 1; % starting values given by the user
 if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && size(B_backup,1) == EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut
     b0 = B_backup(:);
     disp('Using the starting values from Backup')
@@ -673,6 +674,9 @@ if isfield(EstimOpt,'StrMatrix') && ~isempty(EstimOpt.StrMatrix) % as in HMNL an
     elseif size(EstimOpt.StrMatrix,1) ~= EstimOpt.NLatent || (size(EstimOpt.StrMatrix,2) ~= 1 && size(EstimOpt.StrMatrix,2) ~= EstimOpt.NVarStr) % a matrix of ones of the right size restricts nothing
         error('Structural variables matrix (EstimOpt.StrMatrix) erroneously defined')
     end
+end
+if ~b0User
+    b0 = hybrid_excluded_start('MIMIC',EstimOpt,b0);
 end
 
 if EstimOpt.ConstVarActive == 1

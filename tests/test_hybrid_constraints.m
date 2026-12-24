@@ -19,10 +19,17 @@ function test_hybrid_constraints(parts)
 %    matrix of a wrong size without a message, estimating the unrestricted model.
 %    With BActive = [] (no restriction, as for LVMatrix) all three stopped with "Wrong
 %    length of EstimOpt.BActive".
+% 5. Without starting values from the user the interactions that LVMatrix leaves out
+%    and the structural covariates that StrMatrix leaves out are held at zero. Before
+%    the fix they were held at whatever the starting values found by the model were:
+%    after an unrestricted estimation (global B_backup) at its estimates, so that the
+%    "restricted" model was the unrestricted one, with the same log-likelihood; after
+%    MIMIC at the coefficients of the auxiliary MNL. Starting values given by the user
+%    (Results.<model>.b0) hold as before.
 %
 %   test_hybrid_constraints            all parts
-%   test_hybrid_constraints('shapes')  one part: 'offsets' (1-3) or 'shapes' (4)
-if nargin < 1 || isempty(parts), parts = {'offsets','shapes'}; end
+%   test_hybrid_constraints('shapes')  one part: 'offsets' (1-3), 'shapes' (4), 'start' (5)
+if nargin < 1 || isempty(parts), parts = {'offsets','shapes','start'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 if ismember('offsets',parts)
@@ -66,6 +73,28 @@ if ismember('shapes',parts)
         assert(isequal(held(:)',F.index.bstr(2)),'%s: StrMatrix = [1 0] with BActive = [] holds parameter(s) %s, expected %d.',m{1},mat2str(held(:)'),F.index.bstr(2));
         fprintf('HYBRID_STRMATRIX_SHAPES_PASS %s\n',m{1});
     end
+end
+
+if ismember('start',parts)
+    cases = {{'MIMIC'},{'HMNL'},{'HMXL','FullCov',0},{'HMXL','FullCov',1},{'HMXL','FullCov',2},{'HMXL','FullCov',2,'NS',1,'ScaleLV',1}};
+    for k = 1:numel(cases)
+        F = hybrid_public_fixture(cases{k}{:}); label = strjoin(cellfun(@num2str,cases{k},'UniformOutput',false),' ');
+        r = run(F,1,'StrMatrix',[1 0],'start','backup'); held = F.index.bstr(2);
+        if ~strcmp(F.model,'MIMIC')
+            s = run(F,1,'LVMatrix',[0;1;1],'start','backup');
+            assert(s.b0_old(F.index.bl(1)) == 0 && s.bhat(F.index.bl(1)) == 0 && isequal(s.b0_old([1:F.index.bl(1)-1,F.index.bl(1)+1:end]),F.b0([1:F.index.bl(1)-1,F.index.bl(1)+1:end])),...
+                '%s: the interaction left out by LVMatrix starts at %.4f and ends at %.4f after an unrestricted estimation.',label,s.b0_old(F.index.bl(1)),s.bhat(F.index.bl(1)));
+        end
+        assert(r.b0_old(held) == 0 && r.bhat(held) == 0 && isequal(r.b0_old([1:held-1,held+1:end]),F.b0([1:held-1,held+1:end])),...
+            '%s: the structural covariate left out by StrMatrix starts at %.4f and ends at %.4f after an unrestricted estimation.',label,r.b0_old(held),r.bhat(held));
+        fprintf('HYBRID_EXCLUDED_AT_ZERO_PASS %s\n',label);
+    end
+    F = hybrid_public_fixture('HMNL'); G = hybrid_public_fixture('MIMIC');
+    r = run(F,1,'LVMatrix',[0;1;1],'StrMatrix',[1 0],'start',struct('MIMIC',struct('bhat',G.b0)));
+    held = [F.index.bl(1),F.index.bstr(2)];
+    assert(isequal(find(r.EstimOpt.BActive == 0),held) && all(r.b0_old(held) == 0) && all(r.bhat(held) == 0) && all(r.b0_old(setdiff(1:numel(F.b0),held)) ~= 0),...
+        'HMNL from MIMIC results: the parameters left out start at %s.',mat2str(r.b0_old(held)',4));
+    fprintf('HYBRID_EXCLUDED_AT_ZERO_PASS HMNL from MIMIC results\n');
 end
 end
 

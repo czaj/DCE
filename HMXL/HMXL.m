@@ -750,6 +750,7 @@ else
 end
 
 %% Starting values
+b0User = false; % starting values given by the user
 if EstimOpt.FullCov == 0
     if isfield(Results_old,'HMXL_d') && isfield(Results_old.HMXL_d,'b0') % starting values provided
         Results_old.HMXL_d.b0_old = Results_old.HMXL_d.b0(:);
@@ -759,6 +760,7 @@ if EstimOpt.FullCov == 0
             Results_old.HMXL_d = rmfield(Results_old.HMXL_d,'b0_old');
         else
             b0 = Results_old.HMXL_d.b0_old(:);
+            b0User = true;
             disp('Using provided HMXL_d starting values')
         end
     end
@@ -806,6 +808,7 @@ elseif EstimOpt.FullCov == 1
             Results_old.HMXL = rmfield(Results_old.HMXL,'b0_old');
         else
             b0 = Results_old.HMXL.b0_old(:);
+            b0User = true;
             disp('Using provided HMXL starting values')
         end
     end
@@ -840,6 +843,7 @@ elseif EstimOpt.FullCov == 2 % allowing for correlation between random terms and
             Results_old.HMXL_e = rmfield(Results_old.HMXL_e,'b0_old');
         else
             b0 = Results_old.HMXL_e.b0_old(:);
+            b0User = true;
             disp('Using provided HMXL_e starting values')
         end
     end
@@ -927,6 +931,9 @@ if isfield(EstimOpt,'LVMatrix') && ~isempty(EstimOpt.LVMatrix)
         EstimOpt.BActive = ones(1,length(b0));
     end
     EstimOpt.BActive(hybrid_lv_indices('HMXL',EstimOpt)) = EstimOpt.LVMatrix(:);
+end
+if ~b0User
+    b0 = hybrid_excluded_start('HMXL',EstimOpt,b0);
 end
 
 if EstimOpt.ConstVarActive == 1
