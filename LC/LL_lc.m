@@ -125,13 +125,13 @@ if nargout == 2 % function value + gradient
             pXX = reshape(pX,[NAlt,NCT*NP,WTP_space,NClass]);
             Xhat2 = reshape(sum(U_probs.*pXX,1),[NCT*NP,WTP_space,NClass]); % NCT*CP x WTP_space x NClass
             F2 = reshape(pX(YY(:,1:NCT*NP) == 1,:,:)-Xhat2,[NCT,NP,WTP_space*NClass]);
-            probs_x = reshape(probs_x(:,ones(WTP_space,1),:),[NP,WTP_space*NClass]);
             if NVarS > 0
                 bss = reshape(Bclass(NVarA-WTP_space+1:end,:),[1,1,WTP_space*NClass]);
                 gs = sum(reshape(F2.*bss,[NCT,NP,WTP_space,NClass]),3); % NCT x NP x 1 x NClass
-                gs = gs.*reshape(Xs(1:NAlt:end,:,:),[NCT,NP,NVarS,NClass]);
-                gs = reshape(sum(gs,1),[NP,NVarS,NClass]).*probs_x;
-            end            
+                gs = gs.*reshape(Xs(1:NAlt:end,:,ones(NClass,1)),[NCT,NP,NVarS,NClass]);
+                gs = reshape(sum(gs,1),[NP,NVarS,NClass]).*probs_x; % probs_x is still NP x 1 x NClass here
+            end
+            probs_x = reshape(probs_x(:,ones(WTP_space,1),:),[NP,WTP_space*NClass]);
             g12 = squeeze(sum(F2,1)).*probs_x;
         end        
         g1 = zeros(NP,NVarA,NClass);
