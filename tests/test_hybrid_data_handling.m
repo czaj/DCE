@@ -36,6 +36,12 @@ function test_hybrid_data_handling(parts)
 %               as they are, as the printed message says. Before the fix the vector was
 %               used after the message: an indexing error, or some of the covariates
 %               standardised.
+% 'nolatent'    With one latent variable an indicator that it does not enter (a zero in
+%               EstimOpt.MeaMatrix) adds its own log-likelihood to that of the model
+%               without it, for every measurement type, with and without covariates.
+%               Before the fix some types stopped with "Arrays have incompatible sizes" (OLS
+%               and counts without covariates, ordered probit with one covariate), since
+%               the block likelihoods of October 2026.
 % 'messages'    The output says for how many respondents an indicator is missing, and which
 %               structural covariate or covariate of the measurement equations has NaN
 %               or Inf (then the model stops). Before the fix nothing was said about the
@@ -44,7 +50,7 @@ function test_hybrid_data_handling(parts)
 %
 %   test_hybrid_data_handling          all parts
 %   test_hybrid_data_handling('null')  one part (or a cell array of parts)
-if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','normsize','messages'}; end
+if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','normsize','nolatent','messages'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 models = {'MIMIC','HMNL','HMXL'};
@@ -145,6 +151,37 @@ if ismember('normsize',parts)
             assert(isequal(r.INPUT.Xstr,F.raw.Xstr) && isequal(r.INPUT.Xmea_exp,F.raw.Xexp),'%s: covariates changed although the length of StrNorm and MeaExpNorm is wrong.',m{1});
         end
         fprintf('HYBRID_NORMALISATION_LENGTH_PASS %s\n',m{1});
+    end
+end
+
+if ismember('nolatent',parts)
+    for m = models
+        for q = 0:1
+            G = hybrid_public_fixture(m{1},'mea',[0 2],'Q',q); s = run(G,0);
+            for type = 0:4
+                if ~strcmp(m{1},'MIMIC') && type ~= 2*q, continue, end % the same likelihood code: all types once, in MIMIC
+                F = hybrid_public_fixture(m{1},'mea',[0 2 type],'Q',q);
+                block = F.b0(numel(G.b0)+1:end); y = F.raw.Ymea(:,3);
+                z = zeros(numel(y),1); if q, x = F.raw.Xexp; z = (x-mean(x))/std(x); end
+                switch type % loadings of the third indicator, its log-likelihood without a latent variable
+                    case 0, loading = 2; b = block([1 3:end]); f = normpdf(y,b(1)+z*sum(b(1+(1:q))),exp(b(end)));
+                    case 1
+                        loading = [2 4+q]; b = block; b(loading) = []; u = [zeros(size(z)),b(1)+z*sum(b(1+(1:q))),b(2+q)+z*sum(b(2+q+(1:q)))];
+                        p = exp(u)./sum(exp(u),2); f = p(sub2ind(size(p),(1:numel(y))',y));
+                    case 2
+                        loading = 1; b = block(2:end); alpha = [-Inf;cumsum([b(1+q);exp(b(2+q:end))]);Inf]; fit = z*sum(b(1:q));
+                        f = normcdf(alpha(y+1)-fit)-normcdf(alpha(y)-fit);
+                    case {3,4}
+                        loading = 2; b = block([1 3:end]); mu = exp(b(1)+z*sum(b(1+(1:q)))); f = poisspdf(y,mu);
+                        if type == 4, theta = exp(b(end)); f = nbinpdf(y,theta,theta./(theta+mu)); end
+                end
+                F.b0(numel(G.b0)+loading) = [];
+                r = run(F,0,'MeaMatrix',[1 1 0]);
+                assert(abs(r.LL-s.LL-sum(log(f))) < 1e-8*abs(r.LL) && all(isfinite(r.g)),...
+                    '%s, third indicator of type %d without a latent variable, %d covariate(s): it adds %.8f to the log-likelihood, expected %.8f.',m{1},type,q,r.LL-s.LL,sum(log(f)));
+            end
+        end
+        fprintf('HYBRID_INDICATOR_WITHOUT_LATENT_PASS %s\n',m{1});
     end
 end
 

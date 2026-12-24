@@ -61,7 +61,7 @@ for i = 1:size(d.Ymea,2)
                     pl.*(category > j))./denom*increments(j);
                 if j > 1 && abs(threshold(j)) >= o.MaxExp, score(P+j,:,:) = 0; end
             end
-            dl = beta(1:numel(latent)).*df;
+            dl = reshape(beta(1:numel(latent)),[],1).*df; % a column also when no latent variable enters and beta is a scalar
         end
     else
         inflated = ismember(type,[5 6]); negativeBinomial = ismember(type,[4 6]);
@@ -106,10 +106,10 @@ for i = 1:size(d.Ymea,2)
         if need
             score = zeros(nb,R,N,'like',LV);
             score(inflated*P+(1:P),:,:) = X.*df;
-            dl = beta(2:1+numel(latent)).*df;
+            dl = reshape(beta(2:1+numel(latent)),[],1).*df;
             if inflated
                 score(1:P,:,:) = X.*dz;
-                dl = dl+zi(2:1+numel(latent)).*dz;
+                dl = dl+reshape(zi(2:1+numel(latent)),[],1).*dz;
             end
             if type == 0 || negativeBinomial, score(end,:,:) = extra; end
         end
