@@ -680,10 +680,10 @@ if EstimOpt.NoOutput == 0
     if EstimOpt.HessEstFix == 0 % this will fail if there is no gradient available!
         try
             [Results.LLdetailed,Results.jacobian] = LLfun2(Results.bhat);
+            Results.jacobian = Results.jacobian.*INPUT.W; % weighted once, like the jacobian of HessEstFix = 1
         catch % theErrorInfo
             Results.LLdetailed = LLfun2(Results.bhat);
-            Results.jacobian = numdiff(@(B) INPUT.W.*LLfun2(B),Results.LLdetailed,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
-            Results.jacobian = Results.jacobian.*INPUT.W(:,ones(1,size(Results.jacobian,2)));
+            Results.jacobian = numdiff(@(B) INPUT.W.*LLfun2(B),INPUT.W.*Results.LLdetailed,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
         end
     elseif EstimOpt.HessEstFix == 1
         if isequal(OptimOpt.GradObj,'on') && EstimOpt.NumGrad == 0
@@ -691,8 +691,8 @@ if EstimOpt.NoOutput == 0
             Results.jacobian = Results.jacobian.*INPUT.W(:,ones(1,size(Results.jacobian,2)));
         else
             Results.LLdetailed = LLfun2(Results.bhat);
-            Results.jacobian = numdiff(@(B) INPUT.W.*LLfun2(B),Results.LLdetailed,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
-            Results.jacobian = Results.jacobian.*INPUT.W(:,ones(1,size(Results.jacobian,2)));
+            % the function differentiated is weighted: so is its value at bhat, and the result is not weighted again
+            Results.jacobian = numdiff(@(B) INPUT.W.*LLfun2(B),INPUT.W.*Results.LLdetailed,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
         end
     elseif EstimOpt.HessEstFix == 2
         [Results.LLdetailed] = LLfun2(Results.bhat);
