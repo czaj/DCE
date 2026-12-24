@@ -408,9 +408,10 @@ if ~(isfield(EstimOpt,'Bounds') == 0 || isempty(EstimOpt.Bounds))
         error('Incorrect no. of Bounds provided')
     end
 else
+    sameSpace = @(r) ~isfield(r.EstimOpt,'WTP_space') || isequal(r.EstimOpt.WTP_space,EstimOpt.WTP_space); % WTP are no bounds of coefficients in preference space, nor the other way round
     if isfield(Results_old,'MXL') && isfield(Results_old.MXL,'bhat') && ~isempty(Results_old.MXL.bhat) && ... % MXL exists
             (size(Results_old.MXL.bhat(:),1) == ((NVarA + sum(1:NVarA)) + Results_old.MXL.EstimOpt.NVarS)) &&  ... % MXL has correct no. of parameters
-            all(Results_old.MXL.EstimOpt.Dist == 0 | Results_old.MXL.EstimOpt.Dist == 1) % all parameters were normally or log-normally distributed
+            all(Results_old.MXL.EstimOpt.Dist == 0 | Results_old.MXL.EstimOpt.Dist == 1) && sameSpace(Results_old.MXL) % all parameters were normally or log-normally distributed
         VC = tril(ones(NVarA));
         VC(VC == 1) = Results_old.MXL.bhat(NVarA+1:NVarA+sum(1:NVarA));
         VC = VC*VC';
@@ -418,17 +419,20 @@ else
         EstimOpt.Bounds(Results_old.MXL.EstimOpt.Dist == 1,:) = exp(EstimOpt.Bounds(Results_old.MXL.EstimOpt.Dist == 1,:));
     elseif isfield(Results_old,'MXL_d') && isfield(Results_old.MXL_d,'bhat') && ~isempty(Results_old.MXL_d.bhat) && ... % MXL exists
             (size(Results_old.MXL_d.bhat(:),1) == (NVarA*2 + Results_old.MXL_d.EstimOpt.NVarS)) && ... % MXL_d has correct no. of parameters
-            all(Results_old.MXL_d.EstimOpt.Dist == 0 | Results_old.MXL_d.EstimOpt.Dist == 1) % all parameters were normally or log-normally distributed
+            all(Results_old.MXL_d.EstimOpt.Dist == 0 | Results_old.MXL_d.EstimOpt.Dist == 1) && sameSpace(Results_old.MXL_d) % all parameters were normally or log-normally distributed
         EstimOpt.Bounds = [Results_old.MXL_d.bhat(1:NVarA) - 2*abs(Results_old.MXL_d.bhat(NVarA+1:NVarA*2)),Results_old.MXL_d.bhat(1:NVarA) + 2*abs(Results_old.MXL_d.bhat(NVarA+1:NVarA*2))];
         EstimOpt.Bounds(Results_old.MXL_d.EstimOpt.Dist == 1,:) = exp(EstimOpt.Bounds(Results_old.MXL_d.EstimOpt.Dist == 1,:)); %  median, not mean
     else % run quick MXL_d and use mean +/- 2*s.d.
         disp('Bounds not provided - using a quick MXL_d model to generate')
         EstimOpt_tmp = EstimOpt;
-        %         EstimOpt_tmp.Display = 0;
+        EstimOpt_tmp.Display = 0; % no table and no file: it would replace the results file of the user's own MXL_d
         EstimOpt_tmp.NumGrad = 0;
         EstimOpt_tmp.NRep = 1e2;
         EstimOpt_tmp.Dist = [];
         EstimOpt_tmp.HessEstFix = 1;
+        EstimOpt_tmp.FullCov = 0; % the bounds are read from the standard deviations of MXL_d
+        EstimOpt_tmp.ConstVarActive = 0; % the constraints are on the parameters of LML
+        EstimOpt_tmp = rmfield(EstimOpt_tmp,'BActive');
         OptimOpt_tmp = optimoptions('fminunc');
         OptimOpt_tmp.Algorithm = 'quasi-newton';
         OptimOpt_tmp.GradObj = 'on';

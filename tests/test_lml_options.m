@@ -21,10 +21,15 @@ function test_lml_options(parts)
 %           attributes) stood in the rows of single attributes, those beyond a multiple
 %           of the number of attributes were left out, and with approximating functions
 %           of different sizes (mixed Dist) the rows were shifted.
+% 'quick'   Default bounds: the quick MXL_d behind them took FullCov and the constraints of
+%           LML: with FullCov = 1 the loadings on the first draw were read as standard
+%           deviations, and BActive held parameters of MXL_d or stopped it; it replaced the
+%           results file of an MXL_d of the same project. Results of MXL in WTP-space were
+%           taken as bounds of coefficients in preference space, and the other way round.
 % 'uneven'  The number of available alternatives differs between the choice tasks of a
 %           respondent: the alternatives of different tasks were mixed without a message
 %           when their average number is an integer, otherwise the model stopped.
-if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','uneven'}; end
+if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','quick','uneven'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -131,6 +136,27 @@ E.FullCov = 0; E.Dist = [0 4 5]; E.NOrder = 3; r = estimate(b,I,R,E,O,0); % func
 want = [.1 .4 .7 NaN;.2 .5 NaN NaN;.3 .6 .8 .9];
 assert(isequaln(r.Details(:,1:4:end),want),'LML, Dist [0 4 5]: coefficients in the table %s.',mat2str(r.Details(:,1:4:end),3));
 fprintf('LML_TABLE_PASS correlation terms by pair of attributes; functions of different sizes by attribute\n');
+end
+
+%% The quick MXL_d of the default bounds
+function part_quick()
+[I,R,E,O] = choices(struct); E = rmfield(E,'Bounds');
+r = estimate([],I,R,E,O,1); want = r.EstimOpt.Bounds;
+for v = {{1,2,0},{0,2,2},{1,2,2},{0,3,2}} % FullCov, NOrder, held parameter of LML
+    [E.FullCov,E.NOrder,k] = v{1}{:}; n = 3*E.NOrder+3*E.FullCov; E.BActive = ones(1,n); if k > 0, E.BActive(k) = 0; end
+    r = estimate([],I,R,E,O,1);
+    assert(max(abs(r.EstimOpt.Bounds-want),[],'all') < 1e-12 && isequal(r.EstimOpt.BActive == 1,E.BActive == 1),'LML, FullCov %d, NOrder %d, %d held: default bounds %s, expected %s.',E.FullCov,E.NOrder,k > 0,mat2str(r.EstimOpt.Bounds,4),mat2str(want,4));
+end
+[I,R,E,O] = choices(struct('constrained',1)); E = rmfield(E,'Bounds'); E.BActive = [1 0 1 1 1 1];
+r = estimate([],I,R,E,O,1);
+assert(max(abs(r.EstimOpt.Bounds-want),[],'all') < 1e-12,'LML, ConstVarActive = 1: default bounds %s, expected %s.',mat2str(r.EstimOpt.Bounds,4),mat2str(want,4));
+[I,R,E,O] = choices(struct); E = rmfield(E,'Bounds'); % results of MXL_d in WTP-space are not used for a model in preference space
+R.MXL_d = struct('bhat',[2;1.5;.5;.3;.3;.2],'EstimOpt',struct('Dist',[0 0 1],'NVarS',0,'WTP_space',1));
+E.Display = 1; E.OutputDir = tempname; mkdir(E.OutputDir); remove = onCleanup(@() rmdir(E.OutputDir,'s')); %#ok<NASGU>
+r = estimate([],I,R,E,O,1); files = {dir(fullfile(E.OutputDir,'*.xlsx')).name};
+assert(max(abs(r.EstimOpt.Bounds-want),[],'all') < 1e-12,'LML: bounds %s from the results of a model in WTP-space.',mat2str(r.EstimOpt.Bounds,4));
+assert(isscalar(files) && startsWith(files{1},'LML'),'LML: files written: %s; the quick MXL_d must not write one.',strjoin(files,', '));
+fprintf('LML_QUICK_PASS default bounds %s also with FullCov = 1, BActive, ConstVarActive = 1 and MXL_d results of the other space\n',mat2str(want,3));
 end
 
 %% Choice tasks with different numbers of alternatives
