@@ -31,7 +31,8 @@ function test_mxl_options(parts)
 %               error before the estimation; WTP_matrix as a column or empty.
 % 'undefined'   RealMin = 1 gives no value to an undefined probability.
 % 'toolbox'     the likelihood without the Parallel Computing Toolbox on the path.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox'}; end
+% 'logarithm'   Scores = 1 with a Box-Cox parameter of 0.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -217,6 +218,13 @@ assert(exist('getCurrentTask','file') == 0,'The Parallel Computing Toolbox is st
 got = f(r.bhat); assert(isequal(got,want),'The likelihood without the Parallel Computing Toolbox differs.');
 clear putBack
 fprintf('MXL_WITHOUT_TOOLBOX_PASS\n');
+end
+
+function part_logarithm()
+D = choices(12,60); D.Xa(:,1) = abs(D.Xa(:,1))+.1; F = struct('Dist',[0 0 0],'Scores',1,'NLTVariables',1,'NLTType',1,'MaxIter',0,'HessEstFix',1); F.BActive = [1 1 1 1 1 1 0]; b = [.5;.5;.3;.4;.4;.4;0];
+r = estimate(D,F,b); D.Xa(:,1) = log(D.Xa(:,1)); a = estimate(D,struct('Dist',[0 0 0],'Scores',1,'MaxIter',0,'HessEstFix',1),b(1:6));
+assert(max(abs(r.Scores-a.Scores),[],'all') < 1e-12,'MXL: scores with a Box-Cox parameter of 0 differ from those with the logarithm of the attribute.');
+fprintf('MXL_LOGARITHM_SCORES_PASS\n');
 end
 
 function gap = se(a,b)
