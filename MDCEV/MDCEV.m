@@ -283,7 +283,7 @@ if sum(EstimOpt.BActive == 0) > 0 % parameters are held by zeros in the gradient
 end
 if EstimOpt.Display ~= 0
     fprintf('\n')
-    cprintf('Opmization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
+    cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
     if strcmp(OptimOpt.GradObj,'on')
         if EstimOpt.NumGrad == 0
             cprintf('Gradient: '); cprintf('*Black','user-supplied, analytical \n')
@@ -315,7 +315,7 @@ if EstimOpt.Display ~= 0
             if ~isfield(EstimOpt,'ApproxHess') || EstimOpt.ApproxHess == 1
                 cprintf('Hessian: '); cprintf('*Black','user-supplied, BHHH, ')
             else
-                cprintf('Hessian: '); cprintf('*Black','user-supplied, analytical, ')
+                cprintf('Hessian: '); cprintf('*Black','user-supplied, BHHH, ') % LL_mdcev_MATlike supplies BHHH whatever ApproxHess says
             end
         else
             cprintf('Hessian: '); cprintf('*Black',['built-in, ' OptimOpt.HessUpdate ', '])
@@ -546,6 +546,8 @@ if EstimOpt.NVarU == 0
     Names.DetailsProfile = EstimOpt.NamesAlt;
     if EstimOpt.Profile == 1
         Heads.DetailsProfile = {'Coefficients of Alpha-profile'};
+    elseif EstimOpt.Profile == 3 % EstimOpt.SpecProfile with both: the alphas come first, then the gammas
+        Heads.DetailsProfile = {'Coefficients of Alpha- and Gamma-profile'};
     else
         Heads.DetailsProfile = {'Coefficients of Gamma-profile'};
     end
@@ -620,7 +622,7 @@ else
         if ~isfield(EstimOpt,'ApproxHess') || EstimOpt.ApproxHess == 1
             outHessian = 'user-supplied, BHHH, ';
         else
-            outHessian = 'user-supplied, analytical, ';
+            outHessian = 'user-supplied, BHHH, '; % LL_mdcev_MATlike supplies BHHH whatever ApproxHess says
         end
     else
         outHessian = ['built-in, ',num2str(OptimOpt.HessUpdate),', '];
