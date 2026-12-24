@@ -4,7 +4,10 @@ function test_lc_options(parts)
 %          [attributes; scale] were repeated by class, while LC takes the attributes of all
 %          classes first and the scale parameters of all classes after them, so attribute
 %          coefficients started from scale estimates and the other way round.
-if nargin < 1, parts = {'start'}; end
+% 'bactive'  EstimOpt.BActive together with EstimOpt.BActiveClass: the parameter that was to
+%          be held at its starting value was estimated, and reported without a standard
+%          error. It stays at its starting value; the likelihood equals a direct computation.
+if nargin < 1, parts = {'start','bactive'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -23,6 +26,22 @@ attributes = reshape(start(1:K*C),K,C)./mnl(1:K); scale = start(K*C+(1:C))/mnl(K
 assert(all(attributes(:) >= 0 & attributes(:) <= jitter) && all(scale >= 0 & scale <= jitter),...
     'LC, starting values from MNL with Xs: start/MNL should lie in [0,%.1f]; attributes %s, scale %s.',jitter,mat2str(attributes,3),mat2str(scale',3));
 fprintf('LC_START_SCALE_PASS start/MNL: attributes %s, scale %s\n',mat2str(attributes,3),mat2str(scale',3));
+end
+
+%% A parameter held at its starting value, another one equal in both classes
+function part_bactive()
+[I,E,b] = choices(0); E.BActiveClass = [1 0 1]; b(5) = b(2); b(1) = .8;
+[I,R,E,O] = prepare(I,E);
+free = estimate(b,I,R,E,O,[]);
+E.BActive = ones(1,numel(b)); E.BActive(1) = 0;
+[r,text] = estimate(b,I,R,E,O,[]);
+assert(r.DetailsA(1,1) == b(1) && isnan(r.DetailsA(1,3)),'LC, BActive with BActiveClass: the held parameter is %.6f (start %.6f), its standard error %g.',r.DetailsA(1,1),b(1),r.DetailsA(1,3));
+assert(r.DetailsA(2,1) == r.DetailsA(2,5) && ~contains(text,'not currently support'),'LC, BActive with BActiveClass: the second coefficient must be equal in both classes, without a message that the combination is not supported.');
+full = [reshape(r.DetailsA(:,1:4:end),[],1);reshape(r.DetailsV(:,1:4:end-4),[],1)];
+LL = -sum(directLC(I,r.EstimOpt,full));
+assert(abs(r.LL-LL) < 1e-9*abs(LL) && r.LL < free.LL && r.LL > free.LL-5,'LC, BActive with BActiveClass: LL %.6f, direct %.6f, without BActive %.6f.',r.LL,LL,free.LL);
+assert(all(isfinite(r.std(2:end))) && r.stats(9) == numel(b)-2,'LC, BActive with BActiveClass: standard errors of the free parameters or the number of parameters (%d).',r.stats(9));
+fprintf('LC_BACTIVE_BACTIVECLASS_PASS LL %.6f (%.6f without BActive)\n',r.LL,free.LL);
 end
 
 %% Helpers
@@ -63,4 +82,23 @@ end
 function setBackup(b)
 global B_backup %#ok<GVMIS>
 B_backup = b;
+end
+
+function nll = directLC(I,E,b)
+% Minus log-likelihood of every respondent; b = [attributes K x C; scale S x C; membership].
+N = E.NP; T = E.NCT; A = E.NAlt; C = E.NClass; K = size(I.Xa,2); S = 0; if isfield(I,'Xs'), S = size(I.Xs,2); end
+B = reshape(b(1:K*C),K,C); bs = reshape(b(K*C+(1:S*C)),S,C); theta = [reshape(b((K+S)*C+1:end),1,C-1),0];
+share = exp(theta)/sum(exp(theta)); nll = zeros(N,1);
+for n = 1:N
+    rows = (n-1)*A*T+(1:A*T); P = ones(1,C);
+    for c = 1:C
+        for t = 1:T
+            r = rows((t-1)*A+(1:A)); scale = 1;
+            if S > 0, scale = exp(I.Xs(r(1),:)*bs(:,c)); end
+            p = exp(I.Xa(r,:)*B(:,c)*scale); p = p/sum(p);
+            P(c) = P(c)*p(I.Y(r) == 1);
+        end
+    end
+    nll(n) = -log(P*share');
+end
 end
