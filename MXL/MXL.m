@@ -32,9 +32,10 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	2 - spike
 % o	3 - Triangular          (mode, upper end; the lower end is EstimOpt.Triang = 0, one value or one for each such attribute)
 % o	4 - Weibull             (lambda - scale, k - shape)         (lambda>0 & k>0)        support x: [0,+infty) 
-% o	5 - Sinh-Arcsinh
-% o	6 - Johnson Sb
-% o	7 - Johnson Su
+% o	5 - Sinh-Arcsinh        L + S*sinh(a + b^2*asinh(z)): a - asymmetry (0 - none), b^2 - tails (1 - normal, more - heavier), b estimated
+% o	6 - Johnson Sb          L + S*exp(a + b*z)/(1 + exp(a + b*z))
+% o	7 - Johnson Su          L + S*sinh(a + b*z)
+%   z is standard normal; a and b are the first and second parameters, L and log(S) are at the end of bhat (Johnson location and scale parameters)
 % o 9 - Uni-Log/Reciprocal  (a - lower bond, b - upper bond)    (0<a<b)                 support x: [a,b]
 % o 10 - Pareto             (xm - scale, alpha - shape)         (xm>0 & alpha>0)        support x: [xm,+infty)
 % o 11 - Lomax              (alpha - shape, lambda - scale)     (alpha>0 & lambda>0)    support x: [0,+infty)
@@ -484,6 +485,8 @@ if EstimOpt.FullCov == 0
             indx = find(EstimOpt.Dist >= 5 & EstimOpt.Dist <= 7);
             tmp = [b0(indx);log(b0(indx+EstimOpt.NVarA))];
             b0([indx;indx+EstimOpt.NVarA]) = [zeros(length(indx),1),ones(length(indx),1)];
+            b0(EstimOpt.Dist == 5) = 0; % for more than one Sinh-Arcsinh coefficient
+            b0(EstimOpt.NVarA+find(EstimOpt.Dist == 5)) = 1;
             b0 = [b0;tmp];
         end
 
@@ -611,6 +614,8 @@ else % EstimOpt.FullCov == 1
                 indx = find(EstimOpt.Dist >= 5 & EstimOpt.Dist <= 7);
                 tmp = b0(indx);
                 b0(indx) = zeros(length(indx),1);
+                diagonal = NVarA+cumsum([1,NVarA:-1:2]);
+                b0(diagonal(EstimOpt.Dist == 5)) = 1; % Sinh-Arcsinh starts from normal; at 0 the derivative of b^2 is zero
                 b0 = [b0;tmp;zeros(length(indx),1)];
             end
 
@@ -1394,6 +1399,12 @@ if EstimOpt.FullCov == 0
         Results.DetailsV(EstimOpt.Dist == 4,1) = exp(btmp(EstimOpt.Dist == 4));
         Results.DetailsV(EstimOpt.Dist == 4,3:4) = [stdx(EstimOpt.Dist == 4),pv(exp(btmp(EstimOpt.Dist == 4)),stdx(EstimOpt.Dist == 4))];
     end
+    if sum(EstimOpt.Dist == 5) > 0
+        btmp = Results.bhat(NVarA+1:NVarA*2);
+        stdx = 2*abs(btmp).*Results.std(NVarA+1:NVarA*2);
+        Results.DetailsV(EstimOpt.Dist == 5,1) = btmp(EstimOpt.Dist == 5).^2;
+        Results.DetailsV(EstimOpt.Dist == 5,3:4) = [stdx(EstimOpt.Dist == 5),pv(btmp(EstimOpt.Dist == 5).^2,stdx(EstimOpt.Dist == 5))];
+    end
 
     if sum(EstimOpt.Dist == 9) > 0  % parameters with Uni-Log distribution
         Results.DetailsA(EstimOpt.Dist == 9,1) = exp(Results.bhat(EstimOpt.Dist == 9));
@@ -1631,7 +1642,7 @@ elseif EstimOpt.FullCov == 1
         stdtmp = Results.std(NVarA+1:NVarA*(NVarA-1)/2+2*NVarA);
         stdtmp = stdtmp(EstimOpt.DiagIndex);
         Results.DetailsV(EstimOpt.Dist == 5,1) = btmp(EstimOpt.Dist == 5).^2;
-        Results.DetailsV(EstimOpt.Dist == 5,3:4) = [2*btmp(EstimOpt.Dist == 5).*stdtmp(EstimOpt.Dist == 5),pv(btmp(EstimOpt.Dist == 5).^2,2*btmp(EstimOpt.Dist == 5).*stdtmp(EstimOpt.Dist == 5))];
+        Results.DetailsV(EstimOpt.Dist == 5,3:4) = [2*abs(btmp(EstimOpt.Dist == 5)).*stdtmp(EstimOpt.Dist == 5),pv(btmp(EstimOpt.Dist == 5).^2,2*abs(btmp(EstimOpt.Dist == 5)).*stdtmp(EstimOpt.Dist == 5))];
     end
     
     if sum(EstimOpt.Dist == 9) > 0

@@ -388,13 +388,13 @@ if NVarNLT > 0
 %             XXt(:,IndTransNon0,:) = -(XXt(:,IndTransNon0,:).^bt_tmp(:,IndTransNon0,:).*(bt_tmp(:,IndTransNon0,:).*log(XXt(:,IndTransNon0,:))-1)+1)./(bt_tmp(:,IndTransNon0,:).^2);
 %             XXt(:,IndTransNon0 == 0,:) = -0.5*log(XXt(:,IndTransNon0 == 0)).^2;
             XXt(:,IndTransNon0,:) = (XXt(:,IndTransNon0,:).^bt_tmp(:,IndTransNon0,:).*(bt_tmp(:,IndTransNon0,:).*log(XXt(:,IndTransNon0,:))-1)+1)./(bt_tmp(:,IndTransNon0,:).^2);
-            XXt(:,IndTransNon0 == 0,:) = 0.5*log(XXt(:,IndTransNon0 == 0)).^2;
+            XXt(:,IndTransNon0 == 0,:) = 0.5*log(XXt(:,IndTransNon0 == 0,:)).^2;
         elseif NLTType == 2 % YJ
             XXt = XXa(:,NLTVariables,:);
             XXt(IndXtCase1) = ((XXt(IndXtCase1)+1).^bt_tmp(IndXtCase1).*(bt_tmp(IndXtCase1).*log(XXt(IndXtCase1)+1)-1)+1)./(bt_tmp(IndXtCase1).^2);% X >= 0, lam ~= 0
             XXt(IndXtCase2) = 0.5*log(XXt(IndXtCase2)+1).^2;% X >= 0, lam == 0
             XXt(IndXtCase3) = -((-XXt(IndXtCase3)+1).^(2-bt_tmp(IndXtCase3)).*(1-(2-bt_tmp(IndXtCase3)).*log(-XXt(IndXtCase3)+1))-1)./((2-bt_tmp(IndXtCase3)).^2);% X < 0, lam ~= 2
-            XXt(IndXtCase4) = -0.5*log(-XXt(IndXtCase4)+1).^2;% X < 0, lam == 2
+            XXt(IndXtCase4) = 0.5*log(-XXt(IndXtCase4)+1).^2;% X < 0, lam == 2
         end
     end
     XXa(:,NLTVariables,:) = Xt;
@@ -455,7 +455,6 @@ end
 if sum(Dist >= 5) > 0 % Johnson
     if sum(Dist == 5) > 0 % Sinh-Arcsinh
         b_mtx(Dist == 5,:) = b0sinhA + b0sinhB.*asinh(b_mtx(Dist == 5,:));
-        b_mtx(Dist == 5,:) = b0j(1:Johnson,ones(NRep*NP,1)) + exp(b0j(Johnson+1:end,ones(NRep*NP,1))).*sinh(b_mtx(Dist == 5,:));
         b_mtx(Dist == 5,:) = b0j(1:Johnson,:) + exp(b0j(Johnson+1:end,:)).*sinh(b_mtx(Dist == 5,:));
     end
     if sum(Dist == 6) > 0 % Johnson Sb
@@ -529,6 +528,9 @@ end
 if NVarS > 0
     cs = reshape(exp(Xs*b0s),[NAlt*NCT,1,NP]);
     XXa = XXa .* cs;
+    if NVarNLT > 0 && EstimOpt.NumGrad == 0
+        XXt = XXt .* cs; % derivatives of the transformed variables, for the gradient
+    end
 end
 if mCT == 0
     b_mtx = reshape(b_mtx,[NVarA,NRep,NP]);
@@ -1212,6 +1214,11 @@ elseif nargout == 2 %% function value + gradient
             gtmp = -mean([sumFsqueezed.*U_prod;sumVC2tmp.*U_prod],2)./p0(n);
             if NVarS > 0
                 gtmp = [gtmp;-mean(FScale.*U_prod,2)./p0(n)];
+            end
+            if NVarNLT > 0
+                XXtt = XXt(YnanInd,:,n).*permute(b_mtx_n(NLTVariables,:),[3,1,2]); % rows x NVarNLT x NRep
+                F3sum = mxl_task_gradient(XXtt,U_prob,YYy_n(YnanInd),NAltMissInd(MissingCT(:,n) == 0,n),NRep); % NVarNLT x NRep
+                gtmp = [gtmp;-mean(F3sum.*U_prod,2)./p0(n)];
             end
             
             g(n,:) = gtmp';

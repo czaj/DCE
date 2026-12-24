@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+- **MXL with `Dist = 5` (sinh-arcsinh): results change.** Location, scale and
+  sinh were applied to the coefficient twice, in the estimation since March 2017
+  (e3f99c5) and in the individual scores since January 2025 (a438496), so the
+  reported parameters did not describe the estimated distribution. The coefficient
+  is now `L + S*sinh(a + b^2*asinh(z))`, as the header of MXL says.
+  **Re-estimate earlier models with `Dist = 5`.** The starting values of two or
+  more such coefficients no longer mix the parameters of different coefficients,
+  and with `FullCov = 1` and no `MXL_d` results `b` starts from 1 instead of 0,
+  where its derivative is zero. The reported second parameter is `b^2` also with
+  `FullCov = 0` (before, `|b|`), and its standard error is positive when `b` is
+  negative. The header now has the formulas of `Dist = 5`, `6` and `7`; the
+  likelihoods of 6 and 7 were right and are identical.
+- MXL with transformed variables (`NLTVariables`, Box-Cox and Yeo-Johnson): the
+  analytical gradient of the transformation parameter is corrected. With
+  covariates of scale (`Xs`) it lacked the scale of the choice task, since
+  February 2016 (9a05f06), so the optimizer could stop below the maximum,
+  typically with `exitflag = 5`, and the standard errors based on this gradient
+  were wrong. The likelihood was right and is identical. **Re-estimate earlier
+  models with both `NLTVariables` and `Xs` unless they were obtained with
+  `NumGrad = 1`.** In simulated data (200 respondents, 8 tasks, six samples
+  for each of the models) the maximum was missed by up to 1.0 log-likelihood
+  point and the parameter by up to 1.4 standard errors; with `FullCov = 1` started
+  from MNL instead of `MXL_d`, by 25-60 points in 22 of 24 samples.
+- MXL with transformed variables works with missing choice tasks or alternatives
+  and the analytical gradient; since April 2020 (e6fc731) it stopped with a size
+  mismatch. It also works with a Box-Cox parameter equal to 0, which stopped, and
+  the gradient at a Yeo-Johnson parameter equal to 2 has the right sign.
+- Regression tests: parts `'nlt'` and `'johnson'` of
+  `tests/test_mxl_distributions.m`, which fail on the previous code. Other
+  results are identical.
 - MXL with `Dist = 4` or `9`-`17` (Weibull, Uni-Log, Pareto, Lomax, Logistic,
   Log-Logistic, Gumbel, Cauchy, Rayleigh, Exponential): the analytical gradient,
   used by default, was wrong and is corrected. The likelihood was right and is
