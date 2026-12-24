@@ -512,6 +512,10 @@ elseif EstimOpt.Draws >= 3 % Quasi random draws
             end
         end
     end
+    % The scale term (last column) is log-normal: its draws are standard
+    % normal, as with Draws = 1 and 2. Dist has NVarA elements, so the
+    % indexing above never reaches this column.
+    err_mtx(:,end) = icdf('Normal',err_mtx(:,end),0,1);
 
     err_mtx(:,EstimOpt.Dist == -1) = 0;
 

@@ -1,0 +1,122 @@
+function test_gmxl_options(parts)
+% GMXL: options that gave another model than the one printed, a wrong gradient or an error.
+% The simulated log-likelihood is compared with direct(), which computes it one
+% respondent, draw and choice task at a time from draws made outside the model.
+% 'scale'  The scale term is log-normal with every type of draws. With quasi-random
+%          draws (Draws = 3-7, the default included) its draws were left uniform on
+%          (0,1), so that the scale was log-uniform and tau about 3.5 times too large.
+if nargin < 1, parts = {'scale'}; end
+state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
+for p = cellstr(parts)
+    feval(['part_' p{1}]);
+end
+end
+
+%% Scale term
+function part_scale()
+[I,R,E,O,b] = choices(struct);
+E.Drawskeep = 1;
+for d = 1:7
+    E.Draws = d; r = estimate(b,I,R,E,O,0);
+    s = r.err(:,end); % robust to the single point at zero of the unscrambled rules
+    assert(abs(mean(s < 0)-.5) < .1 && abs(iqr(s)-1.349) < .25,'GMXL, Draws %d: the draws of the scale term are not standard normal (share below zero %.2f, interquartile range %.2f).',d,mean(s < 0),iqr(s));
+    LL = -sum(direct(I,E,b,standardNormals(E,4)));
+    assert(abs(r.LL-LL) < 1e-9*abs(LL),'GMXL, Draws %d: LL %.10f, direct %.10f.',d,r.LL,LL);
+    fprintf('GMXL_SCALE_DRAWS_PASS Draws %d: LL %.6f, interquartile range of the scale draws %.3f\n',d,LL,iqr(s));
+end
+end
+
+%% Common
+function f = direct(I,E,b,err)
+% Minus log simulated probability of each respondent's choices (N x 1).
+%   sigma = exp(tau*exp(Xt*bt)*e0)/(its mean over respondents, draw by draw), e0 the last column of err
+%   type II (Gamma0 = 0): beta = sigma*T(mu+eta); otherwise beta = T(sigma*(mu+(1-gamma)*eta)+gamma*eta)
+%   mu = a+M*Xm, eta = L*e (zero for a constant coefficient), T = exp (Dist 1) or max(.,0) (Dist 2)
+%   utility = (Xa.*exp(Xs*bs))*beta
+N = E.NP; T = E.NCT; A = E.NAlt; R = E.NRep; K = size(I.Xa,2); Dist = E.Dist(:)'; b = b(:);
+names = {'Xm','Xs','Xt'}; n = [0 0 0];
+for k = 1:3, if isfield(I,names{k}), n(k) = size(I.(names{k}),2); end, end
+a = b(1:K); p = K;
+if E.FullCov == 0, L = diag(b(p+(1:K))); p = p+K; else, L = zeros(K); L(tril(true(K))) = b(p+(1:K*(K+1)/2)); p = p+K*(K+1)/2; end
+M = reshape(b(p+(1:K*n(1))),K,n(1)); p = p+K*n(1); bs = b(p+(1:n(2))); p = p+n(2); bt = b(p+(1:n(3))); p = p+n(3);
+tau = exp(b(p+1)); gamma = E.Gamma0; if gamma ~= 0 && gamma ~= 1, gamma = 1/(1+exp(-b(p+2))); end
+first = (0:N-1)'*A*T+1; ct = ones(N,1); if n(3) > 0, ct = exp(I.Xt(first,:)*bt); end
+s = exp(tau*reshape(err(:,K+1),R,N).*ct'); s = s./mean(s,2); f = zeros(N,1);
+for i = 1:N
+    rows = (i-1)*A*T+(1:A*T); X = I.Xa(rows,:); y = reshape(I.Y(rows),A,T); mu = a; P = 0;
+    if n(2) > 0, X = X.*exp(I.Xs(rows,:)*bs); end
+    if n(1) > 0, mu = a+M*I.Xm(first(i),:)'; end
+    for r = 1:R
+        e = err((i-1)*R+r,1:K)'; e(Dist == -1) = 0; eta = L*e; eta(Dist == -1) = 0;
+        if gamma == 0, beta = mu+eta; else, beta = s(r,i)*(mu+(1-gamma)*eta)+gamma*eta; end
+        beta(Dist == 1) = exp(beta(Dist == 1)); beta(Dist == 2) = max(beta(Dist == 2),0);
+        if gamma == 0, beta = s(r,i)*beta; end
+        lp = 0;
+        for t = 1:T
+            x = X((t-1)*A+(1:A),:); ok = ~isnan(y(:,t)) & ~any(isnan(x),2);
+            if any(ok), v = x(ok,:)*beta; lp = lp+v(y(ok,t) == 1)-max(v)-log(sum(exp(v-max(v)))); end
+        end
+        P = P+exp(lp)/R;
+    end
+    f(i) = -log(P);
+end
+end
+
+function err = standardNormals(E,dims)
+% The model's draws by variable, (NRep*NP) x dims, made outside the model.
+E = dceSimulationDefaults(E); rng(E.Seed1); N = E.NP; R = E.NRep;
+if E.Draws == 1
+    err = randn(N*R,dims);
+elseif E.Draws == 2
+    z = lhsnorm(zeros(dims*N,1),eye(dims*N),R); err = zeros(N*R,dims);
+    for k = 1:dims, for n = 1:N, err((n-1)*R+(1:R),k) = z(:,(k-1)*N+n); end, end
+else
+    err = -sqrt(2)*erfcinv(2*dceQuasiDraws(E,dims));
+end
+end
+
+function [I,R,E,O,b] = choices(opt)
+% Simulated choices: two dummies and -cost, with a log-normal scale. Options:
+% NM, NS, NT columns of Xm, Xs, Xt; byTask = 1: Xs differs between the choice tasks;
+% T choice tasks; missing = 1: some choice tasks and some last alternatives are missing.
+d = struct('NM',0,'NS',0,'NT',0,'byTask',0,'T',6,'missing',0);
+for k = fieldnames(d)', if ~isfield(opt,k{1}), opt.(k{1}) = d.(k{1}); end, end
+rng(3,'twister'); N = 50; T = opt.T; A = 3; K = 3;
+X = zeros(A,T,N,K); X(1:2,:,:,1:2) = randi([0 1],2,T,N,2); price = [1 2 4 6 8]/2; X(1:2,:,:,3) = -price(randi(5,2,T,N));
+m = [1.2;1;.6]; s = [.8;.6;.2]; Y = zeros(A,T,N); who = kron((1:N)',ones(A*T,1));
+Xm = randn(N,opt.NM); Xs = .5*randn(N,opt.NS); Xt = .5*randn(N,opt.NT); XsRows = Xs(who,:);
+if opt.byTask, XsRows = XsRows+kron(.5*randn(T*N,opt.NS),ones(A,1)); end
+for n = 1:N
+    a = (m+.3*sum(Xm(n,:))+s.*randn(K,1))*exp(.5*exp(.3*sum(Xt(n,:)))*randn-.125);
+    v = (reshape(X(:,:,n,:),A*T,K)*a).*exp(.4*sum(XsRows(who == n,:),2));
+    [~,c] = max(reshape(v,A,T)-log(-log(rand(A,T))),[],1); Y(:,:,n) = double((1:A)' == c);
+end
+if opt.missing
+    for n = 1:3:N, Y(:,2,n) = NaN; end                                            % a missing choice task
+    for n = 2:4:N, Y(1,Y(A,:,n) == 1,n) = 1; Y(A,:,n) = NaN; end                  % the last alternative is missing
+end
+I = struct('Y',Y(:),'Xa',reshape(X,[],K)); E = struct('NP',N,'NCT',T,'NAlt',A,'NamesA',{{'x1';'x2';'-cost'}});
+if opt.NM > 0, I.Xm = Xm(who,:); end
+if opt.NS > 0, I.Xs = XsRows; end
+if opt.NT > 0, I.Xt = Xt(who,:); end
+E.Display = 0; E.SaveTxtOutput = 0; E.OutputDir = tempdir; E.ProjectName = 'options_GMXL'; %#ok<STRNU>
+[~,I,R,E,O] = evalc('DataCleanDCE(I,E)');
+O.Display = 'off'; E.HessEstFix = 1; E.RobustStd = 0;
+[~,R.MNL] = evalc('MNL(I,R,E,O)');
+E.WTP_space = 0; E.FullCov = 0; E.NRep = 40; E.Dist = [0 0 0]; E.Gamma0 = 0;
+b = [m;s;.2*ones(K*opt.NM,1);.3*ones(opt.NS,1);.2*ones(opt.NT,1);log(.5)];
+end
+
+function [r,text] = estimate(b,I,R,E,O,maxIter) %#ok<INUSL>
+% GMXL from the starting values b (all iterations unless maxIter is given).
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+B_backup = b(:);
+if nargin > 5, O.MaxIter = maxIter; end %#ok<NASGU>
+[text,r] = evalc('GMXL(I,R,E,O)'); r.bhat = r.bhat(:);
+end
+
+function setBackup(b)
+global B_backup %#ok<GVMIS>
+B_backup = b;
+end
