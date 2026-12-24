@@ -154,7 +154,7 @@ elseif sum(Dist == 5) > 0
     else
         b_mtx = zeros(NVarA,NP*NRep);
         err2 = err(1:end-1,:);
-        b_mtx(Dist == 0,:) = b0n(Dist == 0,:) + VC(Dist == 0,Dist == 0)*err2(Dist == 0,:);
+        b_mtx(Dist <= 0,:) = b0n(Dist <= 0,:) + VC(Dist <= 0,Dist <= 0)*err2(Dist <= 0,:); % normal and constant (no draws) parameters
         Wexp = (1./diag(VC(Dist == 5,Dist == 5)));
         b_mtx(Dist == 5,:) = b0n(Dist == 5,:).*err2(Dist == 5,:).^Wexp;
         b_mtx = b_mtx.*sigma;

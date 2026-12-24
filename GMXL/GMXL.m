@@ -203,6 +203,9 @@ end
 if sum(EstimOpt.Dist == 3) > 0 || sum(EstimOpt.Dist == 4) > 0 || sum(EstimOpt.Dist > 5) > 0
     error('Incorrect distributions provided')
 end
+if any(EstimOpt.Dist == 5) && any(EstimOpt.Dist == 1 | EstimOpt.Dist == 2)
+    error('GMXL:Dist','Weibull parameters (Dist = 5) cannot be combined with log-normal (1) or spike (2) ones in GMXL - they would be treated as normal with exponential draws')
+end
 
 if isfield(EstimOpt,'DistS') == 0 || isempty(EstimOpt.DistS)
     EstimOpt.DistS = 1; % scale distributed log-normally
@@ -558,6 +561,9 @@ elseif EstimOpt.Draws >= 3 % Quasi random draws
 
 end
 
+if EstimOpt.Draws < 3 && any(EstimOpt.Dist == 5) % exponential draws for Weibull parameters, as with the quasi-random rules
+    err_mtx(:,EstimOpt.Dist == 5) = -log(normcdf(-err_mtx(:,EstimOpt.Dist == 5)));
+end
 err_mtx(:,EstimOpt.Dist == -1) = 0; % no draws for constant parameters, with every type of draws
 
 if isfield(EstimOpt,'Drawskeep') && ~isempty(EstimOpt.Drawskeep) && EstimOpt.Drawskeep == 1
