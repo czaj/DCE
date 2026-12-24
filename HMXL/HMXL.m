@@ -793,8 +793,9 @@ if EstimOpt.FullCov == 0
                 Results_old.MXL_d.bhat = Results_old.MXL_d.bhat(:);
                 Results_old.HMNL.bhat = Results_old.HMNL.bhat(:);
                 b0 = [Results_old.MXL_d.bhat(1:2*EstimOpt.NVarA);Results_old.HMNL.bhat(EstimOpt.NVarA+1:end)];
-                if sum(EstimOpt.Dist == 1) > 0 && ~any(Results_old.HMNL.EstimOpt.Dist == 1)
-                    b0(EstimOpt.Dist == 1) = log(abs(b0(EstimOpt.Dist == 1)));
+                if isfield(Results_old.MXL_d,'EstimOpt') && isfield(Results_old.MXL_d.EstimOpt,'Dist')
+                    idxLog = EstimOpt.Dist(:) == 1 & Results_old.MXL_d.EstimOpt.Dist(:) ~= 1; % the means are those of MXL_d: a coefficient lognormal there too has the mean of its logarithm already
+                    b0(idxLog) = log(abs(b0(idxLog)));
                 end
             else
                 error('No starting values available - run MXL_d and HMNL first')
@@ -830,8 +831,9 @@ elseif EstimOpt.FullCov == 1
             disp('Using HMNL results as starting values')
             Results_old.HMNL.bhat = Results_old.HMNL.bhat(:);
             b0 = [Results_old.HMNL.bhat(1:EstimOpt.NVarA);zeros(sum(1:EstimOpt.NVarA,2),1);Results_old.HMNL.bhat(EstimOpt.NVarA+1:end)];
-            if sum(EstimOpt.Dist == 1) > 0 && ~isfield(Results_old.HMNL.EstimOpt,'XDist')
-                b0(EstimOpt.Dist == 1) = log(abs(b0(EstimOpt.Dist == 1)));
+            if isfield(Results_old.HMNL,'EstimOpt') && isfield(Results_old.HMNL.EstimOpt,'Dist')
+                idxLog = EstimOpt.Dist(:) == 1 & Results_old.HMNL.EstimOpt.Dist(:) ~= 1; % coefficients lognormal here but not in HMNL
+                b0(idxLog) = log(abs(b0(idxLog)));
             end
         else
             error('No starting values available - run HMNL or HMXL_d first')
