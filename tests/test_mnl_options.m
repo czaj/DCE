@@ -8,7 +8,8 @@ function test_mnl_options(parts)
 %               standard errors of the observed Hessian. Before, the difference of a numerical
 %               gradient (off by up to 24%, or not available), the quasi-Newton approximation of
 %               fmincon, and an error after the estimation with L-BFGS.
-if nargin < 1, parts = {'underflow','optimizer'}; end
+% 'robust'      RobustStd = 1 with a numerical gradient. Before, standard errors of the order of 1e7.
+if nargin < 1, parts = {'underflow','optimizer','robust'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -34,6 +35,13 @@ D = choices(606,200); b0 = [.1;.1;.3;.1]; k = [1 2 4]; a = estimate(D,struct('BA
 assert(gap < 1e-3 && c.EstimOpt.HessEstFix == 5,'MNL, ConstVarActive = 1: SE differ by %.2g.',gap);
 for h = {'lbfgs',{'lbfgs',5}}, c = estimate(D,struct('BActive',[1 1 0 1],'HessianApproximation',h),b0); gap(end+1) = max(abs(c.std(k)./a.std(k)-1)); assert(gap(end) < 1e-3 && c.EstimOpt.HessEstFix == 5,'MNL, L-BFGS: SE differ by %.2g.',gap(end)); end %#ok<AGROW>
 fprintf('MNL_CONSTRAINED_SE_PASS SE differ by %.1e, with L-BFGS by %.1e and %.1e\n',gap);
+end
+
+function part_robust()
+D = choices(41,200); D.W = repelem(.5+mod((1:200)',3)/2,18); % weights, NCT*NAlt = 18
+a = estimate(D,struct('RobustStd',1,'HessEstFix',3)); c = estimate(D,struct('RobustStd',1,'NumGrad',1,'HessEstFix',3)); gap = max(abs(c.std./a.std-1)); % the same Hessian, scores from differences
+assert(gap < 1e-4,'MNL, RobustStd = 1 with NumGrad = 1: standard errors up to %.3g, with the analytical gradient up to %.3g.',max(c.std),max(a.std));
+fprintf('MNL_ROBUST_NUMERICAL_GRADIENT_PASS SE differ by %.1e\n',gap);
 end
 
 function D = choices(seed,N)
