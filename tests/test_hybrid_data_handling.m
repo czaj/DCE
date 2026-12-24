@@ -32,10 +32,15 @@ function test_hybrid_data_handling(parts)
 %               missing for the whole respondent (OLS and ordered probit, without a
 %               message) or stopped the model (the other types), and NaN in the
 %               structural covariates of the first task stopped it.
+% 'messages'    The output says for how many respondents an indicator is missing, and which
+%               structural covariate or covariate of the measurement equations has NaN
+%               or Inf (then the model stops). Before the fix nothing was said about the
+%               indicators and the covariates of the measurement equations, and HMXL
+%               said nothing about the structural ones.
 %
 %   test_hybrid_data_handling          all parts
 %   test_hybrid_data_handling('null')  one part (or a cell array of parts)
-if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused'}; end
+if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','messages'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 models = {'MIMIC','HMNL','HMXL'};
@@ -125,6 +130,21 @@ if ismember('unused',parts)
             end
         end
         fprintf('HYBRID_UNUSED_ROWS_PASS %s\n',m{1});
+    end
+end
+
+if ismember('messages',parts)
+    for m = models
+        rows = 12; % of one respondent, 3 alternatives x 4 tasks
+        F = hybrid_public_fixture(m{1},'Q',1); F.INPUT.Xmea(1:5*rows,2) = NaN;
+        [r,text] = run(F,1);
+        assert(contains(text,'Measurement variable 2 is missing for 5 of 60 respondents') && sum(r.EstimOpt.MissingIndMea(:,2)) == 5,'%s: no message about the missing indicator.',m{1});
+        for f = {'Xstr','Xmea_exp'}
+            F = hybrid_public_fixture(m{1},'Q',1); F.INPUT.(f{1})(1:rows,1) = NaN;
+            [r,text] = run(F,1); expected = {'Structural variable 1 contains NaN','Covariate 1 of the measurement equations contains NaN'};
+            assert(contains(text,expected{1+strcmp(f{1},'Xmea_exp')}) && isa(r,'MException'),'%s: NaN in %s: no message, or the model did not stop.',m{1},f{1});
+        end
+        fprintf('HYBRID_MESSAGES_PASS %s\n',m{1});
     end
 end
 end

@@ -348,6 +348,11 @@ for i = 1:EstimOpt.NVarStr
         cprintf(rgb('DarkOrange'),'WARNING: Structural variable %d contains Inf values \n',i)
     end
 end
+for i = 1:EstimOpt.NVarMeaExp
+    if any(~isfinite(INPUT.Xmea_exp(INPUT.MissingInd == 0,i)))
+        cprintf(rgb('DarkOrange'),'WARNING: Covariate %d of the measurement equations contains NaN or Inf values \n',i)
+    end
+end
 
 if EstimOpt.NVarMeaExp > 0
     if isfield(EstimOpt,'NamesMeaExp') == 0 || isempty(EstimOpt.NamesMeaExp) || length(EstimOpt.NamesMeaExp) ~= EstimOpt.NVarMeaExp
@@ -637,6 +642,9 @@ EstimOpt.MissingIndMea = reshape(squeeze(any(MissingIndMea_tmp,1)),[EstimOpt.NP,
 
 INPUT.Xmea = INPUT.Xmea(firstRow,:);
 INPUT.Xmea(EstimOpt.MissingIndMea == 1) = NaN;
+for i = find(any(EstimOpt.MissingIndMea,1))
+    cprintf(rgb('DarkOrange'),'WARNING: Measurement variable %d is missing for %d of %d respondents - it adds nothing to their likelihood \n',i,sum(EstimOpt.MissingIndMea(:,i)),EstimOpt.NP)
+end
 EstimOpt.MissingInd_tmp = all(reshape(INPUT.MissingInd,[NRowsPerP_tmp,EstimOpt.NP]) ~= 0,1)'; % respondents without any choice row (the first row alone can belong to a missing task)
 clear NMea_tmp NRowsPerP_tmp MissingIndMea_tmp;
 
