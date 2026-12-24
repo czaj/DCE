@@ -896,11 +896,13 @@ if sum(EstimOpt.Dist == -1) > 0
     end
     if EstimOpt.FullCov == 0
         EstimOpt.BActive(EstimOpt.NVarA+find(EstimOpt.Dist == -1)) = 0;
+        b0(EstimOpt.NVarA+find(EstimOpt.Dist == -1)) = 0; % a constant coefficient has no dispersion, whatever the starting values (as in MXL)
     elseif EstimOpt.FullCov == 1
         Vt = tril(ones(EstimOpt.NVarA));
         Vt(EstimOpt.Dist == -1,:) = 0;
         Vt(:,EstimOpt.Dist == -1) = 0;
         EstimOpt.BActive(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA)) = EstimOpt.BActive(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA)).*(Vt(tril(ones(size(Vt))) ~= 0)');
+        b0(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA)) = b0(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA)).*Vt(tril(ones(size(Vt))) ~= 0);
     elseif EstimOpt.FullCov == 2
         % TO BE DONE
         Vt = tril(ones(EstimOpt.NVarA+EstimOpt.NLatent));
@@ -913,6 +915,7 @@ if sum(EstimOpt.Dist == -1) > 0
         VCtmp2(1:EstimOpt.NVarA,1:EstimOpt.NVarA) = 0;
         VCtmp(VCtmp2 == 1) = 0;
         EstimOpt.BActive(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA+EstimOpt.NLatent)-EstimOpt.NLatent) = EstimOpt.BActive(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA+EstimOpt.NLatent)-EstimOpt.NLatent).*(Vt(VCtmp ~= 0)');
+        b0(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA+EstimOpt.NLatent)-EstimOpt.NLatent) = b0(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA+EstimOpt.NLatent)-EstimOpt.NLatent).*Vt(VCtmp ~= 0);
     end
 end
 

@@ -26,10 +26,16 @@ function test_hybrid_constraints(parts)
 %    "restricted" model was the unrestricted one, with the same log-likelihood; after
 %    MIMIC at the coefficients of the auxiliary MNL. Starting values given by the user
 %    (Results.<model>.b0) hold as before.
+% 6. HMXL: a coefficient with Dist = -1 is constant, whatever the starting values: its
+%    standard deviation (FullCov = 0) or its row and column of the Cholesky factor
+%    (FullCov = 1, 2) are zero, as in MXL. Before the fix they were held at the
+%    starting values: the coefficient stayed random through the draws of the others,
+%    and with FullCov = 0 the table showed a standard deviation for a constant.
 %
 %   test_hybrid_constraints            all parts
-%   test_hybrid_constraints('shapes')  one part: 'offsets' (1-3), 'shapes' (4), 'start' (5)
-if nargin < 1 || isempty(parts), parts = {'offsets','shapes','start'}; end
+%   test_hybrid_constraints('shapes')  one part: 'offsets' (1-3), 'shapes' (4), 'start' (5),
+%                                      'constant' (6)
+if nargin < 1 || isempty(parts), parts = {'offsets','shapes','start','constant'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 if ismember('offsets',parts)
@@ -95,6 +101,20 @@ if ismember('start',parts)
     assert(isequal(find(r.EstimOpt.BActive == 0),held) && all(r.b0_old(held) == 0) && all(r.bhat(held) == 0) && all(r.b0_old(setdiff(1:numel(F.b0),held)) ~= 0),...
         'HMNL from MIMIC results: the parameters left out start at %s.',mat2str(r.b0_old(held)',4));
     fprintf('HYBRID_EXCLUDED_AT_ZERO_PASS HMNL from MIMIC results\n');
+end
+
+if ismember('constant',parts)
+    for fc = 0:2
+        F = hybrid_public_fixture('HMXL','FullCov',fc); K = 3;
+        if fc == 0, row = K+3; elseif fc == 1, row = K+[3 5 6]; else, row = K+[3 6 8 9]; end % third row (and column) of the factor
+        zero = F.b0; zero(row) = 0; F.b0(row) = 0.4;
+        r = run(F,0,'Dist',[0 0 -1]);
+        G = F; G.b0 = zero; s = run(G,0,'Dist',[0 0 -1]);
+        assert(all(r.bhat(row) == 0) && all(r.EstimOpt.BActive(row) == 0) && r.LL == s.LL && r.DetailsV(3,1) == 0,...
+            'HMXL FullCov %d, Dist = [0 0 -1]: dispersion of the constant coefficient %s, LL %.6f (%.6f with zero starting values), standard deviation in the table %.4f.',...
+            fc,mat2str(r.bhat(row)',3),r.LL,s.LL,r.DetailsV(3,1));
+        fprintf('HMXL_CONSTANT_COEFFICIENT_PASS FullCov %d\n',fc);
+    end
 end
 end
 
