@@ -67,7 +67,7 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 %   each other and of the draws; Xm shifts only the continuous part.
 % o scope - Dist -1, 0 and 1 for all attributes, 0 or 1 for the ones with a mass;
 %   FullCov 0 and 1; in WTP-space not for the cost. CPU only; no NLTVariables,
-%   ImportanceSampling or exact Hessian; Scores only with respondent-specific Xm.
+%   ImportanceSampling or exact Hessian.
 %   The other models of the package ignore these options.
 % o results - Results.Spike: Share, SE (delta method), CI95 (through the logit) and
 %   Test, the likelihood ratio test against the same MXL without masses when it is
@@ -91,6 +91,8 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % �	Scores = 0; set to 1 for Results.Scores (NP x NVarA), the posterior means of the coefficients of each respondent given their choices
 %   They are means of the coefficient itself for every Dist (after exp() for 1), in WTP-space of the WTP. The mean may not exist for Dist = 15
 %   and, with a shape parameter of 1 or less, for 10, 11 and 13; the score then depends on the draws.
+%   With Xm that vary between choice tasks or alternatives the coefficient of a respondent differs between them; the score is the posterior mean
+%   of its average over the choice tasks the respondent completed (within a task, over the available alternatives).
 % 
 % 
 % General basics:
@@ -1019,10 +1021,6 @@ else
     if any(EstimOpt.Dist > 1) 
         error('Choice task specific Xm works only with normal and log-normal distributions.')
     end
-end
-
-if NVarSpike > 0 && EstimOpt.mCT ~= 0 && EstimOpt.Scores ~= 0
-    error('MXL:SpikeSpecification','Individual scores (EstimOpt.Scores) are not available with EstimOpt.Spike when Xm varies between choice tasks or alternatives')
 end
 
 err_mtx = err_mtx';

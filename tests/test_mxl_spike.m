@@ -8,6 +8,8 @@ function test_mxl_spike(outDir,parts)
 %                  loops, and its gradient against central differences, for
 %                  preference/WTP space x FullCov 0/1 x Xm x Xs x missing data;
 %                  a mass of zero and the option switched off reproduce MXL;
+%   'scores'     - individual scores and posterior probabilities of the masses against
+%                  the same separate code, also with Xm that vary between tasks;
 %   'options'    - unsupported specifications and wrong dimensions raise a clear
 %                  error, starting values with and without the masses;
 %   'estimation' - MXL on simulated data: masses recovered, LL not below the
@@ -15,10 +17,11 @@ function test_mxl_spike(outDir,parts)
 %                  individual scores and the .xlsx output;
 %   'boundary'   - data without a mass: warning, no SE, the rest unaffected.
 if nargin < 1 || isempty(outDir), outDir = tempname; end
-if nargin < 2 || isempty(parts), parts = {'likelihood','options','estimation','boundary'}; end
+if nargin < 2 || isempty(parts), parts = {'likelihood','scores','options','estimation','boundary'}; end
 parts = cellstr(parts);
 if ~isfolder(outDir), mkdir(outDir); end
 if ismember('likelihood',parts), testLikelihood(); end
+if ismember('scores',parts), testScores(); end
 if ismember('options',parts), testOptions(outDir); end
 if ismember('estimation',parts), testEstimation(outDir); end
 if ismember('boundary',parts), testBoundary(outDir); end
@@ -82,11 +85,43 @@ else
 end
 end
 
-function f = reference(C,b)
+function testScores()
+worst = zeros(1,3);
+count = 0;
+for wtp = 0:2
+    for fullCov = 0:1
+        for meanMode = 0:2
+            for scaleMode = 0:1
+                for missing = 0:2
+                    C = fixture(wtp,fullCov,meanMode,scaleMode,missing);
+                    [~,score,mass] = reference(C,C.b);
+                    [a,p] = BayesScoresMXL(C.YY,C.XXa,C.XXm,C.Xs,C.err,C.EstimOpt,C.b);
+                    done = any(~isnan(C.YY),1)'; % the coefficients of a respondent without choices vary with nothing
+                    err = [max(abs(a(done,:)-score(done,:)),[],'all'),max(abs(p-mass),[],'all'),0];
+                    if meanMode == 2 || missing == 0 % other cases: test_mxl_distributions
+                        plain = C;
+                        plain.EstimOpt = rmfield(plain.EstimOpt,{'Spike','SpikeAt'});
+                        plain.b = C.b(1:end-nnz(C.EstimOpt.Spike));
+                        [~,score] = reference(plain,plain.b);
+                        a = BayesScoresMXL(C.YY,C.XXa,C.XXm,C.Xs,C.err,plain.EstimOpt,plain.b);
+                        err(3) = max(abs(a(done,:)-score(done,:)),[],'all');
+                    end
+                    assert(all(err < 1e-10),'WTP%d FullCov%d Xm%d Xs%d missing%d: scores differ by %s',wtp,fullCov,meanMode,scaleMode,missing,mat2str(err,2));
+                    worst = max(worst,err);
+                    count = count+1;
+                end
+            end
+        end
+    end
+end
+fprintf('SPIKE_SCORES_PASS %d cases: scores %.1e, probabilities of the masses %.1e, scores without the option %.1e\n',count,worst);
+end
+
+function [f,score,posterior] = reference(C,b)
 % Loops over respondents, patterns, draws and tasks; shares no code with MXL.
 E = C.EstimOpt;
 K = E.NVarA; A = E.NAlt; T = E.NCT; R = E.NRep;
-masses = find(E.Spike);
+if isfield(E,'Spike'), masses = find(E.Spike); else, masses = []; end
 J = numel(masses);
 mu = b(1:K);
 L = zeros(K);
@@ -106,6 +141,8 @@ D = reshape(b(pos+1:pos+K*E.NVarM),K,E.NVarM); pos = pos+K*E.NVarM;
 phi = b(pos+1:pos+E.NVarS); pos = pos+E.NVarS;
 share = 1./(1+exp(-b(pos+1:pos+J)));
 f = zeros(E.NP,1);
+score = zeros(E.NP,K);    % posterior means of the coefficients, averaged over the completed tasks
+posterior = zeros(E.NP,J); % and probabilities of the masses
 for n = 1:E.NP
     total = 0;
     for pattern = 0:2^J-1
@@ -114,8 +151,11 @@ for n = 1:E.NP
         for r = 1:R
             latent = mu+L*C.err(:,(n-1)*R+r);
             prob = 1;
+            average = zeros(1,K);
+            tasks = 0;
             for t = 1:T
                 V = NaN(A,1);
+                own = zeros(0,K);
                 for a = 1:A
                     row = (t-1)*A+a;
                     if isnan(C.YY(row,n)), continue; end
@@ -127,7 +167,8 @@ for n = 1:E.NP
                     for k = 1:K
                         if E.Dist(k) == 1, beta(k) = exp(beta(k)); end
                     end
-                    beta(masses(on)) = E.SpikeAt(masses(on));
+                    if any(on), beta(masses(on)) = E.SpikeAt(masses(on)); end
+                    own(end+1,:) = beta'; %#ok<AGROW>
                     for k = 1:K-E.WTP_space
                         if E.WTP_space > 0, beta(k) = beta(k)*beta(E.WTP_matrix(k)); end
                     end
@@ -136,11 +177,16 @@ for n = 1:E.NP
                 end
                 y = find(C.YY((t-1)*A+(1:A),n) == 1);
                 if ~isempty(y), prob = prob*exp(V(y))/sum(exp(V),'omitnan'); end
+                if ~isempty(own), average = average+mean(own,1); tasks = tasks+1; end
             end
             total = total+weight*prob/R;
+            score(n,:) = score(n,:)+weight*prob/R*average/tasks;
+            posterior(n,:) = posterior(n,:)+weight*prob/R*on;
         end
     end
     f(n) = -log(total);
+    score(n,:) = score(n,:)/total;
+    posterior(n,:) = posterior(n,:)/total;
 end
 end
 
@@ -227,9 +273,15 @@ fails(bad,I,R,E,O,'Spike',[1 0 0 0],'ExpB',[zeros(1,2*K),1]);
 fails(bad,I,R,E,O,'Spike',[1 0 0 0],'BActive',[ones(1,2*K),0]); % held, but at what value?
 fails('MXL:ISSpecification',I,R,E,O,'Spike',[1 0 0 0],'ImportanceSampling',1);
 fails('MXL:ISSpecification',I,R,E,O,'Spike',[1 0 0 0],'ImportanceSampling','fixed');
-Im = I;
-Im.Xm = randn(size(I.Y)); % varies between alternatives
-fails(bad,Im,R,E,O,'Spike',[1 0 0 0],'Scores',1);
+Im = I;                                                      % Xm that varies between alternatives
+Im.Xm = randn(size(I.Y));
+Em = E;
+Em.Spike = [1 0 0 0];
+Em.Scores = 1;
+Em.NVarM = 1;
+Em.NamesM = {'m1'};
+A = run(Im,R,Em,O);
+assert(isequal(size(A.Scores),[E.NP K]) && all(isfinite(A.Scores),'all') && isequal(size(A.SpikeScores),[E.NP 1]) && all(A.SpikeScores > 0 & A.SpikeScores < 1))
 
 % nothing changes with the option switched off
 off = E;

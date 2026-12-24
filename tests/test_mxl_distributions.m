@@ -14,6 +14,8 @@ function test_mxl_distributions(parts)
 % 'mixed'      Dist 2, 3 or 5-7 together with 4 or 9-17: numerical gradient with a warning.
 % 'scores'     individual scores of every distribution except 5-7: posterior means of the coefficient
 %              itself. Before, they were means of the normal draws under it, and Dist 3 stopped.
+%              With Xm that vary between choice tasks or alternatives, which stopped, they are means
+%              of the average coefficient of the completed tasks; also with transformed variables.
 % 'nlt'        Box-Cox and Yeo-Johnson variables: likelihood and gradient as in 'gradient', also
 %              at the parameters 0 and 2, and the same optimum as NumGrad = 1. Before, the gradient
 %              of the transformation parameter ignored the covariates of scale, and with missing
@@ -121,7 +123,12 @@ for p = 1:E.NP
                 if any(E.Dist(k) == 5:7), a(k,q) = place(k)+size1(k)*johnson(E.Dist(k),z(k,q),first(k),second(k)); else, a(k,q) = coefficient(E.Dist(k),z(k,q),first(k),second(k),lower(k)); end
             end
         end
-        own = a(:,1)'; if E.WTP_space > 0, a(1:end-E.WTP_space,:) = a(1:end-E.WTP_space,:).*a(E.WTP_matrix,:); end
+        own = a(:,1)';
+        if E.mCT % the average over the completed tasks, in a task over the available alternatives
+            own = zeros(0,K); for t = 1:T, rows = (t-1)*A+(1:A); rows = rows(~isnan(C.YY(rows,p))); if ~isempty(rows), own(end+1,:) = mean(a(:,rows),2)'; end, end %#ok<AGROW>
+            own = mean(own,1);
+        end
+        if E.WTP_space > 0, a(1:end-E.WTP_space,:) = a(1:end-E.WTP_space,:).*a(E.WTP_matrix,:); end
         prob = 1;
         for t = 1:T
             rows = (t-1)*A+(1:A); rows = rows(~isnan(C.YY(rows,p))); if isempty(rows), continue, end
@@ -137,7 +144,7 @@ end
 function x = coefficient(d,z,a,b,lower)
 u = normcdf(z); A = exp(a); B = exp(b);
 switch d
-    case 0, x = a+z;
+    case {-1,0}, x = a+z; % the draws for -1 are zeros
     case 1, x = exp(a+z);
     case 2, x = max(a+z,0);
     case 3, x = icdf(makedist('Triangular','A',lower,'B',lower+A,'C',lower+A+B),u);
@@ -241,6 +248,36 @@ for d = [0:4 9:17]
         end
     end
     fprintf('MXL_SCORES_PASS Dist %d: %d cases, largest difference %.1e\n',d,count,worst);
+end
+worst = 0; count = 0; same = 0; % covariates of the means that vary between choice tasks and alternatives
+for full = 0:1
+    for wtp = 0:2
+        for missing = 0:2
+            for scale = 0:1
+                for Dist = {[0 0 1],[1 0 1],[-1 1 0]}
+                    for type = 0:2 % without and with transformed variables
+                        D = Dist{1}; if wtp == 2, D = [D(1) D]; end %#ok<AGROW>
+                        if type == 0, C = likelihoodCase(D,full,wtp,missing,scale); else, C = transformedCase(D,full,wtp,missing,scale,type,[1 2],[.7;1.6]); end
+                        C.err(D == -1,:) = 0; name = sprintf('Dist %s, FullCov %d, WTP_space %d, missing %d, Xs %d, NLTType %d',mat2str(D),full,wtp,missing,scale,type);
+                        V = taskCovariates(C); worst = max(worst,checkScores(V,[name ', Xm by task'])); count = count+1;
+                        % covariates that are the same in all rows of a respondent: the same scores as with one value for each of them
+                        V.XXm = randn(RandStream('mt19937ar','Seed',3),2,C.E.NP); P = V; P.E.mCT = 0; V.XXm = repelem(V.XXm,1,C.E.NAlt*C.E.NCT);
+                        a = BayesScoresMXL(V.YY,V.XXa,V.XXm,V.Xs,V.err,V.E,V.b); p = BayesScoresMXL(P.YY,P.XXa,P.XXm,P.Xs,P.err,P.E,P.b); same = max(same,max(abs(a-p),[],'all'));
+                        assert(same < 1e-9,'%s: scores with constant Xm given by row differ by %.2g.',name,same);
+                    end
+                end
+            end
+        end
+    end
+end
+fprintf('MXL_SCORES_TASK_COVARIATES_PASS %d cases, largest difference %.1e, with constant covariates %.1e\n',count,worst,same);
+for alternative = 0:1 % through MXL, with incomplete data
+    [I,R,E,O] = choices([0 0 1],1); R = rmfield(R,'MNL'); s = RandStream('mt19937ar','Seed',9); E.Dist = [0 0 1]; E.Scores = 1; E.NVarM = 1; E.NamesM = {'m1'};
+    if alternative, I.Xm = randn(s,numel(I.Y),1); else, I.Xm = repelem(randn(s,E.NP*E.NCT,1),E.NAlt,1); end
+    r = estimate([],I,R,E,O,5); assert(isequal(size(r.Scores),[E.NP 3]) && all(isfinite(r.Scores),'all') && all(r.Scores(:,3) > 0),'MXL, Xm by task or alternative: Results.Scores.');
+    M = reshape(I.Xm,E.NAlt*E.NCT,E.NP); M(isnan(reshape(I.Y,size(M)))) = NaN; m = mean(mean(reshape(M,E.NAlt,E.NCT,E.NP),1,'omitnan'),2,'omitnan'); m = m(:);
+    fit = r.bhat(1:2)'+m*r.bhat(7:8)'; gap = abs(mean(r.Scores(:,1:2)-fit,1)); % close to the average of the fitted means
+    assert(all(gap < .15),'MXL, Xm by task or alternative: the average scores differ from the average coefficients by %s.',mat2str(gap,2));
 end
 [I,R,E,O] = choices(); E.Scores = 1; E.Triang = -1;
 for D = {[3 0 1],[3 3 1],[4 0 1]}

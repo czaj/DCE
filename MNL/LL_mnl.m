@@ -75,7 +75,6 @@ if NVarNLT > 0
             XXt(IndXtCase3) = -((-XXt(IndXtCase3)+1).^(2-bt_tmp(IndXtCase3)).*(1-(2-bt_tmp(IndXtCase3)).*log(-XXt(IndXtCase3)+1))-1)./((2-bt_tmp(IndXtCase3)).^2);% X < 0, lam ~= 2
             XXt(IndXtCase4) = 0.5*log(-XXt(IndXtCase4)+1).^2;% X < 0, lam == 2
         end
-        XXt = XXt.*b0(NLTVariables, ones(size(Xa,1), 1))';
     end
     Xa(:, NLTVariables) = Xt;
 end
@@ -114,11 +113,30 @@ else
     betaX = Xa*B(1:NVarA,1); %clear XX b_mtx
 end
 
+if NVarNLT > 0 && NumGrad == 0
+    % Derivative of utility: the derivative of the transformed attribute times its
+    % coefficient in that row, with Xm and, in WTP space, multiplied by the cost.
+    if NVarM == 0
+        XXt = XXt.*B(NLTVariables)';
+    elseif mCT
+        XXt = XXt.*ba(NLTVariables,:)';
+    else
+        XXt = XXt.*ba(NLTVariables,XmIndx2)';
+    end
+end
+
 if NVarS > 0
     if EstimOpt.SCEXP == 1
         cs = exp(Xs*B(NVarA*(1+NVarM)+1:NVarA*(1+NVarM)+NVarS));
     else
         cs = Xs*B(NVarA*(1+NVarM)+1:NVarA*(1+NVarM)+NVarS)+1;
+    end
+    if NVarNLT > 0 && NumGrad == 0
+        XXt = XXt.*cs;
+        dScale = betaX.*Xs; % derivative of utility with respect to the parameters of Xs
+        if EstimOpt.SCEXP == 1
+            dScale = dScale.*cs;
+        end
     end
     betaX = betaX.*cs;
 end
@@ -166,14 +184,15 @@ if nargout == 2 % function value + gradient
         end
         g = Xa(y == 1,:) - Xhat;
         if NVarS > 0
-            gScale = g*B(1:NVarA,1);
-            gScale = gScale.*Xs;
+            if NVarNLT > 0
+                gScale = chosenMinusExpected(dScale,P,y);
+            else
+                gScale = g*B(1:NVarA,1);
+                gScale = gScale.*Xs;
+            end
             g = [g,gScale];
         end
         if NVarNLT > 0
-            if NVarS > 0
-                XXt = XXt.*cs; 
-            end
             XXtt = reshape(XXt,[NAlt,N,NVarNLT]);
             if IsNaN == 0
                 Xhatlam = reshape(sum(P.*XXtt,1),[N,NVarNLT]); % N x NVarNLT
@@ -182,7 +201,11 @@ if nargout == 2 % function value + gradient
             end
             g = [g,XXt(y == 1,:) - Xhatlam];
             if NVarM > 0
-                gm = g(:,repmat(1:NVarA,[1,NVarM])).*(Xm(XmIndx,kron(1:NVarM,ones(1,NVarA))));
+                if mCT
+                    gm = chosenMinusExpected(Xa(:,repmat(1:NVarA,[1,NVarM])).*Xm(:,kron(1:NVarM,ones(1,NVarA))),P,y);
+                else
+                    gm = g(:,repmat(1:NVarA,[1,NVarM])).*(Xm(XmIndx,kron(1:NVarM,ones(1,NVarA))));
+                end
                 g = [g(:,1:NVarA),gm,g(:,NVarA+1:end)];
             end
         end               
@@ -252,15 +275,19 @@ if nargout == 2 % function value + gradient
         end
         g = [g1,g2];
         if NVarS > 0
-            if NVarM == 0
-                gScale = g2*B(NVarA-WTP_space+1:NVarA,:);
-            elseif mCT
-                gScale = sum(g2.*ba_grad(NVarA-WTP_space+1:end,y == 1)',2);
+            if NVarNLT > 0
+                gScale = chosenMinusExpected(dScale,P,y);
             else
-                gScale = sum(g2.*ba_grad(NVarA-WTP_space+1:end,XmIndx)',2);
+                if NVarM == 0
+                    gScale = g2*B(NVarA-WTP_space+1:NVarA,:);
+                elseif mCT
+                    gScale = sum(g2.*ba_grad(NVarA-WTP_space+1:end,y == 1)',2);
+                else
+                    gScale = sum(g2.*ba_grad(NVarA-WTP_space+1:end,XmIndx)',2);
+                end
+                gScale = gScale.*Xs;
             end
-           gScale = gScale.*Xs;
-           g = [g,gScale];
+            g = [g,gScale];
         end
         if NVarNLT > 0
             XXtt = reshape(XXt,[NAlt,N,NVarNLT]);
@@ -299,3 +326,9 @@ if nargout == 2 % function value + gradient
         end
     end
 end
+
+function g = chosenMinusExpected(D,P,y)
+% Derivatives of the log-probabilities of the choices (rows) from the derivatives of utility D, one row
+% per alternative and one column per parameter. P: probabilities (alternatives x tasks).
+D = D(:,:);
+g = D(y == 1,:) - reshape(nansum(P.*reshape(D,[size(P),size(D,2)]),1),[size(P,2),size(D,2)]);

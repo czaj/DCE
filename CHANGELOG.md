@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+- **MNL with `NLTVariables`: the analytical gradient, used by default, is corrected
+  in WTP-space and with `Xm`.** The derivative of the transformation parameter
+  used the estimate of the attribute's coefficient alone, without the cost
+  coefficient (since the first version) and without the effects of `Xm` (since
+  April 2016, 69aaa3c). With `Xm` that vary between choice tasks or alternatives
+  in preference space (since May 2022, 4dc6653) the gradient of the effects of
+  `Xm` was wrong as well. The likelihood was right and is identical. The optimizer
+  could stop below the maximum, typically with `exitflag = 5`, and the standard
+  errors based on this gradient (`HessEstFix = 5`) and on the optimizer's Hessian
+  (`0`) were wrong. **Re-estimate earlier models with `NLTVariables` and `Xm`, and
+  recompute standard errors in WTP-space without `Xm`, unless they were obtained
+  with `NumGrad = 1` or had `Xs`.** In simulated data (200 respondents, 8
+  tasks, ten such models) the maximum was missed by 71 and 148 log-likelihood
+  points with task-level `Xm` in preference space, by 0.01-0.26 (up to 0.6
+  standard errors) in the other models with `Xm`, and it was the same in
+  WTP-space without `Xm`; the standard errors of the transformation parameter with
+  `HessEstFix = 5` were too large by 9-45% or could not be computed.
+- MNL with `NLTVariables` and `Xs` uses the analytical gradient, now correct also
+  with `SCEXP = 0` and missing alternatives, instead of switching to the numerical
+  one with a warning. The estimates are the same up to the tolerance of the
+  optimizer.
+- **MXL with `Scores = 1` works with `Xm` that vary between choice tasks or
+  alternatives**, also with `Spike`; since such `Xm` were introduced in May 2022
+  (4dc6653) it stopped after the estimation. The coefficient of a respondent then
+  differs between tasks, and `Results.Scores` is the posterior mean of its average
+  over the tasks the respondent completed, each with the same weight (with `Xm`
+  that vary between alternatives, averaged first over the alternatives available
+  in the task). With `Xm` that are constant for a respondent this is the score as
+  before, and those scores are identical.
+- Regression tests: `tests/test_mnl_transformations.m` and the parts `'scores'` of
+  `tests/test_mxl_distributions.m` and `tests/test_mxl_spike.m`, which fail on the
+  previous code.
 - **MXL with `Scores = 1`: `Results.Scores` changes for every `Dist` other than
   0 and -1.** The scores are again the posterior means of each respondent's
   coefficient itself, on the scale on which it enters utility (in WTP-space, of

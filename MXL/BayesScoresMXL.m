@@ -5,6 +5,12 @@ function [Score,Mass] = BayesScoresMXL(YY,XXa,XXm,Xs,err,EstimOpt,b0)
 % They are means of the coefficient itself, on the scale on which it enters
 % utility, for every distribution (after exp() for a lognormal one); in WTP-space
 % of the WTP, before multiplication by the cost coefficient.
+% With Xm that vary between choice tasks or alternatives (EstimOpt.mCT = 1) the
+% coefficient of a respondent differs between them. The score is then the posterior
+% mean of its average over the choice tasks the respondent completed, each task with
+% the same weight (if Xm vary between alternatives, averaged first over the
+% alternatives available in the task). With Xm constant for each respondent this is
+% the coefficient itself.
 
 Mass = [];
 if ~isempty(mxl_spike_setup(EstimOpt))
@@ -519,19 +525,17 @@ else
     %     end
 end
 
-%% Transformation from standard normal to normal(mu, sig2) draws
-if mCT == 0
-    b0n = b0a + b0m*XXm;
-    b0n = reshape(b0n((1:size(b0n,1))'*ones(1,NRep),(1:size(b0n,2))'),[NVarA,NRep*NP]);  % NVarA x NRep*NP
-    b_mtx = b0n + VC*err;  % NVarA x NRep*NP
-    % draws for distributions 3, 4 and 5 remain standard normal in b_mtx
-    % and are adjusted below
-else
-    Xmfit = reshape(b0m*XXm, [NVarA, 1, NAlt*NCT,NP]); 
-    b_mtx = reshape(b0a + VC*err,[NVarA, NRep, 1, NP]);  % NVarA x NRep*NP
-    b_mtx = reshape(b_mtx + Xmfit, [NVarA, NRep*NAlt*NCT*NP]);
-    
+if mCT ~= 0 % only for normal, lognormal and fixed coefficients
+    Score = respondentScores(YY,XXa,XXm,Xs,err,EstimOpt,b0a,b0m,VC,b0s,1,zeros(1,0)',NaN(NVarA,1));
+    return
 end
+
+%% Transformation from standard normal to normal(mu, sig2) draws
+b0n = b0a + b0m*XXm;
+b0n = reshape(b0n((1:size(b0n,1))'*ones(1,NRep),(1:size(b0n,2))'),[NVarA,NRep*NP]);  % NVarA x NRep*NP
+b_mtx = b0n + VC*err;  % NVarA x NRep*NP
+% draws for distributions 3, 4 and 5 remain standard normal in b_mtx
+% and are adjusted below
 
 %% Transformations for other distributions
 
@@ -676,12 +680,7 @@ end
 b_score = b_mtx; % the coefficients themselves, before multiplication by the cost coefficient
 
 if WTP_space > 0
-    if mCT == 0
-        b_mtx_grad = reshape(b_mtx,[NVarA,NRep,NP]); % needed for gradient calculation in WTP_space
-    else
-        b_mtx_grad = reshape(b_mtx,[NVarA,NRep,NAlt*NCT, NP]); % needed for gradient calculation in WTP_space
-        b_mtx_grad = permute(b_mtx_grad, [3 1 2 4]);
-    end
+    b_mtx_grad = reshape(b_mtx,[NVarA,NRep,NP]); % needed for gradient calculation in WTP_space
     b_mtx(1:end-WTP_space,:) = b_mtx(1:end-WTP_space,:).*b_mtx(WTP_matrix,:);
 else
     b_mtx_grad = zeros(0,0,NP);
@@ -691,11 +690,7 @@ if NVarS > 0
     cs = reshape(exp(Xs*b0s),[NAlt*NCT,1,NP]);
     XXa = XXa .* cs;
 end
-if mCT == 0
-    b_mtx = reshape(b_mtx,[NVarA,NRep,NP]);
-else
-    b_mtx = permute(reshape(b_mtx,[NVarA,NRep,NAlt*NCT, NP]), [3, 1, 2, 4]); % NAlt*NCT x NvarA x NRep x NP
-end
+b_mtx = reshape(b_mtx,[NVarA,NRep,NP]);
 % p0 = zeros(NP,1);
 p0 = zeros(NP,NRep);
 
@@ -704,141 +699,71 @@ p0 = zeros(NP,NRep);
         % chosen alternative indicator        
         YYy = YY == 1;
 
-        if mCT == 0 
-            % calculation of the chosen alternative probability estimator for
-            % each individual        
-            parfor n = 1:NP   % for each person
-                % utility function    
-                %if mCT == 0
-                U = reshape(XXa(:,:,n)*b_mtx(:,:,n),[NAlt,NCT,NRep]);
+        % calculation of the chosen alternative probability estimator for
+        % each individual        
+        parfor n = 1:NP   % for each person
+            % utility function    
+            %if mCT == 0
+            U = reshape(XXa(:,:,n)*b_mtx(:,:,n),[NAlt,NCT,NRep]);
 
-                U = exp(U - max(U,[],1)); % rescale utility to avoid exploding
-                % denominator term of the conditional probability fraction
-                % (denominator of the logit probability (sum over alternatives))            
-                U_sum = reshape(sum(U,1),[NCT,NRep]);
-                YYy_n = YYy(:,n);
-                % numerator term of the conditional probability fraction            
-                U_selected = reshape(U(YYy_n(:,ones(NRep,1))),[NCT,NRep]);
-                % calculate probability estimator for the chosen alternative
-                % prod for panel data, mean for simulated probability            
-                p0(n,:) = prod(U_selected./U_sum,1);
-            end            
-        else
-            % calculation of the chosen alternative probability estimator for
-            % each individual        
-            parfor n = 1:NP   % for each person
-                % utility function    
-                %if mCT ~= 0
-                U = reshape(sum(XXa(:,:,n).*b_mtx(:,:,:,n),2), [NAlt, NCT, NRep]);
-                
-                U = exp(U - max(U,[],1)); % rescale utility to avoid exploding
-                % denominator term of the conditional probability fraction
-                % (denominator of the logit probability (sum over alternatives))            
-                U_sum = reshape(sum(U,1),[NCT,NRep]);
-                YYy_n = YYy(:,n);
-                % numerator term of the conditional probability fraction            
-                U_selected = reshape(U(YYy_n(:,ones(NRep,1))),[NCT,NRep]);
-                % calculate probability estimator for the chosen alternative
-                % prod for panel data, mean for simulated probability            
-                % p0(n) = mean(prod(U_selected./U_sum,1),2);
-                p0(n,:) = prod(U_selected./U_sum,1);
-            end 
-        end
+            U = exp(U - max(U,[],1)); % rescale utility to avoid exploding
+            % denominator term of the conditional probability fraction
+            % (denominator of the logit probability (sum over alternatives))            
+            U_sum = reshape(sum(U,1),[NCT,NRep]);
+            YYy_n = YYy(:,n);
+            % numerator term of the conditional probability fraction            
+            U_selected = reshape(U(YYy_n(:,ones(NRep,1))),[NCT,NRep]);
+            % calculate probability estimator for the chosen alternative
+            % prod for panel data, mean for simulated probability            
+            p0(n,:) = prod(U_selected./U_sum,1);
+        end            
 
     else
-        if mCT == 0
-            parfor n = 1:NP
-                YnanInd = ~isnan(YY(:,n));
-                XXa_n = XXa(:,:,n);
-                NAltMissIndExp_n = NAltMissIndExp(:,n);
-                NAltMissIndExp_n = NAltMissIndExp_n(YnanInd);
-                if var(NAltMissIndExp_n(NAltMissIndExp_n > 0)) == 0 % if NAlt is constant per individual (but can vary between individuals)
-                    %if mCT == 0
-                    U = reshape(XXa_n(YnanInd,:)*b_mtx(:,:,n),[NAltMiss(n),NCTMiss(n),NRep]);
+        parfor n = 1:NP
+            YnanInd = ~isnan(YY(:,n));
+            XXa_n = XXa(:,:,n);
+            NAltMissIndExp_n = NAltMissIndExp(:,n);
+            NAltMissIndExp_n = NAltMissIndExp_n(YnanInd);
+            if var(NAltMissIndExp_n(NAltMissIndExp_n > 0)) == 0 % if NAlt is constant per individual (but can vary between individuals)
+                %if mCT == 0
+                U = reshape(XXa_n(YnanInd,:)*b_mtx(:,:,n),[NAltMiss(n),NCTMiss(n),NRep]);
 
-                    U = exp(U - max(U,[],1));
-                    U_sum = reshape(sum(U,1),[NCTMiss(n),NRep]);
+                U = exp(U - max(U,[],1));
+                U_sum = reshape(sum(U,1),[NCTMiss(n),NRep]);
+            else
+                NAltMissInd_n = NAltMissInd(:,n);
+                NAltMissInd_n = NAltMissInd_n(MissingCT(:,n) == 0);
+                %if mCT == 0
+                U = XXa_n(YnanInd,:)*b_mtx(:,:,n);
+
+                Uniq = unique(NAltMissIndExp_n);
+                U_sum = zeros(NCTMiss(n),NRep);
+                if length(Uniq) == 2
+                    U_tmp = U(NAltMissIndExp_n == Uniq(1),:);
+                    U_tmp = reshape(U_tmp,[Uniq(1),size(U_tmp,1)/Uniq(1),NRep]);
+                    U_tmp = exp(U_tmp - max(U_tmp));
+                    U_sum(NAltMissInd_n == Uniq(1),:) = reshape(sum(U_tmp,1),[size(U_tmp,2),NRep]);
+                    U(NAltMissIndExp_n == Uniq(1),:) = reshape(U_tmp,[size(U_tmp,2)*Uniq(1),NRep]);
+                    U_tmp = U(NAltMissIndExp_n == Uniq(2),:);
+                    U_tmp = reshape(U_tmp,[Uniq(2),size(U_tmp,1)/Uniq(2),NRep]);
+                    U_tmp = exp(U_tmp - max(U_tmp));
+                    U_sum(NAltMissInd_n == Uniq(2),:) = reshape(sum(U_tmp,1),[size(U_tmp,2),NRep]);
+                    U(NAltMissIndExp_n == Uniq(2),:) = reshape(U_tmp,[size(U_tmp,2)*Uniq(2),NRep]);
                 else
-                    NAltMissInd_n = NAltMissInd(:,n);
-                    NAltMissInd_n = NAltMissInd_n(MissingCT(:,n) == 0);
-                    %if mCT == 0
-                    U = XXa_n(YnanInd,:)*b_mtx(:,:,n);
-
-                    Uniq = unique(NAltMissIndExp_n);
-                    U_sum = zeros(NCTMiss(n),NRep);
-                    if length(Uniq) == 2
-                        U_tmp = U(NAltMissIndExp_n == Uniq(1),:);
-                        U_tmp = reshape(U_tmp,[Uniq(1),size(U_tmp,1)/Uniq(1),NRep]);
+                    for i = 1:length(Uniq)
+                        U_tmp = U(NAltMissIndExp_n == Uniq(i),:);
+                        U_tmp = reshape(U_tmp,[Uniq(i),size(U_tmp,1)/Uniq(i),NRep]);
                         U_tmp = exp(U_tmp - max(U_tmp));
-                        U_sum(NAltMissInd_n == Uniq(1),:) = reshape(sum(U_tmp,1),[size(U_tmp,2),NRep]);
-                        U(NAltMissIndExp_n == Uniq(1),:) = reshape(U_tmp,[size(U_tmp,2)*Uniq(1),NRep]);
-                        U_tmp = U(NAltMissIndExp_n == Uniq(2),:);
-                        U_tmp = reshape(U_tmp,[Uniq(2),size(U_tmp,1)/Uniq(2),NRep]);
-                        U_tmp = exp(U_tmp - max(U_tmp));
-                        U_sum(NAltMissInd_n == Uniq(2),:) = reshape(sum(U_tmp,1),[size(U_tmp,2),NRep]);
-                        U(NAltMissIndExp_n == Uniq(2),:) = reshape(U_tmp,[size(U_tmp,2)*Uniq(2),NRep]);
-                    else
-                        for i = 1:length(Uniq)
-                            U_tmp = U(NAltMissIndExp_n == Uniq(i),:);
-                            U_tmp = reshape(U_tmp,[Uniq(i),size(U_tmp,1)/Uniq(i),NRep]);
-                            U_tmp = exp(U_tmp - max(U_tmp));
-                            U_sum(NAltMissInd_n == Uniq(i),:) = reshape(sum(U_tmp,1),[size(U_tmp,2),NRep]);
-                            U(NAltMissIndExp_n == Uniq(i),:) = reshape(U_tmp,[size(U_tmp,2)*Uniq(i),NRep]);
-                        end
+                        U_sum(NAltMissInd_n == Uniq(i),:) = reshape(sum(U_tmp,1),[size(U_tmp,2),NRep]);
+                        U(NAltMissIndExp_n == Uniq(i),:) = reshape(U_tmp,[size(U_tmp,2)*Uniq(i),NRep]);
                     end
                 end
-                YYy_n = YY(:,n)==1;
-                U_selected = reshape(U(YYy_n(YnanInd,ones(NRep,1))),[NCTMiss(n),NRep]);
-                % p0(n) = mean(prod(U_selected./U_sum,1));
-                p0(n,:) = prod(U_selected./U_sum,1);
-            end            
-        else
-            parfor n = 1:NP
-                YnanInd = ~isnan(YY(:,n));
-                XXa_n = XXa(:,:,n);
-                NAltMissIndExp_n = NAltMissIndExp(:,n);
-                NAltMissIndExp_n = NAltMissIndExp_n(YnanInd);
-                if var(NAltMissIndExp_n(NAltMissIndExp_n > 0)) == 0 % if NAlt is constant per individual (but can vary between individuals)
-                    %if mCT ~= 0
-                    U = reshape(sum(XXa_n(YnanInd,:).*b_mtx(YnanInd,:,:,n),2), [NAltMiss(n),NCTMiss(n), NRep]);
-
-                    U = exp(U - max(U,[],1));
-                    U_sum = reshape(sum(U,1),[NCTMiss(n),NRep]);
-                else
-                    NAltMissInd_n = NAltMissInd(:,n);
-                    NAltMissInd_n = NAltMissInd_n(MissingCT(:,n) == 0);
-                    %if mCT ~= 0
-                    U = reshape(sum(XXa_n(YnanInd,:).*b_mtx(YnanInd,:,:,n),2), [NAltMiss(n)*NCTMiss(n), NRep]);
-
-                    Uniq = unique(NAltMissIndExp_n);
-                    U_sum = zeros(NCTMiss(n),NRep);
-                    if length(Uniq) == 2
-                        U_tmp = U(NAltMissIndExp_n == Uniq(1),:);
-                        U_tmp = reshape(U_tmp,[Uniq(1),size(U_tmp,1)/Uniq(1),NRep]);
-                        U_tmp = exp(U_tmp - max(U_tmp));
-                        U_sum(NAltMissInd_n == Uniq(1),:) = reshape(sum(U_tmp,1),[size(U_tmp,2),NRep]);
-                        U(NAltMissIndExp_n == Uniq(1),:) = reshape(U_tmp,[size(U_tmp,2)*Uniq(1),NRep]);
-                        U_tmp = U(NAltMissIndExp_n == Uniq(2),:);
-                        U_tmp = reshape(U_tmp,[Uniq(2),size(U_tmp,1)/Uniq(2),NRep]);
-                        U_tmp = exp(U_tmp - max(U_tmp));
-                        U_sum(NAltMissInd_n == Uniq(2),:) = reshape(sum(U_tmp,1),[size(U_tmp,2),NRep]);
-                        U(NAltMissIndExp_n == Uniq(2),:) = reshape(U_tmp,[size(U_tmp,2)*Uniq(2),NRep]);
-                    else
-                        for i = 1:length(Uniq)
-                            U_tmp = U(NAltMissIndExp_n == Uniq(i),:);
-                            U_tmp = reshape(U_tmp,[Uniq(i),size(U_tmp,1)/Uniq(i),NRep]);
-                            U_tmp = exp(U_tmp - max(U_tmp));
-                            U_sum(NAltMissInd_n == Uniq(i),:) = reshape(sum(U_tmp,1),[size(U_tmp,2),NRep]);
-                            U(NAltMissIndExp_n == Uniq(i),:) = reshape(U_tmp,[size(U_tmp,2)*Uniq(i),NRep]);
-                        end
-                    end
-                end
-                YYy_n = YY(:,n)==1;
-                U_selected = reshape(U(YYy_n(YnanInd,ones(NRep,1))),[NCTMiss(n),NRep]);
-                % p0(n) = mean(prod(U_selected./U_sum,1));
-                p0(n,:) = prod(U_selected./U_sum,1);
-            end              
-        end
+            end
+            YYy_n = YY(:,n)==1;
+            U_selected = reshape(U(YYy_n(YnanInd,ones(NRep,1))),[NCTMiss(n),NRep]);
+            % p0(n) = mean(prod(U_selected./U_sum,1));
+            p0(n,:) = prod(U_selected./U_sum,1);
+        end            
     end
 
     % save tmp1
@@ -873,12 +798,7 @@ end
 function [Score,Mass] = spikeScores(YY,XXa,XXm,Xs,err,opt,b)
 b = b(:);
 if ~isempty(opt.ExpB), b(opt.ExpB) = exp(b(opt.ExpB)); end
-if opt.mCT ~= 0
-    error('MXL:SpikeSpecification','Individual scores need respondent-specific Xm with EstimOpt.Spike.')
-end
 K = opt.NVarA;
-R = opt.NRep;
-T = opt.NAlt*opt.NCT;
 mu = b(1:K);
 if opt.FullCov == 0
     VC = diag(b(K+1:2*K));
@@ -893,15 +813,36 @@ last = last+K*opt.NVarM;
 bs = b(last+1:last+opt.NVarS);
 [~,~,inMass,held] = mxl_spike_setup(opt);
 w = mxl_spike_weights(b(last+opt.NVarS+1:end),inMass);
+[Score,Mass] = respondentScores(YY,XXa,XXm,Xs,err,opt,mu,bm,VC,bs,w,inMass,held);
+
+function [Score,Mass] = respondentScores(YY,XXa,XXm,Xs,err,opt,mu,bm,VC,bs,w,inMass,held)
+% Scores one respondent at a time, for normal, lognormal and fixed coefficients. w: weights of the
+% combinations of masses (1 without them), inMass and held: see mxl_spike_setup.
+K = opt.NVarA;
+R = opt.NRep;
+T = opt.NAlt*opt.NCT;
 inExp = opt.Dist(:) == 1;
 Score = zeros(opt.NP,K);
 Mass = zeros(opt.NP,size(inMass,1));
 for n = 1:opt.NP
     E = err(:,(n-1)*R+(1:R));
-    if opt.NVarM > 0, M = XXm(:,n); else, M = zeros(0,1); end
+    M = zeros(0,1);
+    if opt.NVarM > 0 && opt.mCT == 0, M = XXm(:,n); elseif opt.NVarM > 0, M = XXm(:,(n-1)*T+(1:T)); end
     if opt.NVarS > 0, scaleX = Xs((n-1)*T+(1:T),:); else, scaleX = zeros(T,0); end
-    beta = mu+bm*M+VC*E;
-    beta(inExp,:) = exp(beta(inExp,:));
+    if opt.mCT == 0
+        beta = mu+bm*M+VC*E;
+        beta(inExp,:) = exp(beta(inExp,:));
+    else % the average over the completed choice tasks
+        available = reshape(~isnan(YY(:,n)),opt.NAlt,opt.NCT);
+        share = available./max(sum(available,1),1)/sum(any(available,1));
+        base = mu+VC*E;
+        beta = zeros(K,R);
+        for t = find(share(:))'
+            z = base+bm*M(:,t);
+            z(inExp,:) = exp(z(inExp,:));
+            beta = beta+share(t)*z;
+        end
+    end
     p = zeros(numel(w),1);
     for m = 1:numel(w)
         panel = w(m).*mxl_choice(YY(:,n),XXa(:,:,n),M,scaleX,E,opt,mu,bm,VC,bs,[],[],held(:,m));

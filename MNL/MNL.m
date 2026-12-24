@@ -321,14 +321,6 @@ if isfield(EstimOpt,'BActive')
     EstimOpt.BActive = EstimOpt.BActive(:)';
 end
 
-if EstimOpt.NVarS > 0 && EstimOpt.NVarNLT > 0 && EstimOpt.NumGrad == 0
-    EstimOpt.NumGrad = 1;
-    OptimOpt.GradObj = 'off';
-    if EstimOpt.Display ~= 0
-        cprintf(rgb('DarkOrange'), 'WARNING: Setting user-supplied gradient off - covariates of scale jointly with nonlinear transformations not supported by analytical gradient \n')
-    end
-end
-
 if EstimOpt.ConstVarActive == 1
     if ~isfield(EstimOpt,'BActive') || isempty(EstimOpt.BActive) || sum(EstimOpt.BActive == 0) == 0
         error ('Are there any constraints on model parameters (EstimOpt.ConstVarActive)? Constraints not provided (EstimOpt.BActive).')
