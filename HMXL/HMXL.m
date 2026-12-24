@@ -663,6 +663,9 @@ if EstimOpt.NVarM > 0
         end
     end
     EstimOpt.mCT = any(Xm_varies(:));
+    if EstimOpt.mCT ~= 0 && EstimOpt.Scores ~= 0
+        error('HMXL:ScoresXm','EstimOpt.Scores = 1 is not available when INPUT.Xm vary between choice tasks or alternatives: a respondent then has no single coefficient vector. Set EstimOpt.Scores = 0.')
+    end
     if EstimOpt.mCT == 0
         INPUT.Xm = Xm_resp; % NVarM x NP
     else

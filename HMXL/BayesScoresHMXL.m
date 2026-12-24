@@ -162,11 +162,26 @@ probs = zeros(NP,NRep);
             YnanInd = ~isnan(Y(:,n));
             Yy_n = Y(:,n) == 1;
             Xa_n = Xa(:,:,n);
-            U = reshape(Xa_n(YnanInd,:)*b_mtx_sliced(:,:,n),NAltMiss(n),NCTMiss(n),NRep);            
-            U = exp(U - max(U)); % rescale utility to avoid exploding
-            U_sum = reshape(sum(U,1),[NCTMiss(n),NRep]);
-            U_selected = reshape(U(Yy_n(YnanInd,ones(NRep,1))),[NCTMiss(n),NRep]);
-            probs(n,:) = prod(U_selected./U_sum,1);
+            NAltMissInd_n = NAltMissInd(:,n);
+            NAltMissInd_n = NAltMissInd_n(MissingCT(:,n) == 0); % alternatives available in each completed task
+            if all(NAltMissInd_n == NAltMissInd_n(1))
+                U = reshape(Xa_n(YnanInd,:)*b_mtx_sliced(:,:,n),NAltMissInd_n(1),NCTMiss(n),NRep);
+                U = exp(U - max(U,[],1)); % rescale utility to avoid exploding
+                U_sum = reshape(sum(U,1),[NCTMiss(n),NRep]);
+                U_selected = reshape(U(Yy_n(YnanInd,ones(NRep,1))),[NCTMiss(n),NRep]);
+                probs(n,:) = prod(U_selected./U_sum,1);
+            else % the number of available alternatives differs between the tasks
+                U = Xa_n(YnanInd,:)*b_mtx_sliced(:,:,n);
+                taskInd = repelem((1:NCTMiss(n))',NAltMissInd_n(:));
+                Y_av = Yy_n(YnanInd);
+                prob_n = ones(1,NRep);
+                for t = 1:NCTMiss(n)
+                    rows = taskInd == t;
+                    U_t = exp(U(rows,:) - max(U(rows,:),[],1));
+                    prob_n = prob_n.*(U_t(Y_av(rows),:)./sum(U_t,1));
+                end
+                probs(n,:) = prob_n;
+            end
         end
     end 
     
