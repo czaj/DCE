@@ -681,7 +681,7 @@ if isfield(EstimOpt,'StrMatrix')
             EstimOpt.StrMatrix = repmat(EstimOpt.StrMatrix,[1,EstimOpt.NVarStr]);
         end
         if ~isfield(EstimOpt,'BActive')
-            EstimOpt.BActive = ones(1,EstimOpt.NVarA*(1 + EstimOpt.NLatent + EstimOpt.NVarM) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut);
+            EstimOpt.BActive = ones(1,EstimOpt.NVarA*(1 + EstimOpt.NLatent + EstimOpt.NVarM) + EstimOpt.NVarS + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut);
         end
         EstimOpt.BActive = StrSelect(EstimOpt,1);
     else
@@ -696,7 +696,7 @@ if isfield(EstimOpt,'LVMatrix') && ~isempty(EstimOpt.LVMatrix)
         error('Incorrect size of EstimOpt.LVMatrix - number of columns must be equal to the number of Latent Variables')
     end
     if ~isfield(EstimOpt,'BActive') || isempty(EstimOpt.BActive)
-        EstimOpt.BActive = ones(1,EstimOpt.NVarA*(1 + EstimOpt.NLatent + EstimOpt.NVarM) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut);
+        EstimOpt.BActive = ones(1,EstimOpt.NVarA*(1 + EstimOpt.NLatent + EstimOpt.NVarM) + EstimOpt.NVarS + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut);
     end
     EstimOpt.BActive(hybrid_lv_indices('HMNL',EstimOpt)) = EstimOpt.LVMatrix(:);
 end
