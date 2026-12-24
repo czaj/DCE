@@ -272,6 +272,13 @@ if EstimOpt.FullCov == 0
         if (isfield(Results_old,'MDCEV') && isfield(Results_old.MDCEV,'bhat') && length(Results_old.MDCEV.bhat) == (EstimOpt.NVarA*(1+EstimOpt.NVarM) + EstimOpt.NVarP*(1+EstimOpt.NVarU) + 1))
             disp('Using MDCEV for starting values')
             b0 = [Results_old.MDCEV.bhat(1:EstimOpt.NVarA); 0.1*ones(EstimOpt.NVarA,1); Results_old.MDCEV.bhat(EstimOpt.NVarA+1:end)];
+            if sum(EstimOpt.Dist == 1) > 0 % lognormal: the parameter is the mean of the logarithm of the coefficient (as MXL does with the MNL estimates)
+                if any(b0(EstimOpt.Dist == 1) <= 0)
+                    cprintf(rgb('DarkOrange'),'WARNING: MDCEV estimates of log-normally distributed parameters are not positive - using arbitrary starting values (the sign of the attribute may need to be reversed) \n')
+                    b0(b0(1:size(EstimOpt.Dist,2)) <= 0 & EstimOpt.Dist' == 1) = 1.01;
+                end
+                b0(EstimOpt.Dist == 1) = log(b0(EstimOpt.Dist == 1));
+            end
         else
             error('No starting values - Estimate MDCEV first')
         end   
