@@ -25,10 +25,17 @@ function test_hybrid_data_handling(parts)
 %               out of the table. Before the fix they stopped after the estimation
 %               ("Unrecognized field name "MNL0""), although the code that fills the
 %               table already allowed for a missing MNL0.
+% 'unused'      The rows of a choice task without an answer (MissingInd = 1) do not
+%               count, whatever they hold: NaN in all their columns, for the first or the
+%               last task of 15 respondents, gives the results of the same data with the
+%               values in place. Before the fix an indicator that was NaN only there was
+%               missing for the whole respondent (OLS and ordered probit, without a
+%               message) or stopped the model (the other types), and NaN in the
+%               structural covariates of the first task stopped it.
 %
 %   test_hybrid_data_handling          all parts
 %   test_hybrid_data_handling('null')  one part (or a cell array of parts)
-if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0'}; end
+if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 models = {'MIMIC','HMNL','HMXL'};
@@ -100,21 +107,52 @@ if ismember('mnl0',parts)
         fprintf('HYBRID_WITHOUT_MNL0_PASS %s LL %.6f\n',m{1},r.LL);
     end
 end
+
+if ismember('unused',parts)
+    for m = models
+        for mea = {[0 2],[1 3]}
+            for task = [1 4]
+                F = hybrid_public_fixture(m{1},'mea',mea{1},'Q',1);
+                rows = F.EstimOpt.NAlt*F.EstimOpt.NCT; out = false(rows,F.EstimOpt.NP);
+                out((task-1)*F.EstimOpt.NAlt+(1:F.EstimOpt.NAlt),1:15) = true;
+                F.INPUT.Y(out) = NaN; F.INPUT.MissingInd = double(out(:));
+                G = F;
+                for f = {'Xa','Xstr','Xmea','Xmea_exp'}, G.INPUT.(f{1})(out(:),:) = NaN; end
+                a = run(F,1); b = run(G,1);
+                label = sprintf('%s, indicators %s, task %d not answered',m{1},mat2str(mea{1}),task);
+                assert(isequal(b.INPUT.Xmea,a.INPUT.Xmea) && ~any(b.EstimOpt.MissingIndMea,'all'),'%s: NaN in rows that are not used changed the indicators (%d missing).',label,nnz(b.EstimOpt.MissingIndMea));
+                assert(isequal(a.LL,b.LL) && isequal(a.bhat,b.bhat),'%s: LL %.8f with the values in place, %.8f with NaN there.',label,a.LL,b.LL);
+            end
+        end
+        fprintf('HYBRID_UNUSED_ROWS_PASS %s\n',m{1});
+    end
+end
 end
 
-function r = run(F,iterations,varargin)
+function [r,text] = run(F,iterations,varargin)
 % DataCleanDCE and the entry function from the data-generating values, quietly.
-% 'noMNL0',true: Results_old without the constants-only MNL.
+% 'noMNL0',true: Results_old without the constants-only MNL. 'old',R: the fields of the
+% struct R added to Results_old. With two outputs an error of the model is returned as r
+% (text is the output up to it).
 global B_backup %#ok<GVMIS>
-E = F.EstimOpt; E.OutputDir = tempdir; noMNL0 = false;
+E = F.EstimOpt; E.OutputDir = tempdir; noMNL0 = false; old = struct();
 for k = 1:2:numel(varargin)
-    if strcmp(varargin{k},'noMNL0'), noMNL0 = varargin{k+1}; else, E.(varargin{k}) = varargin{k+1}; end
+    switch varargin{k}
+        case 'noMNL0', noMNL0 = varargin{k+1};
+        case 'old', old = varargin{k+1};
+        otherwise, E.(varargin{k}) = varargin{k+1};
+    end
 end
 [~,I,R,E,O] = evalc('DataCleanDCE(F.INPUT,E)');
 if noMNL0, R = rmfield(R,'MNL0'); end
+for f = fieldnames(old)', R.(f{1}) = old.(f{1}); end
 O.MaxIterations = iterations; O.Display = 'off'; O.OutputFcn = [];
 R.(F.field).b0 = F.b0;
 B_backup = [];
-[~,r] = evalc('feval(F.model,I,R,E,O)');
+if nargout > 1
+    text = evalc('try, r = feval(F.model,I,R,E,O); catch r, end');
+else
+    [~,r] = evalc('feval(F.model,I,R,E,O)');
+end
 B_backup = [];
 end

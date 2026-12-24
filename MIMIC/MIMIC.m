@@ -240,6 +240,11 @@ else
     cprintf(rgb('DarkOrange'),'WARNING: EstimOpt.MissingIndMea has incompatible size - ignoring it and detecting missing Xmea from INPUT.Xmea.\n')
     EstimOpt.MissingIndMea = AutoMissingIndMea;
 end
+if exist('hybrid_used_rows','file') ~= 2
+    addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'Hybrid'));
+end
+[usedRows,firstRow] = hybrid_used_rows(INPUT.MissingInd,EstimOpt.NAlt*EstimOpt.NCT);
+EstimOpt.MissingIndMea = EstimOpt.MissingIndMea & usedRows; % NaN in the rows of a choice task without an answer do not make the indicator of a respondent missing
 INPUT.Xmea(EstimOpt.MissingIndMea == 1) = NaN;
 clear AutoMissingIndMea;
 
@@ -283,7 +288,7 @@ for i = 1:size(EstimOpt.MeaMatrix,2)
         cprintf(rgb('DarkOrange'),'WARNING: There are over 10 levels for measurement variable %d \n',i)
     end
     if EstimOpt.MeaSpecMatrix(i) == 1 % MNL
-        idxMNLtmp = (EstimOpt.MissingIndMea(:,i) == 0) & isfinite(INPUT.Xmea(:,i)); % all rows: the first row of a respondent is used below, also when its choice task is missing
+        idxMNLtmp = usedRows & (EstimOpt.MissingIndMea(:,i) == 0) & isfinite(INPUT.Xmea(:,i));
         [~, ~, indAval] = unique(INPUT.Xmea(idxMNLtmp,i));
         INPUT.Xmea(idxMNLtmp,i) = indAval; % make unique values positive (avoid problems with dummyvar)
         INPUT.Xmea(~idxMNLtmp & EstimOpt.MissingIndMea(:,i) == 1,i) = NaN;
@@ -513,7 +518,7 @@ disp(['Using following models for attitudes: ' char(EstimOpt.Names)]);
 %     end
 % end
 
-INPUT.Xstr = double(INPUT.Xstr(1:EstimOpt.NAlt*EstimOpt.NCT:end,:));
+INPUT.Xstr = double(INPUT.Xstr(firstRow,:));
 % normalize explanatory variables for structural equations:
 if ~isfield(EstimOpt,'StrNorm')
     EstimOpt.StrNorm = ones(EstimOpt.NVarStr,1);
@@ -536,7 +541,7 @@ NRowsPerP_tmp = EstimOpt.NAlt*EstimOpt.NCT;
 MissingIndMea_tmp = reshape(EstimOpt.MissingIndMea,[NRowsPerP_tmp,EstimOpt.NP,NMea_tmp]);
 EstimOpt.MissingIndMea = reshape(squeeze(any(MissingIndMea_tmp,1)),[EstimOpt.NP,NMea_tmp]);
 
-INPUT.Xmea = INPUT.Xmea(1:NRowsPerP_tmp:end,:);
+INPUT.Xmea = INPUT.Xmea(firstRow,:);
 INPUT.Xmea(EstimOpt.MissingIndMea == 1) = NaN;
 clear NMea_tmp NRowsPerP_tmp MissingIndMea_tmp;
 
@@ -544,7 +549,7 @@ clear NMea_tmp NRowsPerP_tmp MissingIndMea_tmp;
 %     INPUT.Xmea_exp = INPUT.Xmea_exp(1:EstimOpt.NAlt*EstimOpt.NCT:end,:);
 % end
 if EstimOpt.NVarMeaExp > 0
-    INPUT.Xmea_exp = INPUT.Xmea_exp(1:EstimOpt.NAlt*EstimOpt.NCT:end,:);
+    INPUT.Xmea_exp = INPUT.Xmea_exp(firstRow,:);
     % normalize explanatory variables for measurement equations:
     if ~isfield(EstimOpt,'MeaExpNorm')
         EstimOpt.MeaExpNorm = ones(EstimOpt.NVarMeaExp,1);
