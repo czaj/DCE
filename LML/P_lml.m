@@ -21,7 +21,11 @@ if nargout > 1
         rng(EstimOpt.Seed1);
     end
 
-    M_info = memory;
+    try
+        M_info = memory; % Windows only
+    catch
+        M_info.MaxPossibleArrayBytes = Inf; % no such test on other systems
+    end
     if 0.6*M_info.MaxPossibleArrayBytes/8 < size(b_GridMat,1)*size(GridMat,1)*size(GridMat,2)
          cprintf(rgb('DarkOrange'), 'WARNING: Probably not enough memory, switching to numerical approximation (slower, but using less memory) \n')
          h = @(b) sum(mnlquick(b_GridMat,b).*GridMat,2); % Calculates Mean
