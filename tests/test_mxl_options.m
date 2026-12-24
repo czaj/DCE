@@ -23,9 +23,11 @@ function test_mxl_options(parts)
 % 'limit'       EstimOpt.MaxAbsB: an error if a starting value exceeds it and a warning if the
 %               optimizer stops there. Before, a log-likelihood of -1e50 was returned as a result.
 % 'positive'    starting values of Dist 3, 4 and 9-17 from negative MNL coefficients (were complex).
+% 'fullcov'     FullCov = 1 with Dist = 4 starts from the solution of MXL_d (its standard deviations
+%               were squared).
 % 'noresults'   MXL without earlier results, also with BActive, ConstVarActive and ExpB.
 % 'zeros'       zeros in one of two Box-Cox attributes are shifted.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','noresults','zeros'}; end
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -159,6 +161,12 @@ for full = 0:1, for d = [3 4 9 12]
     assert(isreal(r.b0_old) && all(isfinite(r.b0_old)) && contains(text,'arbitrary starting values'),'MXL, Dist %d with a negative MNL coefficient, FullCov %d: starting values %s.',d,full,mat2str(r.b0_old',3));
 end, end
 fprintf('MXL_POSITIVE_START_PASS\n');
+end
+
+function part_fullcov()
+D = choices(10,100); [a,~,R] = estimate(D,struct('Dist',[0 -1 4],'HessEstFix',1)); R.MXL_d = a; r = estimate(D,struct('Dist',[0 -1 4],'FullCov',1,'MaxIter',0,'HessEstFix',1),R);
+assert(abs(r.b0_old(4)-abs(a.bhat(4))) < 1e-12 && abs(r.LL-a.LL) < 1e-6,'MXL, FullCov = 1 from MXL_d with Dist = 4: the first standard deviation starts at %.4f instead of %.4f (LL %.4f instead of %.4f).',r.b0_old(4),abs(a.bhat(4)),r.LL,a.LL);
+fprintf('MXL_FULLCOV_START_PASS LL %.6f\n',r.LL);
 end
 
 function part_noresults()

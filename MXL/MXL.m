@@ -579,7 +579,7 @@ else % EstimOpt.FullCov == 1
             Results_old.MXL_d.bhat = Results_old.MXL_d.bhat(:);
             if sum(EstimOpt.Dist >= 3) > 0
                 vc_tmp = Results_old.MXL_d.bhat(NVarA+1:NVarA*2);
-                vc_tmp(EstimOpt.Dist < 3) = vc_tmp(EstimOpt.Dist < 3).^2;
+                vc_tmp(EstimOpt.Dist < 3) = abs(vc_tmp(EstimOpt.Dist < 3)); % the diagonal of the Cholesky factor holds the standard deviations, as below
                 vc_tmp = diag(vc_tmp);
             else
                 vc_tmp = abs(diag(Results_old.MXL_d.bhat(NVarA+1:NVarA*2)));
