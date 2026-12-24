@@ -12,14 +12,19 @@ function test_mxl_distributions(parts)
 %              errors as NumGrad = 1; also with weights and a constrained parameter.
 % 'triangular' Dist = 3, which always stopped: likelihood, starting values, estimation.
 % 'mixed'      Dist 2, 3 or 5-7 together with 4 or 9-17: numerical gradient with a warning.
+% 'scores'     individual scores of every distribution except 5-7: posterior means of the coefficient
+%              itself. Before, they were means of the normal draws under it, and Dist 3 stopped.
 % 'nlt'        Box-Cox and Yeo-Johnson variables: likelihood and gradient as in 'gradient', also
 %              at the parameters 0 and 2, and the same optimum as NumGrad = 1. Before, the gradient
 %              of the transformation parameter ignored the covariates of scale, and with missing
-%              choice tasks or alternatives it stopped.
+%              choice tasks or alternatives it stopped. The same with Xm that vary between choice
+%              tasks, which always stopped, and the parameters reported with FullCov = 1 and Xm,
+%              which were other parameters.
 % 'johnson'    Dist 5-7: likelihood and individual scores against the formulas in the header of
-%              MXL; Dist 5, whose transformation was applied twice: starting values, estimation of
-%              known parameters, reported results.
-if nargin < 1, parts = {'gradient','estimate','triangular','mixed','nlt','johnson'}; end
+%              MXL, also with different ones in a model, which stopped; Dist 5, whose
+%              transformation was applied twice: starting values, estimation of known parameters,
+%              reported results. Starting values of several coefficients with Dist 6 or 7.
+if nargin < 1, parts = {'gradient','estimate','triangular','mixed','scores','nlt','johnson'}; end
 settings = parallel.Settings; previous = settings.Pool.AutoCreate;
 restorePool = onCleanup(@() restore(settings,previous)); %#ok<NASGU>
 settings.Pool.AutoCreate = false;
@@ -95,8 +100,10 @@ function [f,score] = directLL(C)
 % -log of the simulated probability of the choices of each respondent. The coefficients are the
 % quantiles of the distributions at normcdf(z); with FullCov = 1 z has the correlations of the
 % rows of L, whose diagonal is 1 for Dist 3-5 and 9-17 (their second parameter is in its place).
+% Covariates of the means (XXm) have one column for each respondent or, with mCT, each alternative.
 E = C.E; K = E.NVarA; A = E.NAlt; T = E.NCT; first = C.b(1:K);
 if E.FullCov, L = zeros(K); L(tril(true(K))) = C.b(K+(1:K*(K+1)/2)); n = K+K*(K+1)/2; else, L = diag(C.b(K+(1:K))); n = 2*K; end
+shift = reshape(C.b(n+(1:K*E.NVarM)),K,E.NVarM)*C.XXm; n = n+K*E.NVarM;
 second = diag(L); f = zeros(E.NP,1); lower = zeros(1,K); lower(E.Dist == 3) = E.Triang; J = E.Johnson; m = n+E.NVarS;
 place = zeros(1,K); size1 = zeros(1,K); place(E.Dist >= 5 & E.Dist <= 7) = C.b(m+E.NVarNLT+(1:J)); size1(E.Dist >= 5 & E.Dist <= 7) = exp(C.b(m+E.NVarNLT+J+(1:J)));
 for k = 1:E.NVarNLT, C.XXa(:,E.NLTVariables(k),:) = arrayfun(@(x) transformed(x,C.b(m+k),E.NLTType),C.XXa(:,E.NLTVariables(k),:)); end
@@ -105,20 +112,23 @@ for k = 1:K
 end
 score = zeros(E.NP,K);
 for p = 1:E.NP
-    P = 0;
+    P = 0; if E.mCT, column = (p-1)*A*T+(1:A*T); else, column = p*ones(1,A*T); end
     for r = 1:E.NRep
-        z = L*C.err(:,(p-1)*E.NRep+r); a = zeros(K,1);
+        z = L*C.err(:,(p-1)*E.NRep+r)+shift(:,column); a = zeros(K,A*T);
         for k = 1:K
-            if any(E.Dist(k) == 5:7), a(k) = place(k)+size1(k)*johnson(E.Dist(k),z(k),first(k),second(k)); else, a(k) = coefficient(E.Dist(k),z(k),first(k),second(k),lower(k)); end
+            for q = 1:A*T
+                if q > 1 && ~E.mCT, a(k,q) = a(k,1); continue, end
+                if any(E.Dist(k) == 5:7), a(k,q) = place(k)+size1(k)*johnson(E.Dist(k),z(k,q),first(k),second(k)); else, a(k,q) = coefficient(E.Dist(k),z(k,q),first(k),second(k),lower(k)); end
+            end
         end
-        if E.WTP_space > 0, a(1:end-E.WTP_space) = a(1:end-E.WTP_space).*a(E.WTP_matrix); end
+        own = a(:,1)'; if E.WTP_space > 0, a(1:end-E.WTP_space,:) = a(1:end-E.WTP_space,:).*a(E.WTP_matrix,:); end
         prob = 1;
         for t = 1:T
             rows = (t-1)*A+(1:A); rows = rows(~isnan(C.YY(rows,p))); if isempty(rows), continue, end
-            v = C.XXa(rows,:,p)*a; if E.NVarS, v = v.*exp(C.Xs((p-1)*A*T+rows',:)*C.b(n+(1:E.NVarS))); end
+            v = sum(C.XXa(rows,:,p).*a(:,rows)',2); if E.NVarS, v = v.*exp(C.Xs((p-1)*A*T+rows',:)*C.b(n+(1:E.NVarS))); end
             prob = prob/sum(exp(v-v(C.YY(rows,p) == 1)));
         end
-        P = P+prob/E.NRep; under = z'+first'.*ismember(E.Dist,[0 1 2 6 7]); score(p,:) = score(p,:)+prob/E.NRep*under;
+        P = P+prob/E.NRep; score(p,:) = score(p,:)+prob/E.NRep*own;
     end
     f(p) = -log(P); score(p,:) = score(p,:)/P;
 end
@@ -214,6 +224,36 @@ E.Dist = [4 0 1]; [r,text] = estimate([],I,R,E,O,5);
 assert(~contains(text,'user-supplied gradient off') && r.EstimOpt.NumGrad == 0 && r.EstimOpt.HessEstFix == 5,'MXL, Dist [4 0 1] must keep the analytical gradient.');
 end
 
+%% Individual scores
+function part_scores()
+for d = [0:4 9:17]
+    worst = 0; count = 0; other = 9+mod(d,9);
+    for full = 0:1
+        for wtp = 0:2
+            for missing = 0:2
+                for Dist = {[d 0 1],[0 d 1],[d d 1],[d 1 other]}
+                    D = Dist{1}; if wtp == 2, D = [D(1) D]; end %#ok<AGROW>
+                    if d == 3 && other ~= 3, D(D == other) = 2; end % no gradient is needed
+                    C = likelihoodCase(D,full,wtp,missing,mod(count,2)); C.E.Triang = -.4*(1:sum(D == 3)); count = count+1;
+                    worst = max(worst,checkScores(C,sprintf('Dist %s, FullCov %d, WTP_space %d, missing %d',mat2str(D),full,wtp,missing)));
+                end
+            end
+        end
+    end
+    fprintf('MXL_SCORES_PASS Dist %d: %d cases, largest difference %.1e\n',d,count,worst);
+end
+[I,R,E,O] = choices(); E.Scores = 1; E.Triang = -1;
+for D = {[3 0 1],[3 3 1],[4 0 1]}
+    E.Dist = D{1}; r = estimate([],I,R,E,O,5); n = exp(r.bhat(6)^2/2+r.bhat(3)); % mean of the lognormal coefficient
+    assert(isequal(size(r.Scores),[E.NP 3]) && all(isfinite(r.Scores),'all') && all(r.Scores(:,3) > 0) && abs(mean(r.Scores(:,3))/n-1) < .3,'MXL, Dist %s: Results.Scores.',mat2str(E.Dist));
+end
+end
+
+function gap = checkScores(C,name)
+[~,expected] = directLL(C); gap = max(abs(BayesScoresMXL(C.YY,C.XXa,C.XXm,C.Xs,C.err,C.E,C.b)-expected)./max(1,abs(expected)),[],'all');
+assert(gap < 1e-9,'%s: individual scores differ from the direct computation by %.2g.',name,gap);
+end
+
 %% Transformed variables
 function part_nlt()
 worst = [0 0]; count = 0;
@@ -229,6 +269,7 @@ for type = 1:2
                             C = transformedCase(D,full,wtp,missing,scale,type,vars,[.7;1.6]);
                             name = sprintf('NLTType %d, variables %s, Dist %s, FullCov %d, WTP_space %d, missing %d, Xs %d',type,mat2str(vars),mat2str(D),full,wtp,missing,scale);
                             worst = max(worst,checkCase(C,name)); count = count+1;
+                            if D(1) < 4, worst = max(worst,checkCase(taskCovariates(C),[name ', Xm by task'])); count = count+1; end
                         end
                     end
                 end
@@ -249,6 +290,20 @@ for missing = 0:1
     assert(r.exitf > 0 && abs(r.LL-a.LL) < 1e-4 && gap < 1e-2,'MXL, transformed variables with Xs, missing %d: LL %.6f (exit %d), with the numerical gradient %.6f; SE differ by %.2g.',missing,r.LL,r.exitf,a.LL,gap);
     fprintf('MXL_NLT_ESTIMATION_PASS missing %d: LL %.4f, difference from the numerical gradient %.1e, SE %.1e\n',missing,r.LL,r.LL-a.LL,gap);
 end
+[I,R,E,O] = choices([0 0 1]); R = rmfield(R,'MNL'); s = RandStream('mt19937ar','Seed',9); E.Dist = [0 0 1]; E.NLTVariables = [1;2]; E.NLTType = 2;
+J = I; J.Xm = repelem(randn(s,E.NP,2),E.NCT*E.NAlt,1); E.NVarM = 2; E.NamesM = {'m1';'m2'}; E.FullCov = 1; r = estimate([],J,R,E,O,3);
+assert(isequal(r.DetailsNLT(:,[1 3]),[r.bhat(end-1:end),r.std(end-1:end)]),'MXL, FullCov 1 with Xm: reported transformation parameters %s instead of %s.',mat2str(r.DetailsNLT(:,1)',4),mat2str(r.bhat(end-1:end)',4));
+J.Xm = repelem(randn(s,E.NP*E.NCT,1),E.NAlt,1); E.NVarM = 1; E.NamesM = {'m1'}; E.NLTVariables = 1; E.FullCov = 0;
+E.HessEstFix = 3; E.NumGrad = 1; a = estimate([],J,R,E,O); E.HessEstFix = 5; E.NumGrad = 0; r = estimate([],J,R,E,O); gap = max(abs(r.std./a.std-1));
+assert(r.exitf > 0 && abs(r.LL-a.LL) < 1e-4 && gap < 1e-2,'MXL, transformed variable with Xm by task: LL %.6f (exit %d), with the numerical gradient %.6f; SE differ by %.2g.',r.LL,r.exitf,a.LL,gap);
+fprintf('MXL_NLT_TASK_COVARIATES_PASS LL %.4f, difference from the numerical gradient %.1e, SE %.1e\n',r.LL,r.LL-a.LL,gap);
+end
+
+function C = taskCovariates(C)
+% Two covariates of the means, the first one different in every choice task and the second in every alternative.
+E = C.E; K = E.NVarA; rows = E.NAlt*E.NCT*E.NP; s = RandStream('mt19937ar','Seed',2);
+C.XXm = [repelem(randn(s,1,rows/E.NAlt),E.NAlt);randn(s,1,rows)]; C.E.NVarM = 2; C.E.mCT = 1;
+n = 2*K+E.FullCov*K*(K-1)/2; C.b = [C.b(1:n);.15*cos(1:2*K)';C.b(n+1:end)];
 end
 
 function C = transformedCase(Dist,full,wtp,missing,scale,type,vars,lambda)
@@ -263,12 +318,11 @@ for d = 5:7
     for full = 0:1
         for wtp = 0:2
             for missing = 0:2
-                for Dist = {[d 0 1],[0 d 1],[d d 1],[1 0 d]}
+                for Dist = {[d 0 1],[0 d 1],[d d 1],[1 0 d],[d 5+mod(d-4,3) 1],[5+mod(d-4,3) d 5+mod(d-3,3)]} % the last two with different ones
                     D = Dist{1}; if wtp == 2, D = [D(1) D]; end %#ok<AGROW>
-                    C = likelihoodCase(D,full,wtp,missing,mod(count,2)); m = sum(D == d); C.E.Johnson = m; C.b = [C.b;.2+.1*(1:m)';-.5-.1*(1:m)'];
+                    C = likelihoodCase(D,full,wtp,missing,mod(count,2)); m = sum(D >= 5); C.E.Johnson = m; C.b = [C.b;.2+.1*(1:m)';-.5-.1*(1:m)'];
                     name = sprintf('Dist %s, FullCov %d, WTP_space %d, missing %d',mat2str(D),full,wtp,missing); worst = max(worst,checkCase(C,name,false));
-                    [~,expected] = directLL(C); gap = max(abs(BayesScoresMXL(C.YY,C.XXa,C.XXm,C.Xs,C.err,C.E,C.b)-expected),[],'all');
-                    assert(gap < 1e-9,'%s: individual scores differ from the direct computation by %.2g.',name,gap); worst(2) = max(worst(2),gap); count = count+1;
+                    worst(2) = max(worst(2),checkScores(C,name)); count = count+1;
                 end
             end
         end
@@ -277,6 +331,10 @@ for d = 5:7
 end
 [I,R,E,O] = choices([5 0 1],0,0,400); E.HessEstFix = 3; K = 3; m = R.MNL.bhat;
 E.Dist = [5 5 1]; r = estimate([],I,R,E,O,0); assert(isequal(r.bhat([1 2 K+(1:2)]),[0;0;1;1]) && isequal(r.bhat(2*K+(1:4)),[m(1:2);log(max(1,abs(m(1:2))))]),'Sinh-arcsinh: starting values of two coefficients.');
+for D = {[6 6 1],[7 7 1],[7 1 6]}
+    E.Dist = D{1}; r = estimate([],I,R,E,O,0); k = find(E.Dist >= 5); b = max(1,abs(m)); b(E.Dist == 1) = [];
+    assert(isequal(r.bhat([k K+k]),[0;0;1;1]) && isequal(r.bhat(2*K+(1:4)),[m(k);log(b)]),'Dist %s: starting values %s.',mat2str(E.Dist),mat2str(r.bhat',3));
+end
 E.Dist = [5 0 1]; E.FullCov = 1; r = estimate([],I,R,E,O,0); assert(isequal(r.bhat([1 K+1 end-1 end]),[0;1;m(1);0]) && abs(r.DetailsV(1,1)-1) < 1e-12,'Sinh-arcsinh: starting values with FullCov = 1.');
 E.FullCov = 0; r = estimate([],I,R,E,O); index = [1 K+1 2*K+1 2*K+2]; truth = [.6;1.2;.5;log(.6)];
 assert(r.exitf > 0 && all(r.std(index) < .5) && all(abs(r.bhat(index).*[1;sign(r.bhat(K+1));1;1]-truth)./r.std(index) < 3),'Sinh-arcsinh: estimates %s instead of %s (exit %d).',mat2str(r.bhat(index)',3),mat2str(truth',3),r.exitf);

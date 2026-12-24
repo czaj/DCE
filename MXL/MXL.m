@@ -88,6 +88,9 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 
 % �	FullCov = 0; set to 1 for correlated random parameters, 0 if not
 % �	EffectiveMoments = 0; set to 1 to calculate effective moments
+% �	Scores = 0; set to 1 for Results.Scores (NP x NVarA), the posterior means of the coefficients of each respondent given their choices
+%   They are means of the coefficient itself for every Dist (after exp() for 1), in WTP-space of the WTP. The mean may not exist for Dist = 15
+%   and, with a shape parameter of 1 or less, for 10, 11 and 13; the score then depends on the draws.
 % 
 % 
 % General basics:
@@ -484,9 +487,7 @@ if EstimOpt.FullCov == 0
         if sum(EstimOpt.Dist >= 5 & EstimOpt.Dist <= 7) > 0 % Johnson
             indx = find(EstimOpt.Dist >= 5 & EstimOpt.Dist <= 7);
             tmp = [b0(indx);log(b0(indx+EstimOpt.NVarA))];
-            b0([indx;indx+EstimOpt.NVarA]) = [zeros(length(indx),1),ones(length(indx),1)];
-            b0(EstimOpt.Dist == 5) = 0; % for more than one Sinh-Arcsinh coefficient
-            b0(EstimOpt.NVarA+find(EstimOpt.Dist == 5)) = 1;
+            b0([indx,indx+EstimOpt.NVarA]) = [zeros(length(indx),1);ones(length(indx),1)];
             b0 = [b0;tmp];
         end
 
@@ -1755,8 +1756,8 @@ elseif EstimOpt.FullCov == 1
     if EstimOpt.NVarNLT > 0
         Results.DetailsNLT = [];
         for i=1:EstimOpt.NVarNLT
-            Results.DetailsNLT(i,1) = Results.bhat(NVarA+sum(1:NVarA)+EstimOpt.NVarM+EstimOpt.NVarS+i);
-            Results.DetailsNLT(i,3:4) = [Results.std(NVarA+sum(1:NVarA)+EstimOpt.NVarM+EstimOpt.NVarS+i),pv(Results.bhat(NVarA+sum(1:NVarA)+EstimOpt.NVarM+EstimOpt.NVarS+i),Results.std(NVarA+sum(1:NVarA)+EstimOpt.NVarM+EstimOpt.NVarS+i))];
+            Results.DetailsNLT(i,1) = Results.bhat(NVarA*(NVarA/2+1.5+EstimOpt.NVarM)+EstimOpt.NVarS+i);
+            Results.DetailsNLT(i,3:4) = [Results.std(NVarA*(NVarA/2+1.5+EstimOpt.NVarM)+EstimOpt.NVarS+i),pv(Results.bhat(NVarA*(NVarA/2+1.5+EstimOpt.NVarM)+EstimOpt.NVarS+i),Results.std(NVarA*(NVarA/2+1.5+EstimOpt.NVarM)+EstimOpt.NVarS+i))];
         end
         Results.DetailsNLT0 = NaN(NVarA,4);
         Results.DetailsNLT0(EstimOpt.NLTVariables,:) = Results.DetailsNLT;

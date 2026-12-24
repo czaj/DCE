@@ -453,18 +453,21 @@ if sum(Dist == 4) > 0 % Weibull
     b_mtx(Dist == 4,:) = b0weibA.*(tmpWeib.^b0weibB);   % inverse CDF function
 end
 if sum(Dist >= 5) > 0 % Johnson
+    distJ = Dist(Dist >= 5 & Dist <= 7); % the locations and scales are in the order of these attributes
+    locJ = b0j(1:Johnson);
+    scaleJ = exp(b0j(Johnson+1:end));
     if sum(Dist == 5) > 0 % Sinh-Arcsinh
         b_mtx(Dist == 5,:) = b0sinhA + b0sinhB.*asinh(b_mtx(Dist == 5,:));
-        b_mtx(Dist == 5,:) = b0j(1:Johnson,:) + exp(b0j(Johnson+1:end,:)).*sinh(b_mtx(Dist == 5,:));
+        b_mtx(Dist == 5,:) = locJ(distJ == 5) + scaleJ(distJ == 5).*sinh(b_mtx(Dist == 5,:));
     end
     if sum(Dist == 6) > 0 % Johnson Sb
         tmp = exp(b_mtx(Dist == 6,:));
         b_mtx(Dist == 6,:) = tmp./(1+tmp);
-        b_mtx(Dist == 6,:) = b0j(1:Johnson,:) + exp(b0j(Johnson+1:end,:)).*b_mtx(Dist == 6,:);
+        b_mtx(Dist == 6,:) = locJ(distJ == 6) + scaleJ(distJ == 6).*b_mtx(Dist == 6,:);
     end
     if sum(Dist == 7) > 0 % Johnson Su
         b_mtx(Dist == 7,:) = sinh(b_mtx(Dist == 7,:));
-        b_mtx(Dist == 7,:) = b0j(1:Johnson,:) + exp(b0j(Johnson+1:end,:)).*b_mtx(Dist == 7,:);
+        b_mtx(Dist == 7,:) = locJ(distJ == 7) + scaleJ(distJ == 7).*b_mtx(Dist == 7,:);
     end
 end
 
@@ -753,7 +756,7 @@ elseif nargout == 2 %% function value + gradient
                     X_hat = sum(reshape(U_prob.*XXa_n_tmp,[NAlt,NCT,NVarA,NRep]),1);
                     F = XXa_n_tmp(YYy_n,:,:) - reshape(X_hat,[NCT,NVarA,NRep]);  %NCT x NVarA x NRep
                 end
-                    if NVarS > 0
+                    if NVarS > 0 && mCT == 0
                         FScale = sum(F.*reshape(b_mtx_n,[1,NVarA,NRep]),2);
 %                         FScale = squeeze(sum(FScale,1));
                         FScale = reshape(sum(FScale.*Xs_sliced(:,:,n),1),[NVarS,NRep]);
@@ -777,13 +780,13 @@ elseif nargout == 2 %% function value + gradient
                     Fm = X_tmp - reshape(X_hat_m,[NCT,NVarA*NVarM,NRep]);  %NCT x NVarA*NVarM x NRep
                     sumFsqueezed_m = reshape(sum(Fm,1),[NVarA*NVarM,NRep]);  %NVarA x NRep
                 end
-                if NVarNLT == 1
+                if NVarNLT == 1 && mCT == 0
                     XXt_n = XXt(:,:,n);
                     XXtt = XXt_n*b_mtx_n(NLTVariables,:); %NAlt*NCT x NRep
                     X_hat_lam = sum(reshape(reshape(U_prob(:,1,:),[NAlt*NCT,NRep]).*XXtt,[NAlt,NCT,NRep]),1);
                     F3 = XXtt(YY(:,n) == 1,:) - reshape(X_hat_lam,[NCT,NRep]); % CT x NRep
                     F3sum = sum(F3,1); % 1  x NRep
-                elseif NVarNLT > 1
+                elseif NVarNLT > 1 && mCT == 0
                     XXt_n = XXt(:,:,n);
                     XXtt = XXt_n.*permute(b_mtx_n(NLTVariables,:,ones(NCT*NAlt,1)),[3,1,2]); %NAlt*NCT x NVarNLT x NRep
                     X_hat_lam = sum(reshape(U_prob.*XXtt,[NAlt,NCT,NVarNLT,NRep]),1);
@@ -854,7 +857,7 @@ elseif nargout == 2 %% function value + gradient
                     F2_m = reshape(sum(F2_m,1), [WTP_space, NVarM, NRep]);
                     sumFsqueezed_m = reshape(cat(1,F1_m,F2_m),[NVarA*NVarM,NRep]);
                 end
-                if NVarS > 0
+                if NVarS > 0 && mCT == 0
                     FScale = sum(reshape(F2,[NCT,WTP_space,NRep]).*reshape(b_mtx_grad_n(NVarA-WTP_space+1:end,:),[1,WTP_space,NRep]),2);
                     Xs_tmp = Xs_sliced(:,:,n);
                     FScale = FScale.*Xs_tmp;
@@ -865,18 +868,29 @@ elseif nargout == 2 %% function value + gradient
                       sumFsqueezed(Dist == 1,:) = sumFsqueezed(Dist == 1,:).*b_mtx_grad_n(Dist == 1,:);
                 end
 
-                if NVarNLT == 1
+                if NVarNLT == 1 && mCT == 0
                     XXt_n = XXt(:,:,n);
                     XXtt = XXt_n*b_mtx_n(NLTVariables,:,:); %NAlt*NCT x NRep
                     X_hat_lam = sum(reshape(squeeze(U_prob(:,1,:)).*XXtt,[NAlt,NCT,NRep]),1);
                     F3 = XXtt(YY(:,n) == 1,:) - reshape(X_hat_lam,[NCT,NRep]) ; % CT x NRep  
                     F3sum = sum(F3,1); % 1  x NRep
-                elseif NVarNLT > 1
+                elseif NVarNLT > 1 && mCT == 0
                     XXt_n = XXt(:,:,n);
                     XXtt = XXt_n.*permute(b_mtx_n(NLTVariables,:,ones(NCT*NAlt,1)),[3 1 2]); %NAlt*NCT x NVarNLT x NRep
                     X_hat_lam = sum(reshape(U_prob.*XXtt,[NAlt,NCT,NVarNLT,NRep]),1);
                     F3 = XXtt(YY(:,n) == 1,:,:) - reshape(X_hat_lam,[NCT,NVarNLT,NRep]); % CT x NVarNLT x NRep                      
                     F3sum = squeeze(sum(F3,1)); % NVarNLT  x NRep
+                end
+            end
+            if mCT ~= 0 % the coefficients differ between the rows
+                TaskSize = NAlt*ones(NCT,1);
+                if NVarS > 0
+                    Ub = sum(XXa_n.*b_mtx_n,2).*Xs_sliced(repelem((1:NCT)',NAlt),:,n); % NAlt*NCT x NVarS x NRep
+                    FScale = mxl_task_gradient(Ub,U_prob,YYy_n,TaskSize,NRep);
+                end
+                if NVarNLT > 0
+                    XXtt = XXt(:,:,n).*b_mtx_n(:,NLTVariables,:); % NAlt*NCT x NVarNLT x NRep
+                    F3sum = mxl_task_gradient(XXtt,U_prob,YYy_n,TaskSize,NRep); % NVarNLT x NRep
                 end
             end
             
@@ -1112,12 +1126,9 @@ elseif nargout == 2 %% function value + gradient
                         Xgrad(:,Dist == 1,:) = Xgrad(:,Dist == 1,:).*b_mtx_n(YnanInd,Dist == 1,:);
                     end
                     if NVarS > 0
-                        Ub = reshape(sum(XXa_n(YnanInd,:).*b_mtx_n(YnanInd,:,:),2),[sum(YnanInd),1,NRep]);
+                        Xs_tmp = Xs_sliced(MissingCT(:,n) == 0,:,n);
+                        Ub = sum(XXa_n(YnanInd,:).*b_mtx_n(YnanInd,:,:),2).*Xs_tmp(repelem((1:NCTMiss(n))',NAltMissInd_n),:);
                         FScale = mxl_task_gradient(Ub,U_prob,YYy_n(YnanInd),NAltMissInd_n,NRep);
-                        FScale = reshape(FScale',[NCTMiss(n),1,NRep]);
-                        Xs_tmp = Xs_sliced(:,:,n);
-                        Xs_tmp = Xs_tmp(MissingCT(:,n) == 0,:);
-                        FScale = reshape(sum(FScale.*Xs_tmp,1),[NVarS,NRep]);
                     end
                     sumFsqueezed = mxl_task_gradient(Xgrad,U_prob,YYy_n(YnanInd),NAltMissInd_n,NRep);
                     Xm_av = Xm_n(YnanInd,:);
@@ -1154,19 +1165,17 @@ elseif nargout == 2 %% function value + gradient
                 end
                 sumFsqueezed = [reshape(sum(F1,1),[NVarA-WTP_space,NRep]);reshape(sum(F2,1),[WTP_space,NRep])];  %NVarA x NRep
                 if NVarS > 0
-                    if mCT == 0
-                        FScale = sum(reshape(F2,[NCTMiss(n),WTP_space,NRep]).*reshape(b_mtx_grad_n(NVarA-WTP_space+1:end,:),[1,WTP_space,NRep]),2);
-                    else
-                        NAltMissInd_n = NAltMissInd(:,n);
-                        NAltMissInd_n = NAltMissInd_n(MissingCT(:,n) == 0);
-                        Ub = reshape(sum(XXa_n(YnanInd,:).*b_mtx_n(YnanInd,:,:),2),[sum(YnanInd),1,NRep]);
-                        FScale = mxl_task_gradient(Ub,U_prob,YYy_n(YnanInd),NAltMissInd_n,NRep);
-                        FScale = reshape(FScale',[NCTMiss(n),1,NRep]);
-                    end
                     Xs_tmp = Xs_sliced(:,:,n); %
                     Xs_tmp = Xs_tmp(MissingCT(:,n) == 0,:);
-                    FScale = FScale.*Xs_tmp;
-                    FScale = reshape(sum(FScale,1),[NVarS,NRep]);
+                    if mCT == 0
+                        FScale = sum(reshape(F2,[NCTMiss(n),WTP_space,NRep]).*reshape(b_mtx_grad_n(NVarA-WTP_space+1:end,:),[1,WTP_space,NRep]),2);
+                        FScale = FScale.*Xs_tmp;
+                        FScale = reshape(sum(FScale,1),[NVarS,NRep]);
+                    else
+                        TaskSize = NAltMissInd(MissingCT(:,n) == 0,n);
+                        Ub = sum(XXa_n(YnanInd,:).*b_mtx_n(YnanInd,:,:),2).*Xs_tmp(repelem((1:NCTMiss(n))',TaskSize),:);
+                        FScale = mxl_task_gradient(Ub,U_prob,YYy_n(YnanInd),TaskSize,NRep);
+                    end
                 end
                 if sum(Dist == 1) > 0 && mCT == 0
                     sumFsqueezed(Dist == 1,:) = sumFsqueezed(Dist == 1,:).*b_mtx_grad_n(Dist == 1,:);
@@ -1216,7 +1225,11 @@ elseif nargout == 2 %% function value + gradient
                 gtmp = [gtmp;-mean(FScale.*U_prod,2)./p0(n)];
             end
             if NVarNLT > 0
-                XXtt = XXt(YnanInd,:,n).*permute(b_mtx_n(NLTVariables,:),[3,1,2]); % rows x NVarNLT x NRep
+                if mCT == 0
+                    XXtt = XXt(YnanInd,:,n).*permute(b_mtx_n(NLTVariables,:),[3,1,2]); % rows x NVarNLT x NRep
+                else
+                    XXtt = XXt(YnanInd,:,n).*b_mtx_n(YnanInd,NLTVariables,:);
+                end
                 F3sum = mxl_task_gradient(XXtt,U_prob,YYy_n(YnanInd),NAltMissInd(MissingCT(:,n) == 0,n),NRep); % NVarNLT x NRep
                 gtmp = [gtmp;-mean(F3sum.*U_prod,2)./p0(n)];
             end

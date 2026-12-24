@@ -2,8 +2,9 @@ function [Score,Mass] = BayesScoresMXL(YY,XXa,XXm,Xs,err,EstimOpt,b0)
 % Individual (posterior) means of the coefficients. With estimated probability
 % masses (EstimOpt.Spike) they include the mass, and Mass (NP x number of masses)
 % is each respondent's posterior probability of having the coefficient there.
-% A lognormal coefficient is scored in logs, before exp(), unless it has a mass:
-% then the score is the mean of the coefficient itself.
+% They are means of the coefficient itself, on the scale on which it enters
+% utility, for every distribution (after exp() for a lognormal one); in WTP-space
+% of the WTP, before multiplication by the cost coefficient.
 
 Mass = [];
 if ~isempty(mxl_spike_setup(EstimOpt))
@@ -532,8 +533,6 @@ else
     
 end
 
-b_score = b_mtx;
-
 %% Transformations for other distributions
 
 if sum(Dist == 1) > 0 % Log-normal
@@ -545,6 +544,7 @@ end
 if sum(Dist == 3) > 0 % Triangular
     tmp = normcdf(b_mtx(Dist == 3,:));
     Triang = Triang(ones(NRep*NP,1),:)';
+    b0triang_b = b0triang_b(:,ones(1,NRep*NP)); % one column per draw, as Triang: indexed below
     Ftriang = (b0triang_c - Triang)./(b0triang_b - Triang);
     bmtx_triang = zeros(size(tmp));
     tmp2 = (b0triang_b - Triang).*(b0triang_c - Triang);
@@ -565,18 +565,21 @@ else
     tmpWeib = double.empty(0, 0, NP); % initialize variable for parfor loop (even thoough it is not used)
 end
 if sum(Dist >= 5) > 0 % Johnson
+    distJ = Dist(Dist >= 5 & Dist <= 7); % the locations and scales are in the order of these attributes
+    locJ = b0j(1:Johnson);
+    scaleJ = exp(b0j(Johnson+1:end));
     if sum(Dist == 5) > 0 % Sinh-Arcsinh
         b_mtx(Dist == 5,:) = b0sinhA + b0sinhB.*asinh(b_mtx(Dist == 5,:));
-        b_mtx(Dist == 5,:) = b0j(1:Johnson,:) + exp(b0j(Johnson+1:end,:)).*sinh(b_mtx(Dist == 5,:));
+        b_mtx(Dist == 5,:) = locJ(distJ == 5) + scaleJ(distJ == 5).*sinh(b_mtx(Dist == 5,:));
     end
     if sum(Dist == 6) > 0 % Johnson Sb
         tmp = exp(b_mtx(Dist == 6,:));
         b_mtx(Dist == 6,:) = tmp./(1+tmp);
-        b_mtx(Dist == 6,:) = b0j(1:Johnson,:) + exp(b0j(Johnson+1:end,:)).*b_mtx(Dist == 6,:);
+        b_mtx(Dist == 6,:) = locJ(distJ == 6) + scaleJ(distJ == 6).*b_mtx(Dist == 6,:);
     end
     if sum(Dist == 7) > 0 % Johnson Su
         b_mtx(Dist == 7,:) = sinh(b_mtx(Dist == 7,:));
-        b_mtx(Dist == 7,:) = b0j(1:Johnson,:) + exp(b0j(Johnson+1:end,:)).*b_mtx(Dist == 7,:);
+        b_mtx(Dist == 7,:) = locJ(distJ == 7) + scaleJ(distJ == 7).*b_mtx(Dist == 7,:);
     end
 end
 
@@ -670,8 +673,7 @@ else
     tmpExp = double.empty(0, 0, NP); % initialize variable for parfor loop (even thoough it is not used)
 end
 
-% save tmp1
-% b_score = b_mtx;
+b_score = b_mtx; % the coefficients themselves, before multiplication by the cost coefficient
 
 if WTP_space > 0
     if mCT == 0
@@ -891,7 +893,7 @@ last = last+K*opt.NVarM;
 bs = b(last+1:last+opt.NVarS);
 [~,~,inMass,held] = mxl_spike_setup(opt);
 w = mxl_spike_weights(b(last+opt.NVarS+1:end),inMass);
-inExp = opt.Dist(:) == 1 & opt.Spike(:) == 1;
+inExp = opt.Dist(:) == 1;
 Score = zeros(opt.NP,K);
 Mass = zeros(opt.NP,size(inMass,1));
 for n = 1:opt.NP

@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+- **MXL with `Scores = 1`: `Results.Scores` changes for every `Dist` other than
+  0 and -1.** The scores are again the posterior means of each respondent's
+  coefficient itself, on the scale on which it enters utility (in WTP-space, of
+  the WTP). Since 26 June 2026 (e144d3f) they were computed before the
+  transformations: the mean of the logarithm of a lognormal coefficient, of the
+  normal variable under `Dist = 2`, `6` and `7`, and of the standard normal
+  draws for `Dist = 4`, `5` and `9`-`17`. **Recompute scores obtained since then;
+  do not apply `exp()` to the scores of a lognormal coefficient.** Its old score
+  cannot be converted: `exp()` of a mean logarithm is below the mean. Estimates,
+  standard errors and scores of normal coefficients are identical, and the other
+  scores are identical to those of the version before June 2026 (not checked
+  for `Dist = 3` and `5`, which changed for other reasons). With
+  `Spike` a lognormal coefficient is scored in the same way with and without a
+  mass. The header of MXL describes `Scores`. `Dist = 3` with `Scores = 1` works;
+  since June 2026 (3509c0d) it stopped with an indexing error.
+- **MXL with `NLTVariables`, `FullCov = 1` and `Xm`: the reported transformation
+  parameters are corrected.** Since the first version the table, `DetailsNLT` and
+  the Excel output showed other elements of `bhat` and `std` (mostly effects of `Xm`),
+  with one covariate as well as with more. The estimates in `bhat` and the
+  log-likelihood were right and are identical: the parameters are the elements of
+  `bhat` after those of `Xm` and `Xs`, so no re-estimation is needed.
+- MXL with `NLTVariables` and `Xm` that vary between choice tasks or alternatives
+  works with the analytical gradient for normal and lognormal coefficients, also
+  with `Xs` and missing data; since such `Xm` were introduced in May 2022
+  (4dc6653) it stopped with a size mismatch.
+- MXL with different distributions out of `Dist = 5`, `6` and `7` in one model
+  works; it always stopped.
+- MXL with two or more coefficients with `Dist = 6` or `7`, `FullCov = 0` and
+  starting values from MNL: `a` starts from 0 and `b` from 1 for each of them, as
+  for one coefficient; before, the values were mixed (with two coefficients
+  `a = b = 0` for the first and `a = b = 1` for the second). The likelihood is
+  identical, but the optimizer takes another path and may stop at another local
+  maximum. In ten simulated samples with two such coefficients (150 or 300
+  respondents) the maximum was the same (within 0.01) in seven, higher by 0.28 in
+  one and lower by 0.16 and 1.43 in two, so compare several starting points with
+  these distributions.
+- MNL with a Yeo-Johnson parameter exactly equal to 2: the gradient has the right
+  sign for negative values of the attribute. The optimizer practically never
+  evaluates this point unless the parameter starts from 2 or is fixed there.
+- Regression tests: parts `'scores'`, `'nlt'` and `'johnson'` of
+  `tests/test_mxl_distributions.m`, `tests/test_mxl_spike.m` and
+  `tests/test_mnl_transformations.m`, which fail on the previous code.
 - **MXL with `Dist = 5` (sinh-arcsinh): results change.** Location, scale and
   sinh were applied to the coefficient twice, in the estimation since March 2017
   (e3f99c5) and in the individual scores since January 2025 (a438496), so the

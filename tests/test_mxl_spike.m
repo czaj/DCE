@@ -422,7 +422,6 @@ for n = [1 17 200]
                     rows = (t-1)*E.NAlt+(1:E.NAlt);
                     p = p*exp(v(rows(I.YY(rows,n) == 1)))/sum(exp(v(rows)));
                 end
-                beta(4) = log(beta(4)); % lognormal without a mass: scored in logs
                 top = top+p*beta';
                 mass = mass+p*in(1:2)';
                 bottom = bottom+p;
