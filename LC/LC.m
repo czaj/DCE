@@ -499,8 +499,8 @@ Results.b0_old = b0;
 Results.LLdetailed = LL_lc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xs,INPUT.MissingInd,EstimOpt,Results.bhat);
 Results.LLdetailed = Results.LLdetailed.*INPUT.W;
 
-if any(INPUT.MissingInd == 1) % In case of some missing data
-    idx = sum(reshape(INPUT.MissingInd,[EstimOpt.NAlt,EstimOpt.NCT*EstimOpt.NP])) == EstimOpt.NAlt;
+if any(INPUT.MissingInd(:) == 1) % In case of some missing data
+    idx = sum(INPUT.MissingInd(:,1:EstimOpt.NCT*EstimOpt.NP)) == EstimOpt.NAlt; % INPUT.MissingInd is repeated for every class
     idx = sum(reshape(idx,[EstimOpt.NCT,EstimOpt.NP]),1)'; % no. of missing NCT for every respondent
     idx = EstimOpt.NCT - idx;
     R2 = mean(exp(-Results.LLdetailed./idx),1);
