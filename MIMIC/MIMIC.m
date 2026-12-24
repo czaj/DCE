@@ -1050,9 +1050,7 @@ Tail = cell(17,2);
 Tail(2,1) = {'Model diagnostics'};
 Tail(3:17,1) = {'LL at convergence';'LL at constant(s) only';strcat('McFadden''s pseudo-R',char(178));strcat('Ben-Akiva-Lerman''s pseudo-R',char(178));'AIC/n';'BIC/n';'n (observations)';'r (respondents)';'k (parameters)';' ';'Estimation method';'Simulation with';'Optimization method';'Gradient';'Hessian'};
 
-if isfield(Results_old,'MNL0') && isfield(Results_old.MNL0,'LL')
-    Tail(3:11,2) = num2cell(Results.stats);
-end
+Tail(3:11,2) = num2cell(Results.stats); % "at constants only" is the measurement model here: no need for MNL0
 
 if any(INPUT.W ~= 1)
     Tail(13,2) = {'weighted maximum likelihood'};

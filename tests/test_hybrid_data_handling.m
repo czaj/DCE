@@ -24,7 +24,8 @@ function test_hybrid_data_handling(parts)
 %               and return the estimates; LL0 is NaN and the fit statistics are left
 %               out of the table. Before the fix they stopped after the estimation
 %               ("Unrecognized field name "MNL0""), although the code that fills the
-%               table already allowed for a missing MNL0.
+%               table already allowed for a missing MNL0. The table of MIMIC, which
+%               does not use MNL0, has the fit statistics without it, too.
 % 'unused'      The rows of a choice task without an answer (MissingInd = 1) do not
 %               count, whatever they hold: NaN in all their columns, for the first or the
 %               last task of 15 respondents, gives the results of the same data with the
@@ -127,6 +128,11 @@ if ismember('mnl0',parts)
         assert(isnan(r.LL0) && isfinite(r.LL) && numel(r.bhat) == numel(F.b0) && isfield(r,'std'),'%s without MNL0: incomplete results.',m{1});
         fprintf('HYBRID_WITHOUT_MNL0_PASS %s LL %.6f\n',m{1},r.LL);
     end
+    folder = tempname; mkdir(folder); removeFolder = onCleanup(@() rmdir(folder,'s')); %#ok<NASGU>
+    r = run(hybrid_public_fixture('MIMIC'),1,'noMNL0',true,'Display',1,'OutputDir',folder);
+    row = find(strcmp(r.R_out(:,1),'LL at convergence'));
+    assert(isscalar(row) && isequal(r.R_out{row,2},r.LL) && isequal(r.R_out{row+1,2},r.MIMIC0.LL),'MIMIC without MNL0: no fit statistics in the table.');
+    fprintf('MIMIC_TABLE_WITHOUT_MNL0_PASS\n');
 end
 
 if ismember('unused',parts)
