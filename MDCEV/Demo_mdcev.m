@@ -50,6 +50,7 @@ end
 
 %% Generating dependent variable
 
+fopt = optimoptions('fmincon','Display','off'); % without it fmincon prints a message for each of the 1000 problems
 Y = NaN(EstimOpt.NAlt, N);
 for i = 1:N
     Start = Income(i)/EstimOpt.NAlt;
@@ -59,7 +60,7 @@ for i = 1:N
    A = -eye(EstimOpt.NAlt-1);
    A = [A; Price(2:end,i)'];
    b = [zeros(EstimOpt.NAlt-1,1); Income(i)];
-   tmp = fmincon(funx,Start,A,b);
+   tmp = fmincon(funx,Start,A,b,[],[],[],[],[],fopt);
  %   tmp = fminunc(funx, log(Start));
    % x = exp(tmp);
     x = tmp;
@@ -90,6 +91,8 @@ end
 
 B_backup = [];
 EstimOpt.HessEstFix = 1;
+EstimOpt.ProjectName = 'demo_mdcev'; % part of the name of the results file: MDCEV_results_demo_mdcev.xlsx
+EstimOpt.OutputDir = fullfile(fileparts(mfilename('fullpath')),'output'); % folder for the results file (created if missing); without it the file goes to the current folder
 Results.MDCEV = MDCEV(INPUT,EstimOpt,OptimOpt);
 
 
