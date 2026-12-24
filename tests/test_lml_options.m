@@ -16,7 +16,12 @@ function test_lml_options(parts)
 %           were NaN (forward differences) or weighted twice (central differences).
 % 'missing' The Ben-Akiva-Lerman pseudo-R2 divided by the number of choice tasks of the
 %           design instead of the number answered.
-if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing'}; end
+% 'table'   The table of parameters listed them attribute by attribute in the order of
+%           Results.bhat: the correlation terms of FullCov = 1 (one for each pair of
+%           attributes) stood in the rows of single attributes, those beyond a multiple
+%           of the number of attributes were left out, and with approximating functions
+%           of different sizes (mixed Dist) the rows were shifted.
+if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -111,6 +116,18 @@ assert(any(E.NCTMiss < E.NCT) && abs(r.stats(4)-want) < 1e-12,'LML: pseudo-R2 %.
 LL = -sum(direct(I,E,r.bhat,r.err));
 assert(abs(r.LL-LL) < 1e-9*abs(LL),'LML with missing choice tasks: LL %.10f, direct %.10f.',r.LL,LL);
 fprintf('LML_MISSING_PASS pseudo-R2 %.4f per choice task answered (%d of %d), LL %.6f\n',want,sum(E.NCTMiss),E.NCT*E.NP,LL);
+end
+
+%% Table of parameters
+function part_table()
+[I,R,E,O] = choices(struct); b = (1:9)'/10;
+E.FullCov = 1; r = estimate(b,I,R,E,O,0); % two segments for three attributes, then the pairs (2,1), (3,1), (3,2)
+want = NaN(3,4); want(:,1:2) = reshape(b(1:6),3,2); want(2:3,3) = b(7:8); want(3,4) = b(9);
+assert(isequaln(r.Details(:,1:4:end),want),'LML, FullCov = 1: coefficients in the table %s.',mat2str(r.Details(:,1:4:end),3));
+E.FullCov = 0; E.Dist = [0 4 5]; E.NOrder = 3; r = estimate(b,I,R,E,O,0); % functions with 3, 2 and 4 parameters
+want = [.1 .4 .7 NaN;.2 .5 NaN NaN;.3 .6 .8 .9];
+assert(isequaln(r.Details(:,1:4:end),want),'LML, Dist [0 4 5]: coefficients in the table %s.',mat2str(r.Details(:,1:4:end),3));
+fprintf('LML_TABLE_PASS correlation terms by pair of attributes; functions of different sizes by attribute\n');
 end
 
 %% Common

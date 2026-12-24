@@ -832,18 +832,44 @@ if EstimOpt.NoOutput == 0
     elseif any(EstimOpt.Dist == 5 | EstimOpt.Dist == 6 | EstimOpt.Dist == 7 | EstimOpt.Dist == 8)
         type = ' (spline knots)';
         CorNOrder = EstimOpt.NOrder+1;
+    else
+        type = '';
     end
 
-    for i=1:length(Results.bhat)/EstimOpt.NVarA
-        Results.Details(1:NVarA,i*4-3) = Results.bhat(1+(i-1)*EstimOpt.NVarA:i*EstimOpt.NVarA);
-        Results.Details(1:NVarA,i*4-1:i*4) = [Results.std(1+(i-1)*EstimOpt.NVarA:i*EstimOpt.NVarA),pv(Results.bhat(1+(i-1)*EstimOpt.NVarA:i*EstimOpt.NVarA),Results.std(1+(i-1)*EstimOpt.NVarA:i*EstimOpt.NVarA))];
-        if i <= CorNOrder
-            Heads.Details = [Heads.Details;{strcat('Segment ',num2str(i),type)}];
-        elseif isfield(EstimOpt,'StepFun') == 1
-            Heads.Details = [Heads.Details;{strcat('Segment ',num2str(i),' (user''s step function)')}];
-        elseif EstimOpt.FullCov == 1
-            Heads.Details = [Heads.Details;{strcat('Segment ',num2str(i),' (correlation)')}];
+    % Results.bhat holds the parameters of the approximating functions by segment
+    % (order) and, within a segment, by attribute, without the attributes whose
+    % function has no parameter of that segment; then, with FullCov = 1, the
+    % correlation terms of the pairs of attributes (2,1), (3,1), ..., (3,2), ...;
+    % then the parameters of EstimOpt.StepFun. The table has a group of columns
+    % for each segment, one for each second attribute of the pairs (the row is
+    % the first attribute) and groups for StepFun (not related to the rows).
+    % Cells without a parameter are NaN.
+    NParA = (EstimOpt.Dist >= 0 & EstimOpt.Dist <= 3)*EstimOpt.NOrder + (EstimOpt.Dist == 4)*(EstimOpt.NOrder-1) + (EstimOpt.Dist >= 5 & EstimOpt.Dist <= 8)*(EstimOpt.NOrder+1);
+    if length(unique((EstimOpt.Dist >= 0 & EstimOpt.Dist <= 1) + 2*(EstimOpt.Dist >= 2 & EstimOpt.Dist <= 3) + 3*(EstimOpt.Dist == 4) + 4*(EstimOpt.Dist >= 5 & EstimOpt.Dist <= 8))) > 1
+        type = ''; % functions of different kinds: the column 'dist.' names the one of each attribute
+    end
+    TableRows = cell(1,0); % rows of each group of columns
+    for i = 1:max(NParA)
+        TableRows = [TableRows,{find(NParA >= i)}]; %#ok<AGROW>
+        Heads.Details = [Heads.Details;{strcat('Segment ',num2str(i),type)}];
+    end
+    if EstimOpt.FullCov == 1
+        for i = 1:NVarA-1
+            TableRows = [TableRows,{i+1:NVarA}]; %#ok<AGROW>
+            Heads.Details = [Heads.Details;{['Correlation with ',EstimOpt.NamesA{i}]}];
         end
+    end
+    for i = 1:ceil(EstimOpt.StepVar/NVarA)
+        TableRows = [TableRows,{1:min(NVarA,EstimOpt.StepVar-(i-1)*NVarA)}]; %#ok<AGROW>
+        Heads.Details = [Heads.Details;{['User''s step function ',num2str(i)]}];
+    end
+    Results.Details = NaN(NVarA,4*length(TableRows));
+    Results.Details(:,2:4:end) = 0;
+    k = 0;
+    for i = 1:length(TableRows)
+        par = k + (1:length(TableRows{i})); k = par(end);
+        Results.Details(TableRows{i},i*4-3) = Results.bhat(par);
+        Results.Details(TableRows{i},i*4-1:i*4) = [Results.std(par),pv(Results.bhat(par),Results.std(par))];
     end
     Heads.Details = [Heads.Details;{'tb'}];
 
