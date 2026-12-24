@@ -475,6 +475,9 @@ end
 
 if  isfield(EstimOpt,'BActive')
     EstimOpt.BActive = EstimOpt.BActive(:)';
+    if (EstimOpt.Gamma0 == 0 || EstimOpt.Gamma0 == 1) && length(EstimOpt.BActive) == length(b0) + 1
+        EstimOpt.BActive = EstimOpt.BActive(1:end-1); % one entry per element of Results.bhat and of the starting values provided: the last is the fixed gamma
+    end
 end
 
 if sum(EstimOpt.Dist == -1) > 0

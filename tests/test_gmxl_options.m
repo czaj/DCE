@@ -19,7 +19,14 @@ function test_gmxl_options(parts)
 %          the estimation stopped in the optimizer; a log-normal coefficient with a
 %          negative MNL estimate gave complex starting values. Starting values of
 %          the wrong length are an error with an identifier.
-if nargin < 1, parts = {'scale','constant','onetask','xs','start'}; end
+% 'weibull' Weibull coefficients (Dist = 5): a constant coefficient next to them was
+%          zero, Draws = 1 and 2 gave complex numbers, and together with log-normal
+%          or spike coefficients they were treated as normal without a message.
+% 'lengths' With gamma fixed (Gamma0 = 0 or 1) BActive may have one entry per element
+%          of Results.bhat, like the starting values in Results_old.GMXL_d.b0.
+% Part 'scale' also checks that the respondents do not share the draws of the scale
+% term (Draws = 5 with the layout 'respondent' removed the scale heterogeneity).
+if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -117,6 +124,40 @@ end
 fprintf('GMXL_START_PASS log-normal coefficient with a negative MNL estimate (%.3f): real starting values and a warning\n',R.MNL.bhat(3));
 end
 
+%% Weibull coefficients
+function part_weibull()
+[I,R,E,O,b] = choices(struct); b(5) = 1.7; % the second coefficient: scale 1 and shape 1.7
+for v = {{[0 5 0],6},{[0 5 0],1},{[0 5 0],2},{[-1 5 0],6},{[5 -1 0],1}}
+    [E.Dist,E.Draws] = v{1}{:}; x = b; if E.Dist(1) == 5, x([4 5]) = x([5 4]); end
+    r = estimate(x,I,R,E,O,0); err = standardNormals(r.EstimOpt,4);
+    err(:,E.Dist == 5) = -log(normcdf(-err(:,E.Dist == 5))); % exponential draws
+    LL = -sum(direct(I,E,x,err));
+    assert(isreal(r.LL) && abs(r.LL-LL) < 1e-9*abs(LL),'GMXL, Dist %s, Draws %d: LL %.10f, direct %.10f.',mat2str(E.Dist),E.Draws,r.LL,LL);
+    fprintf('GMXL_WEIBULL_PASS Dist %s, Draws %d: LL %.6f\n',mat2str(E.Dist),E.Draws,LL);
+end
+for v = {[1 5 0],[5 2 0]}
+    E.Dist = v{1}; E.Draws = 6;
+    try, estimate(b,I,R,E,O,0); id = ''; catch problem, id = problem.identifier; end
+    assert(strcmp(id,'GMXL:Dist'),'GMXL, Dist %s: Weibull with log-normal or spike coefficients must be the error GMXL:Dist.',mat2str(E.Dist));
+end
+fprintf('GMXL_WEIBULL_PASS combinations with Dist 1 and 2 are refused\n');
+end
+
+%% Lengths with a fixed gamma
+function part_lengths()
+[I,R,E,O,b] = choices(struct);
+for gamma = [0 1]
+    E.Gamma0 = gamma; E.BActive = [1 0 1 1 1 1 1]; a = estimate(b,I,R,E,O,3);
+    assert(numel(a.bhat) == 8 && a.bhat(8) == gamma && a.bhat(2) == b(2),'GMXL with Gamma0 = %d: bhat.',gamma);
+    E.BActive = [1 0 1 1 1 1 1 1]; c = estimate(b,I,R,E,O,3); % one entry per element of bhat
+    assert(isequaln(a.bhat,c.bhat) && isequaln(a.std,c.std) && a.LL == c.LL,'GMXL with Gamma0 = %d: BActive with an entry for the fixed gamma must give the same result.',gamma);
+    R.GMXL_d.b0 = a.bhat; E = rmfield(E,'BActive'); [c,text] = estimate([],I,R,E,O,0); % starting values of the same length
+    assert(isequal(c.b0,a.bhat(1:7)) && contains(text,'Using provided GMXL_d starting values'),'GMXL with Gamma0 = %d: starting values as long as bhat.',gamma);
+    R = rmfield(R,'GMXL_d');
+    fprintf('GMXL_LENGTHS_PASS Gamma0 %d: BActive and b0 with one entry per element of bhat\n',gamma);
+end
+end
+
 %% Common
 function g = differences(I,E,b,err)
 % Gradient of minus the log-likelihood by central differences of direct().
@@ -150,6 +191,7 @@ for i = 1:N
         e = err((i-1)*R+r,1:K)'; e(Dist == -1) = 0; eta = L*e; eta(Dist == -1) = 0;
         if gamma == 0, beta = mu+eta; else, beta = s(r,i)*(mu+(1-gamma)*eta)+gamma*eta; end
         beta(Dist == 1) = exp(beta(Dist == 1)); beta(Dist == 2) = max(beta(Dist == 2),0);
+        w = Dist == 5; beta(w) = mu(w).*e(w).^(1./diag(L(w,w))); % Weibull: exponential draws, the second parameter is the shape
         if gamma == 0, beta = s(r,i)*beta; end
         lp = 0;
         for t = 1:T
