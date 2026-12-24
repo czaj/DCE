@@ -462,11 +462,14 @@ if ~isfield(EstimOpt,'StrNorm')
     EstimOpt.StrNorm = ones(EstimOpt.NVarStr,1);
 elseif length(EstimOpt.StrNorm) ~= EstimOpt.NVarStr && length(EstimOpt.StrNorm) ~= 1
     cprintf(rgb('DarkOrange'),'WARNING:  Structural variables normalization options (EstimOpt.StrNorm) incorrect - variables not normalized \n')
+    EstimOpt.StrNorm = zeros(EstimOpt.NVarStr,1);
 elseif length(EstimOpt.StrNorm) == 1
     EstimOpt.StrNorm = EstimOpt.StrNorm(ones(EstimOpt.NVarStr,1),1);
 end
 if any(EstimOpt.StrNorm > 0)
-    INPUT.Xstr(:,EstimOpt.StrNorm == 1) = (INPUT.Xstr(:,EstimOpt.StrNorm == 1) - mean(INPUT.Xstr))./std(INPUT.Xstr);
+    meanx = mean(INPUT.Xstr);
+    stdx = std(INPUT.Xstr);
+    INPUT.Xstr(:,EstimOpt.StrNorm == 1) = (INPUT.Xstr(:,EstimOpt.StrNorm == 1) - meanx(:,EstimOpt.StrNorm == 1))./stdx(:,EstimOpt.StrNorm == 1);
 end
 
 INPUT.Xmea = INPUT.Xmea(1:EstimOpt.NAlt*EstimOpt.NCT:end,:);
@@ -480,11 +483,14 @@ if EstimOpt.NVarMeaExp > 0
         EstimOpt.MeaExpNorm = ones(EstimOpt.NVarMeaExp,1);
     elseif length(EstimOpt.MeaExpNorm) ~= EstimOpt.NVarMeaExp && length(EstimOpt.MeaExpNorm) ~= 1
         cprintf(rgb('DarkOrange'),'WARNING: Explanatory measurement variables normalization options (EstimOpt.MeaExpNorm) incorrect - variables not normalized \n')
+        EstimOpt.MeaExpNorm = zeros(EstimOpt.NVarMeaExp,1);
     elseif length(EstimOpt.MeaExpNorm) == 1
         EstimOpt.MeaExpNorm = EstimOpt.MeaExpNorm(ones(EstimOpt.NVarMeaExp,1),1);
     end
     if any(EstimOpt.MeaExpNorm > 0)
-        INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1) = (INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1) - mean(INPUT.Xmea_exp))./std(INPUT.Xmea_exp);
+        meanx = mean(INPUT.Xmea_exp);
+        stdx = std(INPUT.Xmea_exp);
+        INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1) = (INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1) - meanx(:,EstimOpt.MeaExpNorm == 1))./stdx(:,EstimOpt.MeaExpNorm == 1);
     end
 end
 

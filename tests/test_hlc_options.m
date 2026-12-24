@@ -13,7 +13,12 @@ function test_hlc_options(parts)
 % 'namesc'  names of two or more class-membership covariates (EstimOpt.NamesC) given as a
 %          column stopped the model ("Dimensions of arrays being concatenated are not
 %          consistent"); a row worked. Both give the same names.
-if nargin < 1, parts = {'missing','recode','namesc'}; end
+% 'strnorm'  EstimOpt.StrNorm and EstimOpt.MeaExpNorm with zeros (some covariates of the
+%          structural and of the measurement equations not standardised) stopped the
+%          model: the means of all columns were subtracted from the selected ones. With a
+%          wrong number of entries a warning said "variables not normalized" and the model
+%          stopped all the same; it goes on, with the covariates as they are.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -46,6 +51,25 @@ for shape = 1:2
     assert(isequal(r.EstimOpt.NamesC,{'Cons';'age';'income';'LV 1'}),'HLC, NamesC as a %d x %d cell: the names of the class-membership parameters are wrong.',size(F.NamesC));
 end
 fprintf('HLC_NAMESC_PASS\n');
+end
+
+%% Standardising some of the covariates only
+function part_strnorm()
+[I,E,b] = choices(); rng(13,'twister'); rows = E.NAlt*E.NCT;
+second = 3+2*randn(E.NP,1); extra = [1+randn(E.NP,1),5+3*randn(E.NP,1)];
+I.Xstr = [I.Xstr,repelem(second,rows,1)]; I.Xmea_exp = repelem(extra,rows,1);
+E.StrNorm = [1 0]; E.MeaExpNorm = [0 1];
+b = [b(1:9);0;b(10:11);0;0;b(12:13);0;0;b(14:16)]; % a second structural parameter, two covariates in each measurement equation
+[J,R,F,O] = prepare(I,E);
+r = estimate(b,J,R,F,O,0);
+xs = r.INPUT.Xstr; xe = r.INPUT.Xmea_exp;
+assert(abs(mean(xs(:,1))) < 1e-12 && abs(std(xs(:,1))-1) < 1e-12 && isequal(xs(:,2),second),'HLC, StrNorm = [1 0]: the first structural covariate should be standardised, the second left as it is.');
+assert(isequal(xe(:,1),extra(:,1)) && abs(mean(xe(:,2))) < 1e-12 && abs(std(xe(:,2))-1) < 1e-12,'HLC, MeaExpNorm = [0 1]: the second covariate of the measurement equations should be standardised, the first left as it is.');
+assert(isfinite(r.LL) && numel(r.bhat) == numel(b),'HLC with StrNorm and MeaExpNorm: no finite likelihood.');
+E.StrNorm = [1 1 1]; E.MeaExpNorm = [1 1 1]; [J,R,F,O] = prepare(I,E);
+[r,text] = estimate(b,J,R,F,O,0);
+assert(contains(text,'variables not normalized') && isequal(r.INPUT.Xstr,[I.Xstr(1:rows:end,1),second]) && isequal(r.INPUT.Xmea_exp,extra),'HLC, three entries in StrNorm and MeaExpNorm for two covariates: expected a warning and the covariates as they are.');
+fprintf('HLC_STRNORM_PASS LL %.6f\n',r.LL);
 end
 
 %% An MNL indicator that is not coded from 1, with missing choice tasks
