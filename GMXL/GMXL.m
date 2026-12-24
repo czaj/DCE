@@ -736,6 +736,10 @@ end
 %% Estimation
 
 LLfun = @(B) LL_gmxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,INPUT.XXt,err_sliced,INPUT.W,EstimOpt,OptimOpt,B);
+held = EstimOpt.BActive(:) == 0;
+if any(held) % the function given to the optimizer does not depend on the held parameters: no setting of the optimizer can move them away from their starting values
+    LLfun = @(B) LL_gmxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,INPUT.XXt,err_sliced,INPUT.W,EstimOpt,OptimOpt,B.*~held+b0.*held);
+end
 if exist('trial_points','file') ~= 2
     addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
 end

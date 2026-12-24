@@ -35,9 +35,11 @@ function test_gmxl_options(parts)
 %          they differ between the choice tasks.
 % 'inputs' Without the constants-only MNL in Results_old the model stopped after the
 %          estimation; Gamma0 outside [0,1] is an error with an identifier.
+% 'held'   Parameters with BActive = 0 moved when fminunc builds the Hessian from
+%          differences of the gradient (trust-region algorithm, OptimOpt.Hessian 'off').
 % Part 'scale' also checks that the respondents do not share the draws of the scale
 % term (Draws = 5 with the layout 'respondent' removed the scale heterogeneity).
-if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths','count','uneven','respondent','inputs'}; end
+if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths','count','uneven','respondent','inputs','held'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -226,6 +228,14 @@ end
 fprintf('GMXL_INPUTS_PASS no MNL0: LL %.4f, stats without LL0; Gamma0 outside [0,1] is refused\n',r.LL);
 end
 
+%% Held parameters
+function part_held()
+[I,R,E,O,b] = choices(struct('NS',1)); E.BActive = [1 1 1 1 0 1 0 0]; k = E.BActive == 0; a = estimate(b,I,R,E,O,40);
+P = O; P.Algorithm = 'trust-region'; P.Hessian = 'off'; r = estimate(b,I,R,E,P,40);
+assert(isequal(r.bhat(k),b(k)) && isequal(a.bhat(k),b(k)) && abs(r.LL-a.LL) < 1e-3 && all(isnan(r.std(k))),'GMXL with trust-region and the built-in Hessian: the parameters held at %s are %s (LL %.5f, quasi-newton %.5f).',mat2str(b(k)',4),mat2str(r.bhat(k)',4),r.LL,a.LL);
+fprintf('GMXL_HELD_PASS trust-region with the built-in Hessian: held at %s, LL %.5f as with quasi-newton\n',mat2str(b(k)',4),r.LL);
+end
+
 %% Common
 function g = differences(I,E,b,err)
 % Gradient of minus the log-likelihood by central differences of direct().
@@ -290,8 +300,9 @@ function [I,R,E,O,b] = choices(opt)
 % NM, NS, NT columns of Xm, Xs, Xt; byTask = 1: Xs differs between the choice tasks;
 % T choice tasks; missing = 1: some choice tasks and some last alternatives are missing;
 % flip = 1: the cost enters with a plus sign; A alternatives; uneven = 1: all but the first
-% two alternatives are missing in half of the choice tasks of some respondents.
-d = struct('NM',0,'NS',0,'NT',0,'byTask',0,'T',6,'missing',0,'flip',0,'A',3,'uneven',0);
+% two alternatives are missing in half of the choice tasks of some respondents;
+% constrained = 1: EstimOpt.ConstVarActive = 1 before DataCleanDCE.
+d = struct('NM',0,'NS',0,'NT',0,'byTask',0,'T',6,'missing',0,'flip',0,'A',3,'uneven',0,'constrained',0);
 for k = fieldnames(d)', if ~isfield(opt,k{1}), opt.(k{1}) = d.(k{1}); end, end
 rng(3,'twister'); N = 50; T = opt.T; A = opt.A; K = 3; Q = A-1;
 X = zeros(A,T,N,K); X(1:Q,:,:,1:2) = randi([0 1],Q,T,N,2); price = [1 2 4 6 8]/2; X(1:Q,:,:,3) = -price(randi(5,Q,T,N));
@@ -314,10 +325,12 @@ if opt.missing || opt.uneven, I.MissingInd = double(isnan(Y(:))); end
 if opt.NM > 0, I.Xm = Xm(who,:); end
 if opt.NS > 0, I.Xs = XsRows; end
 if opt.NT > 0, I.Xt = Xt(who,:); end
+if opt.constrained, E.ConstVarActive = 1; end
 E.Display = 0; E.SaveTxtOutput = 0; E.OutputDir = tempdir; E.ProjectName = 'options_GMXL'; %#ok<STRNU>
 [~,I,R,E,O] = evalc('DataCleanDCE(I,E)');
 O.Display = 'off'; E.HessEstFix = 1; E.RobustStd = 0;
-[~,R.MNL] = evalc('MNL(I,R,E,O)');
+F = E; F.ConstVarActive = 0; P = optimoptions('fminunc','Algorithm','quasi-newton','GradObj','on','Display','off'); if ~opt.constrained, P = O; end %#ok<NASGU>
+[~,R.MNL] = evalc('MNL(I,R,F,P)');
 E.WTP_space = 0; E.FullCov = 0; E.NRep = 40; E.Dist = [0 0 0]; E.Gamma0 = 0;
 b = [m;s;.2*ones(K*opt.NM,1);.3*ones(opt.NS,1);.2*ones(opt.NT,1);log(.5)];
 end

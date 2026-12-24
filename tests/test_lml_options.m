@@ -31,7 +31,9 @@ function test_lml_options(parts)
 %           when their average number is an integer, otherwise the model stopped.
 % 'mnl0'    Without the constants-only MNL in Results_old the model stopped after the
 %           estimation.
-if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','quick','uneven','mnl0'}; end
+% 'region'  Parameters with BActive = 0 moved when fminunc builds the Hessian from
+%           differences of the gradient (trust-region algorithm, OptimOpt.Hessian 'off').
+if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','quick','uneven','mnl0','region'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -179,6 +181,13 @@ for quiet = 0:1
     assert(isequal(r.bhat,a.bhat) && all(isnan(r.stats(2:3))) && isequaln(r.stats([1 4:9]),a.stats([1 4:9])),'LML without MNL0 in Results_old, NoOutput %d: only its log-likelihood and the pseudo-R2 of McFadden are missing.',quiet);
 end
 fprintf('LML_MNL0_PASS no MNL0 in Results_old: LL %.4f, stats without LL0\n',r.LL);
+end
+
+%% Held parameters with the trust-region algorithm
+function part_region()
+[I,R,E,O] = choices(struct); E.BActive = [1 0 1 1 0 1]; b = [0;.5;0;0;-.7;0]; a = estimate(b,I,R,E,O); O.Algorithm = 'trust-region'; O.Hessian = 'off'; r = estimate(b,I,R,E,O);
+assert(isequal(r.bhat([2 5]),b([2 5])) && abs(r.LL-a.LL) < 1e-3 && all(isnan(r.std([2 5]))),'LML with trust-region and the built-in Hessian: the parameters held at 0.5 and -0.7 are %s (LL %.5f, quasi-newton %.5f).',mat2str(r.bhat([2 5])',4),r.LL,a.LL);
+fprintf('LML_REGION_PASS trust-region with the built-in Hessian: held at 0.5 and -0.7, LL %.5f as with quasi-newton\n',r.LL);
 end
 
 %% Common

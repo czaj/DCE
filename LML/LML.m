@@ -670,6 +670,10 @@ cprintf(['Pre-estimation completed in ' num2str(tocnote_01) ' seconds ('  num2st
 
 
 LLfun = @(B) LL_lml_MATlike(GridProbs,b_mtx,INPUT.W,EstimOpt,OptimOpt,B);
+held = EstimOpt.BActive(:) == 0;
+if any(held) % the function given to the optimizer does not depend on the held parameters: no setting of the optimizer can move them away from their starting values
+    LLfun = @(B) LL_lml_MATlike(GridProbs,b_mtx,INPUT.W,EstimOpt,OptimOpt,B.*~held+b0.*held);
+end
 
 if EstimOpt.ConstVarActive == 0
     if EstimOpt.HessEstFix == 0
