@@ -8,7 +8,10 @@ function test_lc_reporting(parts)
 % 'bactiveclass'  Results.bhat with EstimOpt.BActiveClass: it held the coefficients of the
 %            first class and the class-membership parameters of the first class only. It is
 %            the vector of all classes, which the model takes back as starting values.
-if nargin < 1, parts = {'missing','bactiveclass'}; end
+% 'classscores'  EstimOpt.ClassScores = 1 was ignored. Results.ClassScores holds the posterior
+%            class membership probabilities of every respondent (Bayes rule), also with
+%            missing choice tasks and with BActiveClass.
+if nargin < 1, parts = {'missing','bactiveclass','classscores'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -48,6 +51,24 @@ assert(abs(r.LL+sum(nll)) < 1e-9*abs(r.LL),'LC, BActiveClass: LL %.10f, direct L
 again = estimate(r.bhat,I,R,E,O,0);
 assert(abs(again.LL-r.LL) < 1e-9*abs(r.LL),'LC, BActiveClass: Results.bhat as starting values gives LL %.10f, not %.10f.',again.LL,r.LL);
 fprintf('LC_BACTIVECLASS_BHAT_PASS %d estimated parameters, %d in Results.bhat\n',numel(r.std),numel(r.bhat));
+end
+
+%% Posterior class membership probabilities
+function part_classscores()
+for variant = 1:3
+    kind = {'none','tasks','none'}; [I,E,b] = choices(kind{variant}); E.ClassScores = 1;
+    if variant == 3, E.BActiveClass = [1 0 1]; b(5) = b(2); end
+    [I,R,E,O] = prepare(I,E);
+    r = estimate(b,I,R,E,O,10);
+    assert(isfield(r,'ClassScores'),'LC: EstimOpt.ClassScores = 1 returns no Results.ClassScores.');
+    full = [reshape(r.DetailsA(:,1:4:end),[],1);reshape(r.DetailsV(:,1:4:end-4),[],1)];
+    [~,~,P,share] = directLC(I,r.EstimOpt,full); posterior = P.*share./sum(P.*share,2);
+    gap = max(abs(r.ClassScores-posterior),[],'all');
+    assert(isequal(size(r.ClassScores),[E.NP,2]) && gap < 1e-12,'LC, ClassScores, variant %d: posterior class probabilities differ from Bayes'' rule by %.2g.',variant,gap);
+    off = estimate(b,I,R,setfield(E,'ClassScores',0),O,10); %#ok<SFLD>
+    assert(~isfield(off,'ClassScores') && isequal(off.bhat,r.bhat),'LC: ClassScores = 0 must return no scores and the same estimates.');
+end
+fprintf('LC_CLASSSCORES_PASS difference from Bayes'' rule %.1e\n',gap);
 end
 
 %% Helpers

@@ -499,6 +499,10 @@ Results.b0_old = b0;
 Results.LLdetailed = LL_lc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xs,INPUT.MissingInd,EstimOpt,Results.bhat);
 Results.LLdetailed = Results.LLdetailed.*INPUT.W;
 
+if EstimOpt.ClassScores ~= 0 % posterior class membership probabilities of the respondents (Bayes rule), NP x NClass
+    Results.ClassScores = BayesProbs(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xs,INPUT.MissingInd,EstimOpt,Results.bhat);
+end
+
 if any(INPUT.MissingInd(:) == 1) % In case of some missing data
     idx = sum(INPUT.MissingInd(:,1:EstimOpt.NCT*EstimOpt.NP)) == EstimOpt.NAlt; % INPUT.MissingInd is repeated for every class
     idx = sum(reshape(idx,[EstimOpt.NCT,EstimOpt.NP]),1)'; % no. of missing NCT for every respondent
