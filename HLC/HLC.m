@@ -701,6 +701,12 @@ if ((isfield(EstimOpt,'ConstVarActive') == 1 && EstimOpt.ConstVarActive == 1) ||
     OptimOpt.GradObj = 'on';
 end
 
+if strcmp(OptimOpt.Algorithm,'trust-region') && EstimOpt.NumGrad == 1 && ~(isequal(OptimOpt.GradObj,'on') && isequal(OptimOpt.Hessian,'user-supplied'))
+    cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied gradient and Hessian on (numerical gradient, BHHH) - the trust-region algorithm needs them without an analytical gradient \n')
+    OptimOpt.GradObj = 'on';
+    OptimOpt.Hessian = 'user-supplied';
+end
+
 if (isfield(EstimOpt,'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) && isequal(OptimOpt.Algorithm,'quasi-newton') && isequal(OptimOpt.Hessian,'user-supplied')
     cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied Hessian off - quasi-newton algorithm does not use it anyway \n')
     OptimOpt.Hessian = 'off';

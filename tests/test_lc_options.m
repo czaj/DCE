@@ -45,7 +45,10 @@ function test_lc_options(parts)
 % 'checks'  EstimOpt.HessEstFix = 6 stopped LC after the estimation ("Unrecognized field name
 %          "hess""): now the error LC:HessEstFix at the start; starting values of a wrong length
 %          were dropped without a word when Display = 0.
-if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped','checks'}; end
+% 'trustregion'  OptimOpt.Algorithm = 'trust-region' with missing choice tasks: LC switched the
+%          user-supplied gradient off and fminunc refused to start. It uses the numerical gradient
+%          with the BHHH Hessian; from the solution of the quasi-Newton algorithm it does not move.
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped','checks','trustregion'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -213,6 +216,16 @@ F.HessEstFix = 6;
 try, estimate(b,J,R,F,O,0); catch problem, id = problem.identifier; end
 assert(strcmp(id,'LC:HessEstFix'),'LC, HessEstFix = 6: expected the error LC:HessEstFix, got "%s".',id);
 fprintf('LC_CHECKS_PASS\n');
+end
+
+%% Trust-region algorithm with a numerical gradient
+function part_trustregion()
+[I,E,b] = choices(0); skipped = false(E.NCT,E.NP); skipped(2,1:3:end) = true;
+I.MissingInd = double(repelem(skipped(:),E.NAlt,1)); I.Y(I.MissingInd == 1) = NaN;
+[J,R,F,O] = prepare(I,E); quasi = estimate(b,J,R,F,O,[]);
+O.Algorithm = 'trust-region'; first = estimate(b,J,R,F,O,0); r = estimate(b,J,R,F,O,[]); stay = estimate(quasi.bhat,J,R,F,O,[]);
+assert(r.exitf > 0 && r.LL > first.LL+1 && abs(stay.LL-quasi.LL) < 1e-6,'LC, trust-region with missing choice tasks: LL %.6f from %.6f; from the quasi-Newton solution %.6f (%.6f).',r.LL,first.LL,stay.LL,quasi.LL);
+fprintf('LC_TRUST_REGION_PASS LL %.6f, quasi-Newton %.6f\n',r.LL,quasi.LL);
 end
 
 %% Symmetry of the robust covariance

@@ -67,7 +67,10 @@ function test_hlc_options(parts)
 %          "No starting values available"; HMNL results with a scale parameter gave "Unexpected
 %          measurement parameter count". Now the errors HLC:HessEstFix, HLC:MeaSpecMatrix and
 %          HLC:StartingValues before the estimation.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks'}; end
+% 'trustregion'  OptimOpt.Algorithm = 'trust-region': HLC switched the user-supplied gradient off
+%          and fminunc refused to start. It uses the numerical gradient with the BHHH Hessian; from
+%          the solution of the quasi-Newton algorithm it does not move.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -298,6 +301,15 @@ F.HessEstFix = 1; F.MeaSpecMatrix = [0 7];
 try, estimate(b,J,R,F,O,0); catch problem, ids{3} = problem.identifier; end
 assert(isequal(ids,{'HLC:StartingValues','HLC:HessEstFix','HLC:MeaSpecMatrix'}),'HLC: expected the errors HLC:StartingValues, HLC:HessEstFix and HLC:MeaSpecMatrix, got "%s", "%s" and "%s".',ids{:});
 fprintf('HLC_CHECKS_PASS\n');
+end
+
+%% Trust-region algorithm
+function part_trustregion()
+[I,E,b] = choices(); [J,R,F,O] = prepare(I,E); quasi = estimate(b,J,R,F,O,[]);
+O.Algorithm = 'trust-region'; first = estimate(b,J,R,F,O,0); r = estimate(b,J,R,F,O,[]); stay = estimate(quasi.bhat,J,R,F,O,[]);
+F.BActive = ones(1,numel(b)); F.BActive(2) = 0; held = estimate(b,J,R,F,O,10); assert(held.bhat(2) == b(2) && held.LL > first.LL,'HLC, trust-region: a parameter held at %.4f ends at %.4f.',b(2),held.bhat(2));
+assert(r.exitf > 0 && r.LL > first.LL+1 && abs(stay.LL-quasi.LL) < 1e-6,'HLC, trust-region: LL %.6f from %.6f; from the quasi-Newton solution %.6f (%.6f).',r.LL,first.LL,stay.LL,quasi.LL);
+fprintf('HLC_TRUST_REGION_PASS LL %.6f, quasi-Newton %.6f\n',r.LL,quasi.LL);
 end
 
 %% Symmetry of the robust covariance
