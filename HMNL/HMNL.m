@@ -1325,7 +1325,11 @@ if sum(EstimOpt.CutMatrix) > 0
 end
 
 %Results.R = [Results.DetailsA; Results.DetailsL ; Results.DetailsS; Results.DetailsM];
-Results.LL0 = Results.MIMIC0.LL + Results_old.MNL0.LL;
+if isfield(Results_old,'MNL0') && isfield(Results_old.MNL0,'LL')
+    Results.LL0 = Results.MIMIC0.LL + Results_old.MNL0.LL;
+else
+    Results.LL0 = NaN; % no constants-only MNL in Results_old (DataCleanDCE returns it): the estimates are kept, the fit statistics are left out below
+end
 EstimOpt.params = length(Results.bhat);
 if isfield(EstimOpt,'BActive')
     EstimOpt.params = EstimOpt.params - sum(EstimOpt.BActive == 0);

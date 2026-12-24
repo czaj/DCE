@@ -19,10 +19,16 @@ function test_hybrid_data_handling(parts)
 %               standardise the marked covariates and leave the others as they are.
 %               Before the fix HMXL stopped with a size mismatch (HMNL and MIMIC
 %               were right).
+% 'mnl0'        HMNL and HMXL called with a Results_old that holds starting values
+%               but not MNL0 (the constants-only MNL that DataCleanDCE returns) finish
+%               and return the estimates; LL0 is NaN and the fit statistics are left
+%               out of the table. Before the fix they stopped after the estimation
+%               ("Unrecognized field name "MNL0""), although the code that fills the
+%               table already allowed for a missing MNL0.
 %
 %   test_hybrid_data_handling          all parts
 %   test_hybrid_data_handling('null')  one part (or a cell array of parts)
-if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm'}; end
+if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 models = {'MIMIC','HMNL','HMXL'};
@@ -85,14 +91,27 @@ if ismember('norm',parts)
         fprintf('HYBRID_PARTIAL_NORMALISATION_PASS %s LL %.6f\n',m{1},r.LL);
     end
 end
+
+if ismember('mnl0',parts)
+    for m = {'HMNL','HMXL'}
+        F = hybrid_public_fixture(m{1});
+        r = run(F,1,'noMNL0',true);
+        assert(isnan(r.LL0) && isfinite(r.LL) && numel(r.bhat) == numel(F.b0) && isfield(r,'std'),'%s without MNL0: incomplete results.',m{1});
+        fprintf('HYBRID_WITHOUT_MNL0_PASS %s LL %.6f\n',m{1},r.LL);
+    end
+end
 end
 
 function r = run(F,iterations,varargin)
 % DataCleanDCE and the entry function from the data-generating values, quietly.
+% 'noMNL0',true: Results_old without the constants-only MNL.
 global B_backup %#ok<GVMIS>
-E = F.EstimOpt; E.OutputDir = tempdir;
-for k = 1:2:numel(varargin), E.(varargin{k}) = varargin{k+1}; end
+E = F.EstimOpt; E.OutputDir = tempdir; noMNL0 = false;
+for k = 1:2:numel(varargin)
+    if strcmp(varargin{k},'noMNL0'), noMNL0 = varargin{k+1}; else, E.(varargin{k}) = varargin{k+1}; end
+end
 [~,I,R,E,O] = evalc('DataCleanDCE(F.INPUT,E)');
+if noMNL0, R = rmfield(R,'MNL0'); end
 O.MaxIterations = iterations; O.Display = 'off'; O.OutputFcn = [];
 R.(F.field).b0 = F.b0;
 B_backup = [];
