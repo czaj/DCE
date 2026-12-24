@@ -782,6 +782,8 @@ if EstimOpt.FullCov == 0
                 if sum(EstimOpt.Dist == 1) > 0 && ~any(Results_old.HMNL.EstimOpt.Dist == 1)
                     b0(EstimOpt.Dist == 1) = log(abs(b0(EstimOpt.Dist == 1)));
                 end
+            else
+                error('No starting values available - run MXL_d and HMNL first')
             end
         else
             error('No starting values available - run MXL_d and HMNL first')

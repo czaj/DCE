@@ -6,7 +6,10 @@ function test_hybrid_options_checked(parts)
 %              Before the fix such a coefficient was estimated as normal without a
 %              message (same log-likelihood as Dist = 0). The four supported values
 %              still run; HMNL takes a scalar or empty Dist like HMXL.
-if nargin < 1 || isempty(parts), parts = {'dist'}; end
+% 'start'      HMXL with FullCov = 0, Results.HMNL but no Results.MXL_d and no b0 says
+%              that starting values are missing. Before the fix it stopped with
+%              "Unrecognized function or variable 'b0'".
+if nargin < 1 || isempty(parts), parts = {'dist','start'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 
@@ -32,6 +35,18 @@ if ismember('dist',parts)
     r0 = run(F,1,'Dist',[0 0 0]); r1 = run(F,1,'Dist',0); r2 = run(F,1,'Dist',[]);
     assert(r0.LL == r1.LL && r0.LL == r2.LL,'HMNL: a scalar or empty Dist differs from zeros.');
     fprintf('HMNL_SCALAR_DIST_PASS\n');
+end
+
+if ismember('start',parts)
+    F = hybrid_public_fixture('HMXL');
+    message = '';
+    try
+        run(F,1,'noStart',true);
+    catch ex
+        message = ex.message;
+    end
+    assert(contains(message,'No starting values available'),'HMXL without MXL_d: expected the message about starting values, got "%s".',message);
+    fprintf('HMXL_MISSING_START_PASS\n');
 end
 
 end
