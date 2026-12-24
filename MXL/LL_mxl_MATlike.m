@@ -32,9 +32,21 @@ evalTimer = tic;
 [maxAbsB,idxMaxB] = max(abs(b0));
 if any(~isfinite(b0)) || maxAbsB > EstimOpt.MaxAbsB
     [f,g,h] = local_parameter_penalty(b0,EstimOpt,OptimOpt);
-    local_register_eval(b0,f,g,[],[],EstimOpt,'parameter_limit');
+    action = 'penalty';
+    status = 'parameter_limit';
+    if EstimOpt.RealMin < 2 % the optimizer rejects the point, there is no substitute value
+        f = NaN;
+        action = 'point rejected';
+        status = 'rejected';
+    end
+    local_register_eval(b0,f,g,[],[],EstimOpt,status);
+    if strcmp(status,'rejected') && atStart
+        bad = find(~(abs(b0) <= EstimOpt.MaxAbsB));
+        error('MXL:NonFiniteStart',['The MXL starting values are not finite or exceed EstimOpt.MaxAbsB = %g in absolute value (parameter(s) %s, first: %.4g). '...
+            'Rescale the attributes, use other starting values or increase EstimOpt.MaxAbsB.'],EstimOpt.MaxAbsB,num2str(bad'),b0(bad(1)));
+    end
     if EstimOpt.ReportOptimizationDiagnostics ~= 0
-        local_warn_once(sprintf('MXL objective penalty: parameter %d reached %.4g (limit %.4g).',idxMaxB,maxAbsB,EstimOpt.MaxAbsB),EstimOpt);
+        local_warn_once(sprintf('MXL objective %s: parameter %d reached %.4g (limit EstimOpt.MaxAbsB = %.4g).',action,idxMaxB,maxAbsB,EstimOpt.MaxAbsB),EstimOpt);
     end
     return
 end
@@ -212,6 +224,7 @@ MXL_OPT_STATE.last_g = g;
 MXL_OPT_STATE.last_status = status;
 if ~isfield(MXL_OPT_STATE,'n_rejected') || isempty(MXL_OPT_STATE.n_rejected), MXL_OPT_STATE.n_rejected = 0; end
 MXL_OPT_STATE.n_rejected = MXL_OPT_STATE.n_rejected + strcmp(status,'rejected');
+if strcmp(status,'rejected'), MXL_OPT_STATE.last_rejected = MXL_OPT_STATE.eval_count; end
 MXL_OPT_STATE.last_f = fv;
 MXL_OPT_STATE.last_diag = diagInfo;
 if isfinite(f) && all(isfinite(g))

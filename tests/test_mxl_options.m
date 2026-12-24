@@ -20,7 +20,9 @@ function test_mxl_options(parts)
 %               the lognormal coefficients with two covariates.
 % 'scale'       gradient with Xs that differ between the alternatives of a task, for Dist 4 and 9 and
 %               transformed variables. Before, it used the Xs of the first alternative.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale'}; end
+% 'limit'       EstimOpt.MaxAbsB: an error if a starting value exceeds it and a warning if the
+%               optimizer stops there. Before, a log-likelihood of -1e50 was returned as a result.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -131,6 +133,20 @@ for missing = 0:1, for full = 0:1
     end
 end, end
 fprintf('MXL_SCALE_GRADIENT_PASS %d cases: %.1e\n',count,worst);
+end
+
+function part_limit()
+global MXL_OPT_STATE %#ok<GVMIS>
+D = choices(6,100); D.Xa(:,1) = D.Xa(:,1)/1500; F = struct('Dist',[0 0 0]); % coefficient of attribute 1 about 1500
+err = MException('a:b',''); try, estimate(D,F,[2000;.6;-.4;900;.5;.5]); catch err, end
+assert(strcmp(err.identifier,'MXL:NonFiniteStart') && contains(err.message,'MaxAbsB'),'MXL, starting value above MaxAbsB: "%s".',err.message);
+MXL_OPT_STATE = struct('eval_count',1e6,'warning_count',10); b = [700;.6;-.4;500;.5;.5]; [r,text] = estimate(D,F,b); count = MXL_OPT_STATE.eval_count; F.MaxAbsB = 1e6; [c,free] = estimate(D,F,b);
+assert(r.RejectedEvaluations > 0 && all(abs(r.bhat) <= 1000) && contains(text,'stopped at the limit EstimOpt.MaxAbsB = 1000'),'MXL, stopped at MaxAbsB: LL %.4f, exit flag %d, %d rejected points, no warning.',r.LL,r.exitf,r.RejectedEvaluations);
+assert(count < 1e6,'MXL: the counters of diagnostic messages of an earlier model were kept.');
+assert(c.LL > r.LL && max(abs(c.bhat)) > 1000 && c.RejectedEvaluations == 0 && ~contains(free,'do not treat'),'MXL, MaxAbsB = 1e6: LL %.4f (%.4f with the limit).',c.LL,r.LL);
+trial_points('begin','GMXL',optimoptions('fminunc')); for f = [5 NaN 5 5], trial_points('check','GMXL',f,0,f,0); end % the last two for the Hessian
+text = evalc('q = trial_points(''finish'',''GMXL'',struct(''g'',0,''output'',struct(''funcCount'',2)),5);'); assert(contains(text,'do not treat this solution as converged'),'trial_points: no warning about a rejected last step.');
+fprintf('MXL_PARAMETER_LIMIT_PASS LL %.4f at the limit, %.4f without it\n',r.LL,c.LL);
 end
 
 function gap = se(a,b)

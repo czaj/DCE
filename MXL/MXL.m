@@ -1092,8 +1092,9 @@ end
 % FunValCheck = 'on' would abort at the first trial point without a finite
 % likelihood; without it the optimizer rejects the point and shortens the step.
 OptimOpt.FunValCheck = 'off';
+if ~isfield(EstimOpt,'MaxAbsB') || isempty(EstimOpt.MaxAbsB), EstimOpt.MaxAbsB = 1000; end % points with a parameter above it in absolute value are rejected as well
 global MXL_OPT_STATE %#ok<GVMIS,TLEV>
-if ~isstruct(MXL_OPT_STATE), MXL_OPT_STATE = struct(); end
+MXL_OPT_STATE = struct(); % counters of this estimation only: LL_mxl_MATlike prints at most 10 messages
 
 LLfun = @(B) LL_mxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,err_mtx,INPUT.W,EstimOpt,OptimOpt,B);
 
@@ -1106,6 +1107,8 @@ for s = 1:size(b0Starts,2) % several starts only for probability masses
 
     MXL_OPT_STATE.at_start = true; % non-finite starting values are an error
     MXL_OPT_STATE.n_rejected = 0;
+    MXL_OPT_STATE.eval_count = 0;
+    MXL_OPT_STATE.last_rejected = 0;
     if EstimOpt.ConstVarActive == 0
     
         if EstimOpt.HessEstFix == 0
@@ -1139,7 +1142,7 @@ for s = 1:size(b0Starts,2) % several starts only for probability masses
 
 
     Results.RejectedEvaluations = MXL_OPT_STATE.n_rejected; % trial points without a finite likelihood
-    stopped = strcmp(MXL_OPT_STATE.last_status,'rejected');
+    stopped = MXL_OPT_STATE.last_rejected == Results.output.funcCount; % its last trial point; with HessEstFix = 0 the evaluations for the Hessian follow
     if NVarSpike > 0
         disp(['LL = ',num2str(-LL,'%.4f'),', probability masses: ',num2str(1./(1+exp(-Results.bhat(NVar+1:end)')),'%8.3f')])
         Best.Starts(s,:) = [1./(1+exp(-b0(NVar+1:end)')),-LL,Results.exitf,1./(1+exp(-Results.bhat(NVar+1:end)'))];
@@ -1172,6 +1175,10 @@ if Results.RejectedEvaluations > 0
     cprintf(rgb('DarkOrange'),'WARNING: %d trial point(s) without a finite likelihood were rejected by the optimizer.\n',Results.RejectedEvaluations)
     if Best.Stopped
         cprintf(rgb('DarkOrange'),'WARNING: The optimizer stopped because its last steps had no finite likelihood - do not treat this solution as converged.\n')
+    end
+    atLimit = find(abs(Results.bhat(:)') > .99*EstimOpt.MaxAbsB);
+    if ~isempty(atLimit)
+        cprintf(rgb('DarkOrange'),'WARNING: Parameter(s) %s stopped at the limit EstimOpt.MaxAbsB = %g - do not treat this solution as converged: rescale the attributes or increase the limit.\n',num2str(atLimit),EstimOpt.MaxAbsB)
     end
 end
 

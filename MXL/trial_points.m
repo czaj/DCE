@@ -12,14 +12,16 @@ function out = trial_points(action,model,varargin)
 %   Results = trial_points('finish',model,Results,LL)  after the optimizer: error
 %       <model>:NonFiniteSolution if there is no finite solution; otherwise adds
 %       Results.RejectedEvaluations and warns if there were any.
-persistent atStart rejected last
+persistent atStart rejected last evaluations lastRejected
 switch action
     case 'begin'
-        atStart = true; rejected = 0; last = false;
+        atStart = true; rejected = 0; last = false; evaluations = 0; lastRejected = 0;
         out = varargin{1};
         out.FunValCheck = 'off';
     case 'check'
         [out,g,f,j] = varargin{:};
+        if isempty(evaluations), evaluations = 0; end
+        evaluations = evaluations+1;
         last = ~(isfinite(out) && isreal(out) && all(isfinite(g(:))) && isreal(g));
         if last
             out = NaN;
@@ -36,6 +38,7 @@ switch action
             end
             if isempty(rejected), rejected = 0; end
             rejected = rejected+1;
+            lastRejected = evaluations;
         end
         atStart = false;
     case 'finish'
@@ -44,6 +47,9 @@ switch action
             error([model ':NonFiniteSolution'],'The optimizer returned a point at which the %s log-likelihood or its gradient is not finite.',model)
         end
         out.RejectedEvaluations = rejected;
+        if isfield(out,'output') && isfield(out.output,'funcCount')
+            last = lastRejected == out.output.funcCount; % the last trial point; with HessEstFix = 0 the evaluations for the Hessian follow
+        end
         if rejected > 0
             cprintf(rgb('DarkOrange'),'WARNING: %d trial point(s) without a finite likelihood were rejected by the optimizer.\n',rejected)
             if last
