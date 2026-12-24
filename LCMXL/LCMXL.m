@@ -784,7 +784,7 @@ Results.EstimOpt = EstimOpt;
 Results.OptimOpt = OptimOpt;
 Results.INPUT = INPUT;
 
-NSdSim = 10000;
+NSdSim = EstimOpt.NSdSim; % 1e4 unless set by the user
 bclass = reshape([Results.bhat(end-EstimOpt.NVarC*(EstimOpt.NClass-1)+1:end);zeros(EstimOpt.NVarC,1)],[EstimOpt.NVarC,EstimOpt.NClass]);
 if Results.HessDiagnostics.ValidInference
     bclass_sim = reshape([mvnrnd(Results.bhat(end-EstimOpt.NVarC*(EstimOpt.NClass-1)+1:end),Results.ihess(end-EstimOpt.NVarC*(EstimOpt.NClass-1)+1:end,end-EstimOpt.NVarC*(EstimOpt.NClass-1)+1:end),NSdSim)';zeros(EstimOpt.NVarC,NSdSim)],[EstimOpt.NVarC,EstimOpt.NClass,NSdSim]);
@@ -819,6 +819,8 @@ for i = 1:length(Results.PClass_std)
     Results.(['PClass',num2str(i)])(4) = pv(Results.(['PClass',num2str(i)])(1),Results.(['PClass',num2str(i)])(3));
     Results.(['PClass',num2str(i)])(1,1:2:end) = Results.(['PClass',num2str(i)])(1,1:2:end)*100;
 end
+Results.PClass(1,3:4:end) = Results.PClass_std*100; % as in LC and HLC: share (%), 0, st. error (%), p-value for each class
+Results.PClass(1,4:4:end) = pv(Results.PClass_mean,Results.PClass_std);
 EstimOpt.params = length(b0);
 if isfield(EstimOpt,'BActive')
     EstimOpt.params = EstimOpt.params - sum(EstimOpt.BActive == 0);

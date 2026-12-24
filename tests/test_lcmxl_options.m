@@ -25,7 +25,9 @@ function test_lcmxl_options(parts)
 %          model with correlations did not start at the likelihood LCMXL_d had reached.
 %          From MNL in WTP-space with the cost entered with a plus sign the logarithm of the
 %          negative cost coefficient was complex and the optimizer refused to start.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start'}; end
+% 'nsdsim'  EstimOpt.NSdSim (draws for the standard errors of the class shares) was ignored:
+%          10000 draws were used whatever its value.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -110,6 +112,20 @@ I = rmfield(I,'Xs'); I.Xa(:,3) = -I.Xa(:,3); E.WTP_space = 1; [J,R,F,O] = prepar
 w = estimate([],J,R,F,O,0);
 assert(R.MNL.bhat(3) < 0 && isreal(w.b0_old) && isfinite(w.LL),'LCMXL_d in WTP-space from MNL with a negative cost coefficient: complex starting values.');
 fprintf('LCMXL_START_PASS from MNL with Xs: st. deviations 0.3, scale 0; from LCMXL_d: LL %.6f at the start\n',r.LL);
+end
+
+%% Number of draws for the standard errors of the class shares
+function part_nsdsim()
+[I,E,b] = choices();
+[J,R,F,O] = prepare(I,E);
+many = estimate(b,J,R,F,O,3);
+F.NSdSim = 50; few = estimate(b,J,R,F,O,3); again = estimate(b,J,R,F,O,3);
+assert(isequal(few.bhat,many.bhat) && isequal(few.PClass_mean,many.PClass_mean),'LCMXL: NSdSim must not change the estimates or the class shares.');
+assert(~isequal(few.PClass_std,many.PClass_std) && abs(few.PClass_std(1)/many.PClass_std(1)-1) < .5,'LCMXL: NSdSim = 50 gives the standard errors of 10000 draws (%.6f, %.6f).',few.PClass_std(1),many.PClass_std(1));
+assert(isequal(few.PClass_std,again.PClass_std),'LCMXL: the simulated standard errors of the class shares differ between two identical calls.');
+expected = [100*few.PClass_mean;0 0;100*few.PClass_std;2*normcdf(-few.PClass_mean./few.PClass_std)];
+assert(max(abs(few.PClass-expected(:)')) < 1e-10 && isequal(few.PClass(1:4),few.PClass1),'LCMXL: Results.PClass should hold share (%%), 0, st. error (%%) and p-value of every class, as in LC and HLC.');
+fprintf('LCMXL_NSDSIM_PASS SE of the share of class 1: %.5f with 50 draws, %.5f with 10000\n',few.PClass_std(1),many.PClass_std(1));
 end
 
 %% Helpers
