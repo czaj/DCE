@@ -9,26 +9,26 @@ function Results = MMDCEV(INPUT,Results_old, EstimOpt,OptimOpt)
 %    values
 %
 % EstimOpt Options:
-% Set them by e.g. Estimopt.DataFile = 'Project'
+% Set them by e.g. EstimOpt.ProjectName = 'Project'
 %
 % General basics:
-% �	DataFile � path/name of the .mat data file
-% �	Display � 1; shows output, set to 0 to hide it 
-% �	ProjectName � Name of the project/model
-% �	NCT - Number of choice tasks per person 
-% �	NAlt - Number of alternatives
-% �	NP � Number of respondents
+% •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
+% •	Display – 1; shows output, set to 0 to hide it 
+% •	ProjectName – Name of the project/model
+% •	NCT - Number of choice tasks per person 
+% •	NAlt - Number of alternatives
+% •	NP – Number of respondents
 % 
 % 
 % Variables options:
-% �	NamesA � Names of variables in list e.g. {'-Opt out';�-Cost (EUR)'}
+% •	NamesA – Names of variables in list e.g. {'-Opt out';'-Cost (EUR)'}
 % 
 % 
 % Modelling options from DataCleanDCE:
-% �	ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical
-% �	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical
+% •	ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical
+% •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical
 %    gradient
-% �	HessEstFix = 0; Options: 
+% •	HessEstFix = 0; Options: 
 % o	0 - use optimization Hessian, 
 % o	1 - use jacobian-based (BHHH) Hessian, 
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
