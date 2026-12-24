@@ -21,7 +21,10 @@ function test_lc_options(parts)
 %          LC: "Supplied function ... returned NaN". The optimizer now rejects such points and
 %          goes on (Results.RejectedEvaluations counts them, a warning says so); starting
 %          values without a finite likelihood stop with the error LC:NonFiniteStart.
-if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints'}; end
+% 'unused'  covariates of means (INPUT.Xm), which LC does not have: with given starting values
+%          they were ignored without a word, with starting values from MNL the model stopped
+%          with "Run correct MNL options". Now a warning and an error that names the reason.
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -114,6 +117,22 @@ catch problem
 end
 assert(strcmp(id,'LC:NonFiniteStart'),'LC, starting values without a finite likelihood: expected the error LC:NonFiniteStart, got "%s".',id);
 fprintf('LC_TRIAL_POINTS_PASS LL %.6f from %.6f after %d rejected trial points (optimum %.6f)\n',r.LL,first.LL,r.RejectedEvaluations,good.LL);
+end
+
+%% Inputs that LC does not use
+function part_unused()
+[I,E,b] = choices(0); rng(15,'twister'); I.Xm = repelem(randn(E.NP,1),E.NAlt*E.NCT,1);
+[I,R,E,O] = prepare(I,E);
+[r,text] = estimate(b,I,R,E,O,0);
+assert(contains(text,'INPUT.Xm') && numel(r.bhat) == numel(b),'LC with INPUT.Xm: no warning that the covariates of means are not used.');
+message = '';
+try
+    estimate([],I,R,E,O,0);
+catch problem
+    message = problem.message;
+end
+assert(contains(message,'INPUT.Xm'),'LC with INPUT.Xm, starting values from MNL: the error should name the reason, it says "%s".',message);
+fprintf('LC_UNUSED_INPUT_PASS\n');
 end
 
 %% Helpers

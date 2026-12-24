@@ -270,6 +270,9 @@ if isfield(INPUT,'Xs') == 0
     INPUT.Xs = zeros(size(INPUT.Y,1),0);
 end
 EstimOpt.NVarS = size(INPUT.Xs,2); % Number of covariates of scale
+if EstimOpt.NVarM > 0 || EstimOpt.NVarS > 0
+    cprintf(rgb('DarkOrange'),'WARNING: Covariates of means (INPUT.Xm) and of scale (INPUT.Xs) are not available in the HLC model and are not used \n')
+end
 
 RowsP = 1:EstimOpt.NAlt*EstimOpt.NCT:size(INPUT.Xmea,1); % the rows the model uses: the first one of every respondent
 for i = 1:size(EstimOpt.MeaMatrix,2)

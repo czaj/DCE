@@ -41,7 +41,9 @@ function test_hlc_options(parts)
 %          -log(realmin) = 708.4 as his or her contribution, and missing values of an
 %          ordered or MNL indicator were counted as levels. It equals the direct computation
 %          and the default path.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy'}; end
+% 'unused'  covariates of means (INPUT.Xm) and of scale (INPUT.Xs), which HLC does not have,
+%          were ignored without a word: now a warning.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -168,6 +170,15 @@ LL = -sum(directHLC(J,new.EstimOpt,b));
 assert(abs(new.LL-LL) < 1e-9*abs(LL),'HLC with missing data: LL %.10f, direct %.10f.',new.LL,LL);
 assert(abs(old.LL-LL) < 1e-9*abs(LL),'HLC with missing data, legacy path: LL %.10f, direct %.10f.',old.LL,LL);
 fprintf('HLC_LEGACY_MISSING_PASS LL %.6f in both paths\n',LL);
+end
+
+%% Inputs that HLC does not use
+function part_unused()
+[I,E,b] = choices(); rng(15,'twister'); I.Xs = repelem(double(rand(E.NP,1) > .5),E.NAlt*E.NCT,1);
+[J,R,F,O] = prepare(I,E);
+[r,text] = estimate(b,J,R,F,O,0);
+assert(contains(text,'INPUT.Xs') && numel(r.bhat) == numel(b),'HLC with INPUT.Xs: no warning that the covariates of scale are not used.');
+fprintf('HLC_UNUSED_INPUT_PASS\n');
 end
 
 %% An MNL indicator that is not coded from 1, with missing choice tasks

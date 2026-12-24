@@ -246,6 +246,13 @@ if isfield(INPUT,'Xs') == 0 || numel(INPUT.Xs) == 0
 end
 EstimOpt.NVarS = size(INPUT.Xs,2); % no. of variables explaining class probabilities
 
+if isfield(INPUT,'Xm') && size(INPUT.Xm,2) > 0
+    cprintf(rgb('DarkOrange'),'WARNING: Covariates of means (INPUT.Xm) are not available in the LCMXL model and are not used \n')
+end
+if isfield(EstimOpt,'BActiveClass') && any(EstimOpt.BActiveClass(:) == 0)
+    cprintf(rgb('DarkOrange'),'WARNING: EstimOpt.BActiveClass (coefficients equal in all classes) is not available in the LCMXL model and is not used \n')
+end
+
 if isfield(EstimOpt,'Scores') == 0
     EstimOpt.Scores = 0;
 end

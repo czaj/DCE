@@ -38,7 +38,9 @@ function test_lcmxl_options(parts)
 %          average) alternatives of different tasks were put together and the likelihood was
 %          wrong without a word; with an average that is not a whole number the model stopped
 %          ("Size arguments must be real integers"). It equals a direct computation.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored'}; end
+% 'unused'  covariates of means (INPUT.Xm) and EstimOpt.BActiveClass, which LCMXL does not have,
+%          were ignored without a word: now a warning for each.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -174,6 +176,15 @@ for k = 1:2 % 2 or 4 available alternatives, 3 on average; then 2 or 3, with ski
     assert(abs(r.LL-LL(k)) < 1e-9*abs(LL(k)),'LCMXL, Dist = 2 with unavailable alternatives (example %d): LL %.10f, direct %.10f.',k,r.LL,LL(k));
 end
 fprintf('LCMXL_CENSORED_MISSING_PASS LL %.6f and %.6f\n',LL);
+end
+
+%% Inputs that LCMXL does not use
+function part_unused()
+[I,E,b] = choices(); rng(15,'twister'); I.Xm = repelem(randn(E.NP,1),E.NAlt*E.NCT,1); E.BActiveClass = [1 0 1];
+[J,R,F,O] = prepare(I,E);
+[r,text] = estimate(b,J,R,F,O,0);
+assert(contains(text,'INPUT.Xm') && contains(text,'BActiveClass') && numel(r.bhat) == numel(b),'LCMXL with INPUT.Xm and BActiveClass: no warning that they are not used.');
+fprintf('LCMXL_UNUSED_INPUT_PASS\n');
 end
 
 %% Helpers

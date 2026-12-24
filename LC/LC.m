@@ -174,6 +174,10 @@ if isfield(INPUT,'Xs') == 0 || numel(INPUT.Xs) == 0
 end
 EstimOpt.NVarS = size(INPUT.Xs,2); % no. of variables explaining class probabilities
 
+if isfield(INPUT,'Xm') && size(INPUT.Xm,2) > 0
+    cprintf(rgb('DarkOrange'),'WARNING: Covariates of means (INPUT.Xm) are not available in the LC model and are not used \n')
+end
+
 if isfield(EstimOpt,'ClassScores') == 0
     EstimOpt.ClassScores = 0;
 end
@@ -270,7 +274,7 @@ if ~exist('b0','var')
             b0 = reshape(b0,[EstimOpt.NVarA+EstimOpt.NVarS,EstimOpt.NClass]); % MNL: [attributes; scale]; LC: attributes of all classes, then scale of all classes
             b0 = [reshape(b0(1:EstimOpt.NVarA,:),[],1);reshape(b0(EstimOpt.NVarA+1:end,:),[],1);EstimOpt.jitter2+unifrnd(-1,ones(EstimOpt.NVarC.*(EstimOpt.NClass-1),1))];
         else
-            error('Run correct MNL options');
+            error('LC:StartingValues','The MNL results in Results_old.MNL have %d parameters, the starting values of LC need the %d of the attributes and the covariates of scale - estimate MNL with the same INPUT.Xa and INPUT.Xs and without INPUT.Xm, or provide Results_old.LC.b0',numel(Results_old.MNL.bhat),EstimOpt.NVarA+EstimOpt.NVarS);
         end
     else
         error('No starting values available - run MNL first')
