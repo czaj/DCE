@@ -2,13 +2,38 @@
 
 ## Unreleased
 
+- **MNL with covariates of scale (`Xs`): the analytical gradient of their
+  parameters, used by default, is corrected in three cases.** (1) The linear scale,
+  `SCEXP = 0`: the gradient had an extra factor, the scale of the choice task,
+  since March 2017 (f0d7810). (2) `Xs` that vary between the alternatives of a
+  task, since the same version. (3) WTP-space with `Xm` that vary between
+  alternatives, since 6 July 2026 (937d838; before, MNL used the numerical gradient
+  with such `Xm`). The likelihood was right and is identical. The optimizer could
+  stop below the maximum, typically with `exitflag = 5`, and the standard errors
+  based on this gradient (`HessEstFix = 5`) and on the optimizer's Hessian (`0`)
+  were wrong. **Re-estimate such models unless they were obtained with
+  `NumGrad = 1`.** In simulated data (200 respondents, 8 tasks, three samples of
+  each of seven models) the maximum was missed by up to 1.0 log-likelihood point
+  and the scale parameter by up to 1.2 standard errors in case 1, by up to 3.6
+  points and 1.7 standard errors in case 2, and by at most 0.03 points and 0.2
+  standard errors in case 3; the standard error of the scale parameter was too
+  large by 8-46% in case 1, 2.3-4.4 times (or could not be computed) in case 2 and
+  by 1-3% in case 3. The default, `SCEXP = 1` with `Xs` that are the same for all
+  alternatives of a task, was right and its results are identical, except for
+  case 3.
+- The gradient no longer depends on `Xs` of the first alternative, which gave NaN
+  if that alternative was missing. Results were not affected, because
+  `DataCleanDCE` puts missing alternatives last.
+- Regression tests: parts `'scale'` and `'estimate'` of
+  `tests/test_mnl_transformations.m`, which fail on the previous code.
 - **MNL with `NLTVariables`: the analytical gradient, used by default, is corrected
   in WTP-space and with `Xm`.** The derivative of the transformation parameter
   used the estimate of the attribute's coefficient alone, without the cost
   coefficient (since the first version) and without the effects of `Xm` (since
   April 2016, 69aaa3c). With `Xm` that vary between choice tasks or alternatives
-  in preference space (since May 2022, 4dc6653) the gradient of the effects of
-  `Xm` was wrong as well. The likelihood was right and is identical. The optimizer
+  the errors concern results since 6 July 2026 (937d838), because MNL used the
+  numerical gradient with such `Xm` before; in preference space the gradient of the
+  effects of `Xm` was wrong as well. The likelihood was right and is identical. The optimizer
   could stop below the maximum, typically with `exitflag = 5`, and the standard
   errors based on this gradient (`HessEstFix = 5`) and on the optimizer's Hessian
   (`0`) were wrong. **Re-estimate earlier models with `NLTVariables` and `Xm`, and

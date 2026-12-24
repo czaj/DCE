@@ -133,9 +133,18 @@ if NVarS > 0
     end
     if NVarNLT > 0 && NumGrad == 0
         XXt = XXt.*cs;
-        dScale = betaX.*Xs; % derivative of utility with respect to the parameters of Xs
-        if EstimOpt.SCEXP == 1
-            dScale = dScale.*cs;
+    end
+    if nargout == 2
+        % With the exponential scale and covariates that are the same for all alternatives of
+        % a task the gradient follows from the one of the coefficients. Otherwise dScale, the
+        % derivative of utility with respect to the parameters of Xs, is needed.
+        directScale = NVarNLT > 0 || EstimOpt.SCEXP ~= 1 || ~sameInTask(Xs,y,NAlt) || ...
+            (WTP_space > 0 && NVarM > 0 && mCT ~= 0 && ~sameInTask(Xm,y,NAlt));
+        if directScale
+            dScale = betaX.*Xs;
+            if EstimOpt.SCEXP == 1
+                dScale = dScale.*cs;
+            end
         end
     end
     betaX = betaX.*cs;
@@ -170,7 +179,7 @@ f = logprobs;
 if nargout == 2 % function value + gradient
     IsNaN = any(isnan(Xa(:)));
     if NVarS > 0
-        Xs = reshape(Xs(1:NAlt:end,:),[N,NVarS]);
+        Xs = Xs(y == 1,:); % the first alternative may be missing
     end
     if WTP_space == 0
         if NVarS > 0
@@ -184,7 +193,7 @@ if nargout == 2 % function value + gradient
         end
         g = Xa(y == 1,:) - Xhat;
         if NVarS > 0
-            if NVarNLT > 0
+            if directScale
                 gScale = chosenMinusExpected(dScale,P,y);
             else
                 gScale = g*B(1:NVarA,1);
@@ -275,7 +284,7 @@ if nargout == 2 % function value + gradient
         end
         g = [g1,g2];
         if NVarS > 0
-            if NVarNLT > 0
+            if directScale
                 gScale = chosenMinusExpected(dScale,P,y);
             else
                 if NVarM == 0
@@ -332,3 +341,8 @@ function g = chosenMinusExpected(D,P,y)
 % per alternative and one column per parameter. P: probabilities (alternatives x tasks).
 D = D(:,:);
 g = D(y == 1,:) - reshape(nansum(P.*reshape(D,[size(P),size(D,2)]),1),[size(P,2),size(D,2)]);
+
+function same = sameInTask(X,y,NAlt)
+% True if the covariates X do not differ between the available alternatives of a choice task.
+chosen = repelem(X(y == 1,:),NAlt,1);
+same = all(X == chosen | isnan(X),'all');
