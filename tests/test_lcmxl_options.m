@@ -50,7 +50,12 @@ function test_lcmxl_options(parts)
 %          quasi-Newton approximation; with L-BFGS fminunc returns none and LCMXL stopped after
 %          the estimation. They equal those of the analytical gradient under fminunc with the
 %          same BActive.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian'}; end
+% 'gradient'  unavailable alternatives, two monetary attributes in WTP-space, a coefficient that
+%          is lognormal in one class only: LCMXL switched to the numerical gradient ("not
+%          supported by analytical gradient"), much slower and, with the default Hessian, without
+%          standard errors, although its likelihood has the analytical gradient. It equals
+%          central differences, is used, and there are standard errors.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -223,6 +228,22 @@ assert(c.EstimOpt.HessEstFix == 3 && all(isfinite(q)) && max(abs(q-1)) < .02,'LC
 F.NumGrad = 0; O.HessianApproximation = 'lbfgs'; l = estimate(held.bhat,J,R,F,O,[]); p = l.std(free)./held.std(free);
 assert(l.EstimOpt.HessEstFix == 5 && all(isfinite(p)) && max(abs(p-1)) < .02,'LCMXL, L-BFGS with the default Hessian: HessEstFix used %d (5 expected), %d of %d standard errors, relative to those of BFGS %.3f to %.3f.',l.EstimOpt.HessEstFix,sum(isfinite(p)),sum(free),min(p),max(p));
 fprintf('LCMXL_OPTIMIZER_HESSIAN_PASS relative standard errors: ConstVarActive = 1 %.4f to %.4f, NumGrad = 1 %.4f to %.4f, L-BFGS %.4f to %.4f\n',min(ratio),max(ratio),min(q),max(q),min(p),max(p));
+end
+
+%% The analytical gradient where LCMXL used the numerical one
+function part_gradient()
+examples = {'unavailable alternatives',true,struct();'lognormal in one class only',false,struct('Dist',[0 0 1 0 0 0]);'two monetary attributes',false,struct('WTP_space',2,'WTP_matrix',3,'Dist',[0 1 1])};
+for k = 1:3
+    [I,E,b] = choices(examples{k,2}); [J,R,F,O] = prepare(I,E); f = examples{k,3}; for name = fieldnames(f)', F.(name{1}) = f.(name{1}); end
+    r = estimate(b,J,R,F,O,0); num = zeros(E.NP,numel(b));
+    fun = @(x) LL_lcmxl(r.INPUT.YY,r.INPUT.XXa,r.INPUT.XXc,r.INPUT.Xs,r.err,r.EstimOpt,x); [~,g] = fun(b);
+    for i = 1:numel(b), h = zeros(numel(b),1); h(i) = 1e-5*max(1,abs(b(i))); num(:,i) = (fun(b+h)-fun(b-h))/(2*h(i)); end
+    gap = max(abs(g-num),[],'all')/max(abs(num),[],'all');
+    assert(r.EstimOpt.NumGrad == 0 && gap < 1e-6,'LCMXL, %s: NumGrad %d, analytical gradient differs from central differences by %.1e.',examples{k,1},r.EstimOpt.NumGrad,gap);
+end
+[I,E,b] = choices(true); [J,R,F,O] = prepare(I,E); F.HessEstFix = 0; r = estimate(b,J,R,F,O,[]);
+assert(all(isfinite(r.std)) && r.EstimOpt.HessEstFix == 0,'LCMXL, unavailable alternatives with the default Hessian: %d of %d standard errors.',sum(isfinite(r.std)),numel(b));
+fprintf('LCMXL_GRADIENT_PASS largest difference from central differences %.1e\n',gap);
 end
 
 %% Helpers

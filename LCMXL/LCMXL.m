@@ -503,7 +503,11 @@ if ((isfield(EstimOpt,'ConstVarActive') == 1 && EstimOpt.ConstVarActive == 1) ||
     OptimOpt.GradObj = 'on';
 end
 
-if any(EstimOpt.MissingAlt(:) == 1) && EstimOpt.NumGrad == 0
+% LL_lcmxl has the analytical gradient for unavailable alternatives, several monetary attributes and distributions
+% that differ between classes if it can use its compact code (the same condition there); the old code has not
+Compact = all(EstimOpt.Dist < 2) && ismember(EstimOpt.FullCov,[0 1]) && (EstimOpt.WTP_space == 0 || all(ismember(EstimOpt.WTP_matrix,EstimOpt.NVarA-EstimOpt.WTP_space+1:EstimOpt.NVarA)));
+
+if any(EstimOpt.MissingAlt(:) == 1) && EstimOpt.NumGrad == 0 && ~Compact
     EstimOpt.NumGrad = 1;
     cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied gradient to numerical - missing alternatives not supported by analytical gradient \n')
 end
@@ -513,14 +517,14 @@ if any(EstimOpt.Dist > 1) && EstimOpt.NumGrad == 0
     cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied gradient to numerical - analytical gradient available for normally or lognormally distributed parameters only \n')
 end
 
-if EstimOpt.WTP_space > 1 && EstimOpt.NumGrad == 0
+if EstimOpt.WTP_space > 1 && EstimOpt.NumGrad == 0 && ~Compact
     EstimOpt.NumGrad = 1;
     cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied gradient to numerical - WTP_space > 1 not supported by analytical gradient \n')
 end
 
 cond = sum(reshape(EstimOpt.Dist',[EstimOpt.NVarA,EstimOpt.NClass]),2);
 cond = sum((cond > 0).*(cond < EstimOpt.NClass));
-if cond > 0 && EstimOpt.NumGrad == 0
+if cond > 0 && EstimOpt.NumGrad == 0 && ~Compact
     EstimOpt.NumGrad = 1;
     disp('Setting user-supplied gradient to numerical - particular random parameter combinations not supported by analytical gradient \n')
 end
