@@ -17,7 +17,8 @@ function test_mnl_options(parts)
 % 'checks'      invalid NLTVariables, ExpB, HessEstFix and ConstVarActive stop before the estimation;
 %               WTP_matrix as a column or empty; a warning if Xm has a wrong number of rows.
 % 'expb'        ExpB: the table shows the coefficients of the model, not their logarithms.
-if nargin < 1, parts = {'underflow','optimizer','robust','held','wtp','zeros','checks','expb'}; end
+% 'labels'      the output names the Hessian the standard errors come from.
+if nargin < 1, parts = {'underflow','optimizer','robust','held','wtp','zeros','checks','expb','labels'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -94,6 +95,19 @@ D = choices(606,200); a = estimate(D,struct('HessEstFix',4)); c = estimate(D,str
 gap = max(abs(c.DetailsA(:,[1 3])./a.DetailsA(:,[1 3])-1),[],'all');
 assert(gap < 5e-3 && max(abs(exp(c.bhat(3:4))-a.bhat(3:4))) < 1e-4 && isequal(c.bhat,c.R(:,1)),'MNL, ExpB: coefficients and SE of the table differ by %.2g from those of the model without ExpB.',gap);
 fprintf('MNL_EXPB_TABLE_PASS table differs from the model without ExpB by %.1e\n',gap);
+end
+
+function part_labels()
+D = choices(62,100); F = struct('Algorithm','trust-region','Hessian','user-supplied','ApproxHess',0,'Display',1); [r,text] = estimate(D,F); a = estimate(D,struct('HessEstFix',1));
+assert(max(abs(r.std./a.std-1)) < 1e-4 && ~contains(text,'user-supplied, analytical,') && contains(text,'user-supplied, BHHH'),'MNL, user-supplied Hessian: the output does not say that it is the BHHH matrix.');
+[r,text] = estimate(D,struct('WTP_space',1,'HessEstFix',4,'Display',1)); assert(r.EstimOpt.HessEstFix == 5 && ~contains(text,'calculated analytically') && contains(text,'differences of the analytical gradient'),'MNL, HessEstFix = 4 in WTP-space: label of the Hessian.');
+[~,text] = estimate(D,struct('NumGrad',1,'HessEstFix',5,'Display',1)); assert(contains(text,'differences of the numerical gradient'),'MNL, HessEstFix = 5 with NumGrad = 1: label of the Hessian.');
+assert(numel(strfind(estimateText(D,struct('WTP_space',1)),'max|dB|')) == 1,'MNL in WTP-space: the iterations of the auxiliary model are printed.');
+fprintf('MNL_LABELS_PASS\n');
+end
+
+function text = estimateText(D,F)
+[~,text] = estimate(D,F);
 end
 
 function D = choices(seed,N)
