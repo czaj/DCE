@@ -345,6 +345,7 @@ if sum(EstimOpt.Dist == -1) > 0
         Vt(EstimOpt.Dist == -1,:) = 0;
         Vt(:,EstimOpt.Dist == -1) = 0;
         EstimOpt.BActive(NVarA+1:NVarA+sum(1:NVarA)) = EstimOpt.BActive(NVarA+1:NVarA+sum(1:NVarA)).*(Vt(tril(ones(size(Vt)))~=0)');
+        b0(NVarA+find(Vt(tril(ones(size(Vt)))~=0) == 0)) = 0; % loadings of fixed coefficients are zero in the model, whatever the starting values (as their standard deviations with FullCov = 0)
         fixed = EstimOpt.Dist(:) == -1;
         fixedLoadings = tril(fixed | fixed');
         cholActive = EstimOpt.BActive(NVarA+1:NVarA+sum(1:NVarA));

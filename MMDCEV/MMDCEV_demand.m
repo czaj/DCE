@@ -43,6 +43,7 @@ else
     l = NVarA+sum(1:NVarA);
 end
 draws = reshape(draws,NVarA,EstimOpt.NRep,EstimOpt.NP);
+draws(EstimOpt.Dist == -1,:,:) = 0; % fixed coefficients have no random part, as in the likelihood (MMDCEV.m)
 draws = draws(:,1:EstimOpt.NSim,:);
 bMatrix = betas+pagemtimes(VC,draws);
 if NVarM > 0
