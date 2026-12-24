@@ -584,7 +584,7 @@ if EstimOpt.ScaleLV == 1
         EstimOpt.NamesS = [];
     end
     for i = 1:EstimOpt.NLatent
-        EstimOpt.NamesS = [EstimOpt.NamesS;cellfun(@(x)[x num2str(i)],{'LV '},'UniformOutput',0)];
+        EstimOpt.NamesS = [EstimOpt.NamesS;EstimOpt.NamesLV(i)];
     end
 end
 if size(INPUT.Xmea,2) > 0
