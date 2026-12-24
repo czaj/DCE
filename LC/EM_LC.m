@@ -45,13 +45,19 @@ Bs = reshape(B(NClass*NVarA+1:NClass*(NVarA+NVarS)),[NVarS,NClass]);
 Bmnl = [Bclass; Bs];
 Theta = B(NClass*(NVarA+NVarS)+1:end);
 
+% parameters held at their starting values (EstimOpt.BActive): every sub-model gets its own part of the vector
+BActive_mnl = [reshape(EstimOpt.BActive(1:NClass*NVarA),[NVarA,NClass]);reshape(EstimOpt.BActive(NClass*NVarA+1:NClass*(NVarA+NVarS)),[NVarS,NClass])];
+EstimOpt_mnl = EstimOpt;
+EstimOpt_fmnl = EstimOpt;
+EstimOpt_fmnl.BActive = EstimOpt.BActive(NClass*(NVarA+NVarS)+1:end);
+
 LL = LL_lc(YY,Xa,Xc,Xs,MissingInd,EstimOpt,B);
 LL = -sum(LL);
 LLtrace = NaN(EstimOpt.EMMaxIter+1,1);
 LLtrace(1) = LL;
 LLdecreased = false;
 iter = 1;
-while ((b_diff > TolX) || (LL_diff > TolFun)) && iter < EstimOpt.EMMaxIter
+while ((b_diff > TolX) || (LL_diff > TolFun)) && iter <= EstimOpt.EMMaxIter
     
     % Calculating posterior probability
     Eta = BayesProbs(YY,Xa,Xc, Xs, MissingInd,EstimOpt,B); % NP x NClass
@@ -60,12 +66,13 @@ while ((b_diff > TolX) || (LL_diff > TolFun)) && iter < EstimOpt.EMMaxIter
     Bmnl_new = zeros(NVarA + NVarS,NClass);
     Eta_mnl = reshape(permute(Eta(:,:, ones(1, NCT)), [3, 1 ,2]), [NCT*NP, NClass]);
     for i = 1:NClass
-        LLfun = @(Beta) LL_mnl_MATlike(Y,Xa,Xm,Xs,Eta_mnl(:,i),EstimOpt,OptimOpt,Beta);
+        EstimOpt_mnl.BActive = BActive_mnl(:,i)';
+        LLfun = @(Beta) LL_mnl_MATlike(Y,Xa,Xm,Xs,Eta_mnl(:,i),EstimOpt_mnl,OptimOpt,Beta);
         [bi] = fminunc(LLfun,Bmnl(:,i),OptimOpt);
         Bmnl_new(:,i) = bi;
     end
     % Estimating FMNLs for Thetas
-    LLfun = @(Beta) LL_fmnl_MATlike(Eta, Xc, EstimOpt, OptimOpt, Beta);
+    LLfun = @(Beta) LL_fmnl_MATlike(Eta, Xc, EstimOpt_fmnl, OptimOpt, Beta);
     Theta_new = fminunc(LLfun,Theta,OptimOpt);
     
     % Updating coefficients and Calculating LL
@@ -103,7 +110,7 @@ if nargout > 1
     EMinfo = struct( ...
         'iterations',   iter-1, ...
         'maxIter',      EstimOpt.EMMaxIter, ...
-        'hitMaxIter',   iter >= EstimOpt.EMMaxIter, ...   % the loop runs while iter < EMMaxIter
+        'hitMaxIter',   iter > EstimOpt.EMMaxIter, ...   % the loop runs while iter <= EMMaxIter
         'converged',    (b_diff <= TolX) && (LL_diff <= TolFun), ...
         'LL',           LL, ...
         'LLtrace',      LLtrace(1:iter), ...

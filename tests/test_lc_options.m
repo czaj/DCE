@@ -33,7 +33,13 @@ function test_lc_options(parts)
 % 'robust'  EstimOpt.RobustStd = 1: the sandwich covariance (Results.ihess) was symmetric only up
 %          to rounding, so with an ill-conditioned Hessian the simulation of the class shares
 %          failed and their standard errors were missing without a word. It is symmetric.
-if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust'}; end
+% 'em'     the EM algorithm (EstimOpt.EM = 1) with held parameters (BActive): the vector of the
+%          whole model was given to the MNL of every class and to the class-membership model, so
+%          holding a coefficient of class 1 held it in every class, and holding any other one
+%          stopped LC ("... the gradient should have 3 elements"). EM leaves the held parameter
+%          and only that one at its starting value, raises the likelihood and stays at the
+%          solution of the direct estimation; EMMaxIter = n runs n iterations (it ran n-1).
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -163,6 +169,21 @@ free = isfinite(reference.std); ratio = r.std(free)./reference.std(free);
 assert(r.EstimOpt.HessEstFix == used && all(isfinite(ratio)) && max(abs(ratio-1)) < .01,...
     'LC, %s: HessEstFix used %d (%d expected), %d of %d standard errors, relative to the numerical Hessian %.3f to %.3f.',name,r.EstimOpt.HessEstFix,used,sum(isfinite(ratio)),numel(ratio),min(ratio),max(ratio));
 fprintf('LC_OPTIMIZER_HESSIAN_PASS %s: standard errors relative to the numerical Hessian %.4f to %.4f\n',name,min(ratio),max(ratio));
+end
+
+%% EM algorithm with parameters held at their starting values
+function part_em()
+[I,E,b] = choices(1); n = numel(b); b(1) = .8; names = {'coefficient of class 1','coefficient of class 2','scale of class 2','class membership'};
+[J,R,F,O] = prepare(I,E); at = [1 5 8 9]; gap = zeros(1,4);
+for k = 1:4
+    F.EM = 0; F.BActive = ones(1,n); F.BActive(at(k)) = 0; direct = estimate(b,J,R,F,O,[]); first = estimate(b,J,R,F,O,0);
+    F.EM = 1; F.EMPolishMaxIter = 0; F.EMMaxIter = 20; r = estimate(b,J,R,F,O,[]); stay = estimate(direct.bhat,J,R,F,O,[]); gap(k) = direct.LL-stay.LL;
+    assert(r.bhat(at(k)) == b(at(k)) && nnz(r.bhat == b) == 1,'LC, EM with a held %s: parameters %s kept their starting values, %d expected.',names{k},mat2str(find(r.bhat == b)'),at(k));
+    assert(r.LL > first.LL+1 && ~r.EM.LLdecreased && abs(gap(k)) < 1e-4,'LC, EM with a held %s: LL %.6f from %.6f; started at the solution of the direct estimation %.6f (%.6f).',names{k},r.LL,first.LL,stay.LL,direct.LL);
+end
+F.EMMaxIter = 3; r = estimate(b,J,R,F,O,[]);
+assert(r.EM.iterations == 3 && r.EM.hitMaxIter && numel(r.EM.LLtrace) == 4,'LC, EMMaxIter = 3: %d iterations.',r.EM.iterations);
+fprintf('LC_EM_BACTIVE_PASS direct estimation minus EM started there: %s\n',mat2str(gap,2));
 end
 
 %% Symmetry of the robust covariance
