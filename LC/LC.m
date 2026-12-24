@@ -263,7 +263,9 @@ if ~exist('b0','var')
             disp('Using MNL results as starting values')
         end
         if length(Results_old.MNL.bhat((1:size(Results_old.MNL.bhat,1))'*ones(1,EstimOpt.NClass),:)) == length((EstimOpt.jitter1.*unifrnd(0,ones((EstimOpt.NVarA+EstimOpt.NVarS).*EstimOpt.NClass,1))))
-            b0 = [Results_old.MNL.bhat((1:size(Results_old.MNL.bhat,1))'*ones(1,EstimOpt.NClass),:).*(EstimOpt.jitter1.*unifrnd(0,ones((EstimOpt.NVarA+EstimOpt.NVarS).*EstimOpt.NClass,1)));EstimOpt.jitter2+unifrnd(-1,ones(EstimOpt.NVarC.*(EstimOpt.NClass-1),1))];
+            b0 = Results_old.MNL.bhat((1:size(Results_old.MNL.bhat,1))'*ones(1,EstimOpt.NClass),:).*(EstimOpt.jitter1.*unifrnd(0,ones((EstimOpt.NVarA+EstimOpt.NVarS).*EstimOpt.NClass,1)));
+            b0 = reshape(b0,[EstimOpt.NVarA+EstimOpt.NVarS,EstimOpt.NClass]); % MNL: [attributes; scale]; LC: attributes of all classes, then scale of all classes
+            b0 = [reshape(b0(1:EstimOpt.NVarA,:),[],1);reshape(b0(EstimOpt.NVarA+1:end,:),[],1);EstimOpt.jitter2+unifrnd(-1,ones(EstimOpt.NVarC.*(EstimOpt.NClass-1),1))];
         else
             error('Run correct MNL options');
         end
