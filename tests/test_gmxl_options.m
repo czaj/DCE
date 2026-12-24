@@ -14,7 +14,12 @@ function test_gmxl_options(parts)
 % 'xs'     Covariates of scale that differ between the choice tasks of a respondent
 %          (e.g. the number of the task): the gradient of their parameters used the
 %          values of the first row only.
-if nargin < 1, parts = {'scale','constant','onetask','xs'}; end
+% 'start'  The model's own starting values: from MNL with covariates of the means
+%          (Xm) and from GMXL_d with a fixed gamma they had too many elements and
+%          the estimation stopped in the optimizer; a log-normal coefficient with a
+%          negative MNL estimate gave complex starting values. Starting values of
+%          the wrong length are an error with an identifier.
+if nargin < 1, parts = {'scale','constant','onetask','xs','start'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -84,6 +89,34 @@ for v = {{'by respondent',struct('NS',2),0,0},{'by task',struct('NS',2,'byTask',
 end
 end
 
+%% Starting values
+function part_start()
+K = 3;
+[I,R,E,O] = choices(struct('NM',1,'NS',1)); mnl = R.MNL.bhat(:); % MNL was estimated with the same Xm and Xs
+for full = 0:1
+    E.FullCov = full; r = estimate([],I,R,E,O,2); n = K+K+full*K*(K-1)/2;
+    assert(numel(r.b0) == n+K+1+1 && isequal(r.b0(1:K),mnl(1:K)) && isequal(r.b0(n+(1:K+1)),mnl(K+1:end)) && isfinite(r.LL), ...
+        'GMXL, FullCov %d, starting values from MNL with Xm: %s.',full,mat2str(r.b0(:)',4));
+    fprintf('GMXL_START_PASS from MNL with Xm and Xs, FullCov %d: %d starting values, LL %.4f after two iterations\n',full,numel(r.b0),r.LL);
+end
+R.MXL_d.bhat = mnl([1:K,1:K]); E.FullCov = 0; % results of a model without the covariates
+try, estimate([],I,R,E,O,2); id = ''; catch problem, id = problem.identifier; end
+assert(strcmp(id,'GMXL:StartingValues'),'GMXL: starting values of the wrong length must be the error GMXL:StartingValues.');
+[I,R,E,O] = choices(struct);
+E.FullCov = 0; R.GMXL_d = estimate([],I,R,E,O,3); d = R.GMXL_d.bhat;
+E.FullCov = 1; r = estimate([],I,R,E,O,2); % type II from type II: the fixed gamma at the end of GMXL_d.bhat is no parameter
+assert(numel(r.b0) == 10 && r.b0(end) == d(end-1) && isequal(r.b0([4 7 9]),d(4:6)) && r.LL >= R.GMXL_d.LL-1e-6,'GMXL from GMXL_d: starting values %s.',mat2str(r.b0(:)',4));
+E.Gamma0 = .3; r = estimate([],I,R,E,O,2); % gamma estimated here, fixed there: it starts from Gamma0
+assert(numel(r.b0) == 11 && abs(r.b0(end)-log(.3/.7)) < 1e-12 && r.b0(end-1) == d(end-1),'GMXL with a free gamma from GMXL_d: starting values %s.',mat2str(r.b0(:)',4));
+fprintf('GMXL_START_PASS from GMXL_d: 10 starting values with gamma fixed, 11 with gamma free\n');
+[I,R,E,O] = choices(struct('flip',1)); E.Dist = [0 0 1]; % the cost enters with a plus: its MNL coefficient is negative
+for full = 0:1
+    E.FullCov = full; [r,text] = estimate([],I,R,E,O,2);
+    assert(R.MNL.bhat(3) < 0 && isreal(r.b0) && isreal(r.bhat) && contains(text,'log-normally distributed parameters negative'),'GMXL, FullCov %d: log-normal coefficient with a negative MNL estimate.',full);
+end
+fprintf('GMXL_START_PASS log-normal coefficient with a negative MNL estimate (%.3f): real starting values and a warning\n',R.MNL.bhat(3));
+end
+
 %% Common
 function g = differences(I,E,b,err)
 % Gradient of minus the log-likelihood by central differences of direct().
@@ -145,8 +178,9 @@ end
 function [I,R,E,O,b] = choices(opt)
 % Simulated choices: two dummies and -cost, with a log-normal scale. Options:
 % NM, NS, NT columns of Xm, Xs, Xt; byTask = 1: Xs differs between the choice tasks;
-% T choice tasks; missing = 1: some choice tasks and some last alternatives are missing.
-d = struct('NM',0,'NS',0,'NT',0,'byTask',0,'T',6,'missing',0);
+% T choice tasks; missing = 1: some choice tasks and some last alternatives are missing;
+% flip = 1: the cost enters with a plus sign.
+d = struct('NM',0,'NS',0,'NT',0,'byTask',0,'T',6,'missing',0,'flip',0);
 for k = fieldnames(d)', if ~isfield(opt,k{1}), opt.(k{1}) = d.(k{1}); end, end
 rng(3,'twister'); N = 50; T = opt.T; A = 3; K = 3;
 X = zeros(A,T,N,K); X(1:2,:,:,1:2) = randi([0 1],2,T,N,2); price = [1 2 4 6 8]/2; X(1:2,:,:,3) = -price(randi(5,2,T,N));
@@ -162,6 +196,7 @@ if opt.missing
     for n = 1:3:N, Y(:,2,n) = NaN; end                                            % a missing choice task
     for n = 2:4:N, Y(1,Y(A,:,n) == 1,n) = 1; Y(A,:,n) = NaN; end                  % the last alternative is missing
 end
+if opt.flip, X(:,:,:,3) = -X(:,:,:,3); end
 I = struct('Y',Y(:),'Xa',reshape(X,[],K)); E = struct('NP',N,'NCT',T,'NAlt',A,'NamesA',{{'x1';'x2';'-cost'}});
 if opt.missing, I.MissingInd = double(isnan(Y(:))); end
 if opt.NM > 0, I.Xm = Xm(who,:); end

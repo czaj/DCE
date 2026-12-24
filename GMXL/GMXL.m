@@ -343,8 +343,16 @@ if EstimOpt.FullCov == 0
             b0 = [Results_old.MXL_d.bhat(1:end);zeros(EstimOpt.NVarT,1);sqrt(EstimOpt.tau0)];
         elseif isfield(Results_old,'MNL') && isfield(Results_old.MNL,'bhat')
             disp('Using MNL results as starting values')
-            b0 = [Results_old.MNL.bhat(1:EstimOpt.NVarA);max(1,sqrt(abs(Results_old.MNL.bhat(1:EstimOpt.NVarA))));0.1*ones(EstimOpt.NVarM.*EstimOpt.NVarA,1);Results_old.MNL.bhat(EstimOpt.NVarA+1:end);zeros(EstimOpt.NVarT,1);sqrt(EstimOpt.tau0)];
+            if EstimOpt.NVarM > 0 && length(Results_old.MNL.bhat) == EstimOpt.NVarA*(1+EstimOpt.NVarM) + EstimOpt.NVarS % MNL estimated with the same Xm: its interactions are the starting values
+                b0 = [Results_old.MNL.bhat(1:EstimOpt.NVarA);max(1,sqrt(abs(Results_old.MNL.bhat(1:EstimOpt.NVarA))));Results_old.MNL.bhat(EstimOpt.NVarA+1:end);zeros(EstimOpt.NVarT,1);sqrt(EstimOpt.tau0)];
+            else
+                b0 = [Results_old.MNL.bhat(1:EstimOpt.NVarA);max(1,sqrt(abs(Results_old.MNL.bhat(1:EstimOpt.NVarA))));0.1*ones(EstimOpt.NVarM.*EstimOpt.NVarA,1);Results_old.MNL.bhat(EstimOpt.NVarA+1:end);zeros(EstimOpt.NVarT,1);sqrt(EstimOpt.tau0)];
+            end
             if sum(EstimOpt.Dist == 1) > 0
+                if any(b0(EstimOpt.Dist == 1) < 0)
+                    cprintf(rgb('DarkOrange'),'WARNING: MNL estimates of log-normally distributed parameters negative - using arbitrary starting values (this may not solve the problem - sign of the attribute may need to be reversed) \n')
+                    b0(b0(1:size(EstimOpt.Dist,2)) < 0 & EstimOpt.Dist' == 1) = 1.01;
+                end
                 b0(EstimOpt.Dist == 1) = log(b0(EstimOpt.Dist == 1));
             end
         else
@@ -393,7 +401,17 @@ elseif EstimOpt.FullCov == 1
             disp('Using GMXL_d results as starting values')
             Results_old.GMXL_d.bhat = Results_old.GMXL_d.bhat(:);
             vc_tmp = diag(Results_old.GMXL_d.bhat(EstimOpt.NVarA+1:EstimOpt.NVarA*2));
-            b0 = [Results_old.GMXL_d.bhat(1:EstimOpt.NVarA);vc_tmp(tril(ones(size(vc_tmp))) == 1);Results_old.GMXL_d.bhat(EstimOpt.NVarA*2+1:end)];
+            % The last element of GMXL_d.bhat is gamma: its logit if it was
+            % estimated, the fixed value (0 or 1) otherwise. It is a starting
+            % value only if it was estimated and is estimated here too.
+            b0 = [Results_old.GMXL_d.bhat(1:EstimOpt.NVarA);vc_tmp(tril(ones(size(vc_tmp))) == 1);Results_old.GMXL_d.bhat(EstimOpt.NVarA*2+1:end-1)];
+            if (EstimOpt.Gamma0 ~= 0 && EstimOpt.Gamma0 ~= 1)
+                if isfield(Results_old.GMXL_d,'EstimOpt') && isfield(Results_old.GMXL_d.EstimOpt,'Gamma0') && Results_old.GMXL_d.EstimOpt.Gamma0 ~= 0 && Results_old.GMXL_d.EstimOpt.Gamma0 ~= 1
+                    b0 = [b0;Results_old.GMXL_d.bhat(end)];
+                else
+                    b0 = [b0;log(EstimOpt.Gamma0./(1-EstimOpt.Gamma0))];
+                end
+            end
         elseif isfield(Results_old,'MXL_d') && isfield(Results_old.MXL_d,'bhat')
             disp('Using MXL_d results as starting values')
             Results_old.MXL_d.bhat = Results_old.MXL_d.bhat(:);
@@ -405,8 +423,16 @@ elseif EstimOpt.FullCov == 1
         elseif isfield(Results_old,'MNL') && isfield(Results_old.MNL,'bhat')
             disp('Using MNL results as starting values')
             %             b0 = [Results_old.MNL.bhat(1:EstimOpt.NVarA);zeros(EstimOpt.NVarA*(EstimOpt.NVarM)+ncv(EstimOpt.NVarA),1);Results_old.MNL.bhat(EstimOpt.NVarA+1:end); zeros(EstimOpt.NVarT,1);EstimOpt.tau0; EstimOpt.Gamma0];
-            b0 = [Results_old.MNL.bhat(1:EstimOpt.NVarA);0.1*ones(EstimOpt.NVarA*(EstimOpt.NVarM)+sum(1:EstimOpt.NVarA),1);0.1*ones(EstimOpt.NVarM.*EstimOpt.NVarA,1);Results_old.MNL.bhat(EstimOpt.NVarA+1:end);0.1*ones(EstimOpt.NVarT,1);sqrt(EstimOpt.tau0)];
+            if EstimOpt.NVarM > 0 && length(Results_old.MNL.bhat) == EstimOpt.NVarA*(1+EstimOpt.NVarM) + EstimOpt.NVarS % MNL estimated with the same Xm: its interactions are the starting values
+                b0 = [Results_old.MNL.bhat(1:EstimOpt.NVarA);0.1*ones(sum(1:EstimOpt.NVarA),1);Results_old.MNL.bhat(EstimOpt.NVarA+1:end);0.1*ones(EstimOpt.NVarT,1);sqrt(EstimOpt.tau0)];
+            else
+                b0 = [Results_old.MNL.bhat(1:EstimOpt.NVarA);0.1*ones(EstimOpt.NVarA*(EstimOpt.NVarM)+sum(1:EstimOpt.NVarA),1);Results_old.MNL.bhat(EstimOpt.NVarA+1:end);0.1*ones(EstimOpt.NVarT,1);sqrt(EstimOpt.tau0)];
+            end
             if sum(EstimOpt.Dist == 1) > 0
+                if any(b0(EstimOpt.Dist == 1) < 0)
+                    cprintf(rgb('DarkOrange'),'WARNING: MNL estimates of log-normally distributed parameters negative - using arbitrary starting values (this may not solve the problem - sign of the attribute may need to be reversed) \n')
+                    b0(b0(1:size(EstimOpt.Dist,2)) < 0 & EstimOpt.Dist' == 1) = 1.01;
+                end
                 b0(EstimOpt.Dist == 1) = log(b0(EstimOpt.Dist == 1));
             end
             if (EstimOpt.Gamma0 ~= 0 && EstimOpt.Gamma0 ~= 1)
@@ -416,6 +442,12 @@ elseif EstimOpt.FullCov == 1
             error('No starting values available')
         end
     end
+end
+
+% With another number of starting values the parameters would be read from
+% the wrong positions (and with a numerical gradient the model would run)
+if length(b0) ~= EstimOpt.NVarA + (EstimOpt.FullCov == 0)*EstimOpt.NVarA + (EstimOpt.FullCov == 1)*sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1 + (EstimOpt.Gamma0 ~= 0 && EstimOpt.Gamma0 ~= 1)
+    error('GMXL:StartingValues','The starting values have %d elements and the model has %d parameters: the results they were taken from (named above) were estimated with other covariates or options. Estimate them on the same INPUT or provide starting values in Results_old.GMXL_d.b0 (FullCov = 0) or Results_old.GMXL.b0 (FullCov = 1).',length(b0),EstimOpt.NVarA + (EstimOpt.FullCov == 0)*EstimOpt.NVarA + (EstimOpt.FullCov == 1)*sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1 + (EstimOpt.Gamma0 ~= 0 && EstimOpt.Gamma0 ~= 1))
 end
 
 if EstimOpt.Gamma0 == 0
