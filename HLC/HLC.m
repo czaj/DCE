@@ -836,36 +836,25 @@ Results.EstimOpt = EstimOpt;
 Results.OptimOpt = OptimOpt;
 Results.INPUT = INPUT;
 
-NSdSim = 10000;
-bclass = reshape([Results.bhat(EstimOpt.NVarA*EstimOpt.NClass+1:EstimOpt.NVarA*EstimOpt.NClass+(EstimOpt.NVarC+EstimOpt.NLatent)*(EstimOpt.NClass-1));zeros(EstimOpt.NVarC+EstimOpt.NLatent,1)],[EstimOpt.NVarC+EstimOpt.NLatent,EstimOpt.NClass]);
-bstr = reshape(Results.bhat(EstimOpt.NVarA*EstimOpt.NClass+(EstimOpt.NVarC+EstimOpt.NLatent)*(EstimOpt.NClass-1)+1:EstimOpt.NVarA*EstimOpt.NClass+(EstimOpt.NVarC+EstimOpt.NLatent)*(EstimOpt.NClass-1)+EstimOpt.NLatent*EstimOpt.NVarStr),[EstimOpt.NVarStr,EstimOpt.NLatent]);
-if Results.HessDiagnostics.ValidInference
-    bclass_sim = reshape([mvnrnd(Results.bhat(EstimOpt.NVarA*EstimOpt.NClass+1:EstimOpt.NVarA*EstimOpt.NClass+(EstimOpt.NVarC+EstimOpt.NLatent)*(EstimOpt.NClass-1)),Results.ihess(EstimOpt.NVarA*EstimOpt.NClass+1:EstimOpt.NVarA*EstimOpt.NClass+(EstimOpt.NVarC+EstimOpt.NLatent)*(EstimOpt.NClass-1),EstimOpt.NVarA*EstimOpt.NClass+1:EstimOpt.NVarA*EstimOpt.NClass+(EstimOpt.NVarC+EstimOpt.NLatent)*(EstimOpt.NClass-1)),NSdSim)';zeros(EstimOpt.NVarC+EstimOpt.NLatent,NSdSim)],[EstimOpt.NVarC+EstimOpt.NLatent,EstimOpt.NClass,NSdSim]);
-else
-    bclass_sim = NaN(size(bclass,1),EstimOpt.NClass,NSdSim);
-end
-
-LV = INPUT.Xstr*bstr;
-V = [INPUT.XXc,LV]*bclass;% NP x NClass
-V = exp(V - max(V,[],2));
-Vsum = sum(V,2);
+% Average class probabilities of the model: over the respondents and the draws of the latent variables, which
+% are standardised as in the likelihood (not at LV = Xstr*bstr, which lacks the error term and the scaling).
+% Standard errors by the delta method over the class membership and the structural parameters: a simulation
+% over draws of the parameters, as in LC, would need a pass over NP*NRep draws for each of them.
+idxP = EstimOpt.NVarA*EstimOpt.NClass + (1:(EstimOpt.NVarC+EstimOpt.NLatent)*(EstimOpt.NClass-1)+EstimOpt.NLatent*EstimOpt.NVarStr);
 Results.PClass = zeros(1,4*EstimOpt.NClass);
-Results.PClass(1,1:4:EstimOpt.NClass*4-3) = mean(V./Vsum,1);
-
-PClass_mean = zeros(NSdSim,EstimOpt.NClass);
-
-parfor i = 1:NSdSim
-    bhat_sim_i = bclass_sim(:,:,i);
-    V_i = [INPUT.XXc,LV]*bhat_sim_i;
-    V_i = exp(V_i - max(V_i,[],2));
-    Vsum_i = sum(V_i,2);
-    PC_i = V_i./Vsum_i;
-    PClass_mean(i,:) = mean(PC_i,1);
+Results.PClass(1,1:4:EstimOpt.NClass*4-3) = ClassSharesHLC(Results.bhat(idxP),INPUT.XXc,INPUT.Xstr,err_sliced,EstimOpt);
+PClass_grad = zeros(EstimOpt.NClass,length(idxP));
+for i = 1:length(idxP)
+    step = zeros(length(idxP),1);
+    step(i) = 1e-5*max(1,abs(Results.bhat(idxP(i))));
+    PClass_grad(:,i) = (ClassSharesHLC(Results.bhat(idxP)+step,INPUT.XXc,INPUT.Xstr,err_sliced,EstimOpt) - ClassSharesHLC(Results.bhat(idxP)-step,INPUT.XXc,INPUT.Xstr,err_sliced,EstimOpt))'/(2*step(i));
 end
-Results.PClass(1,3:4:EstimOpt.NClass*4-1) = std(PClass_mean);
+PClass_std = sqrt(max(diag(PClass_grad*Results.ihess(idxP,idxP)*PClass_grad'),0,'includenan'))'; % NaN without a valid covariance matrix
+Results.PClass(1,3:4:EstimOpt.NClass*4-1) = PClass_std;
 Results.PClass(1,4:4:EstimOpt.NClass*4) = pv(Results.PClass(1,1:4:EstimOpt.NClass*4-3),Results.PClass(1,3:4:EstimOpt.NClass*4-1));
+Results.PClass95ci = [Results.PClass(1,1:4:EstimOpt.NClass*4-3) - norminv(0.975)*PClass_std;Results.PClass(1,1:4:EstimOpt.NClass*4-3) + norminv(0.975)*PClass_std];
+Results.PClass95ci = min(max(Results.PClass95ci,0,'includenan'),1,'includenan');
 Results.PClass(1,1:2:end) = Results.PClass(1,1:2:end)*100;
-Results.PClass95ci = [quantile(PClass_mean,0.025);quantile(PClass_mean,0.975)];
 
 %% Header
 

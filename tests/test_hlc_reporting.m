@@ -13,7 +13,13 @@ function test_hlc_reporting(parts)
 %          after the estimation. The two statistics that need the model are NaN.
 % 'oneclass'  EstimOpt.NClass = 1 stopped after the estimation with an unrelated message;
 %          it is refused at the start with the error HLC:NClass.
-if nargin < 1, parts = {'stats','null','nomnl0','oneclass'}; end
+% 'shares'  average class probabilities: they were computed at LV = Xstr*bstr, without the
+%          error term of the latent variable and without its standardisation, so they were
+%          not the shares of the estimated model, and their standard errors left out the
+%          structural parameters. They equal the mean over respondents and draws of the
+%          class probabilities, computed here from the draws made outside the model; the
+%          standard errors equal the delta method with another step.
+if nargin < 1, parts = {'stats','null','nomnl0','oneclass','shares'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -75,6 +81,28 @@ catch problem
 end
 assert(strcmp(id,'HLC:NClass'),'HLC with NClass = 1: expected the error HLC:NClass, got "%s".',id);
 fprintf('HLC_ONE_CLASS_PASS\n');
+end
+
+%% Average class probabilities and their standard errors
+function part_shares()
+[I,E,b] = choices();
+[I,R,E,O] = prepare(I,E);
+r = estimate(b,I,R,E,O,2); % near the values the data were made with; HessEstFix = 1
+F = dceSimulationDefaults(r.EstimOpt); rng(F.Seed1); z = -sqrt(2)*erfcinv(2*dceQuasiDraws(F,1))'; % the draws of the model, by respondent
+x = I.Xstr(1:E.NAlt*E.NCT:end); x = (x-mean(x))/std(x);
+at = 7:9; share = @(p) classShares(p,x,z,E.NRep); expected = share(r.bhat(at)); G = zeros(2,3);
+for k = 1:3, e = zeros(3,1); e(k) = 1e-4; G(:,k) = (share(r.bhat(at)+e)-share(r.bhat(at)-e))'/2e-4; end
+se = sqrt(diag(G*r.ihess(at,at)*G'))';
+assert(max(abs(r.PClass([1 5])/100-expected)) < 1e-8,'HLC: class shares %s per cent, shares of the model %s.',mat2str(r.PClass([1 5]),6),mat2str(100*expected,6));
+assert(max(abs(r.PClass([3 7])/100./se-1)) < 1e-4,'HLC: standard errors of the class shares %s per cent, delta method %s.',mat2str(r.PClass([3 7]),5),mat2str(100*se,5));
+assert(max(abs(r.PClass([4 8])-2*normcdf(-expected./se))) < 1e-6 && isequal(size(r.PClass95ci),[2 2]) && all(r.PClass95ci(1,:) < expected & expected < r.PClass95ci(2,:)),'HLC: p-values or the 95%% interval of the class shares.');
+fprintf('HLC_CLASS_SHARES_PASS shares %s per cent, standard errors %s\n',mat2str(r.PClass([1 5]),5),mat2str(r.PClass([3 7]),4));
+end
+
+function p = classShares(b,x,z,R)
+% b: constant and coefficient of the latent variable in the membership of class 1, structural parameter.
+LV = repelem(x'*b(3),1,R)+z; LV = (LV-mean(LV))/std(LV);
+q = 1./(1+exp(-b(1)-b(2)*LV)); p = [mean(q),1-mean(q)];
 end
 
 %% Helpers
