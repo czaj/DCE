@@ -447,6 +447,9 @@ if EstimOpt.FullCov == 0
         if ~(isfield(Results_old,'MNL') && isfield(Results_old.MNL,'bhat') && length(Results_old.MNL.bhat) == (NVarA*(1+EstimOpt.NVarM) + EstimOpt.NVarS + EstimOpt.NVarNLT))
             EstimOpt_tmp = EstimOpt;
             EstimOpt_tmp.Display = 0;
+            EstimOpt_tmp.BActive = []; % the constraints and ExpB refer to the parameters of MXL
+            EstimOpt_tmp.ConstVarActive = 0;
+            EstimOpt_tmp.ExpB = [];
             OptimOpt_tmp = optimoptions('fminunc');
             OptimOpt_tmp.Algorithm = 'quasi-newton';
             OptimOpt_tmp.GradObj = 'off';
@@ -586,6 +589,9 @@ else % EstimOpt.FullCov == 1
             if ~(isfield(Results_old,'MNL') && isfield(Results_old.MNL,'bhat') && length(Results_old.MNL.bhat) == (NVarA*(1+EstimOpt.NVarM) + EstimOpt.NVarS + EstimOpt.NVarNLT))
                 EstimOpt_tmp = EstimOpt;
                 EstimOpt_tmp.Display = 0;         
+                EstimOpt_tmp.BActive = []; % the constraints and ExpB refer to the parameters of MXL
+                EstimOpt_tmp.ConstVarActive = 0;
+                EstimOpt_tmp.ExpB = [];
                 OptimOpt_tmp = optimoptions('fminunc');
                 OptimOpt_tmp.Algorithm = 'quasi-newton';
                 OptimOpt_tmp.GradObj = 'off';
@@ -1832,7 +1838,12 @@ if NVarSpike > 0
 end
 
 EstimOpt.params = length(b0) - sum(EstimOpt.BActive == 0) + sum(EstimOpt.BLimit == 1);
-Results.stats = [Results.LL;Results_old.MNL0.LL;1-Results.LL/Results_old.MNL0.LL;R2;((2*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];
+if isfield(Results_old,'MNL0') && isfield(Results_old.MNL0,'LL')
+    LL0 = Results_old.MNL0.LL;
+else
+    LL0 = NaN; % no constants-only MNL in Results_old (DataCleanDCE returns it): the estimates are kept, the fit statistics are left out below
+end
+Results.stats = [Results.LL;LL0;1-Results.LL/LL0;R2;((2*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];
 
 %File Output
 Results.EstimOpt = EstimOpt;

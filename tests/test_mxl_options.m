@@ -22,7 +22,8 @@ function test_mxl_options(parts)
 %               transformed variables. Before, it used the Xs of the first alternative.
 % 'limit'       EstimOpt.MaxAbsB: an error if a starting value exceeds it and a warning if the
 %               optimizer stops there. Before, a log-likelihood of -1e50 was returned as a result.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit'}; end
+% 'noresults'   MXL without earlier results, also with BActive, ConstVarActive and ExpB.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','noresults'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -147,6 +148,16 @@ assert(c.LL > r.LL && max(abs(c.bhat)) > 1000 && c.RejectedEvaluations == 0 && ~
 trial_points('begin','GMXL',optimoptions('fminunc')); for f = [5 NaN 5 5], trial_points('check','GMXL',f,0,f,0); end % the last two for the Hessian
 text = evalc('q = trial_points(''finish'',''GMXL'',struct(''g'',0,''output'',struct(''funcCount'',2)),5);'); assert(contains(text,'do not treat this solution as converged'),'trial_points: no warning about a rejected last step.');
 fprintf('MXL_PARAMETER_LIMIT_PASS LL %.4f at the limit, %.4f without it\n',r.LL,c.LL);
+end
+
+function part_noresults()
+D = choices(10,100); F = struct('Dist',[0 0 0],'MaxIter',2,'HessEstFix',1); r = estimate(D,F,[]);
+assert(isnan(r.stats(2)) && all(isfinite(r.stats([1 4:9]))) && isfinite(r.LL),'MXL without earlier results: stats %s.',mat2str(r.stats',3));
+F.BActive = [1 1 1 1 0 1];
+for c = 0:1, F.ConstVarActive = c; r = estimate(D,F,[]); assert(abs(r.bhat(5)-r.b0_old(5)) < 1e-10 && r.bhat(4) ~= r.b0_old(4),'MXL with BActive, ConstVarActive = %d and without MNL results.',c); end
+F = rmfield(F,{'BActive','ConstVarActive'}); F.ExpB = [0 0 0 1 1 1]; r = estimate(D,F,[]); assert(isfinite(r.LL),'MXL with ExpB and without MNL results.');
+F.FullCov = 1; F.ExpB = [0 0 0 1 0 0 1 0 1]; r = estimate(D,F,[]); assert(isfinite(r.LL),'MXL with ExpB, FullCov = 1 and without MNL results.');
+fprintf('MXL_WITHOUT_RESULTS_PASS\n');
 end
 
 function gap = se(a,b)
