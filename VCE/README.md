@@ -6,6 +6,109 @@ one double-precision likelihood/score implementation; their public arguments
 and output ordering are unchanged. MDCEV returns one negative log likelihood
 per task, and MMDCEV returns one per respondent after joint panel integration.
 
+## The model, the data and the options
+
+`MDCEV` and `MMDCEV` estimate the multiple discrete-continuous extreme value
+model of Bhat (2008, Transportation Research Part B 42, 274-303) without an
+outside good. In a choice task a person divides a budget between K goods with
+prices p_k and chooses the quantities x_k that maximise
+
+    U(x) = sum_k gamma_k/alpha_k * psi_k * ((x_k/gamma_k + 1)^alpha_k - 1),
+    psi_k = exp(b'z_k + sigma*e_k),
+
+with alpha_k < 1, gamma_k > 0 (for alpha_k = 0 the term is
+gamma_k*psi_k*log(x_k/gamma_k + 1)) and independent standard extreme value
+errors e_k. A task contributes the probability of its expenditure pattern,
+eq. (19) in the author's final version of the paper, with
+V_k = b'z_k + (alpha_k - 1)*log(x_k/gamma_k + 1) - log(p_k) (eq. 10) and
+c_k = (1 - alpha_k)/(p_k*(x_k + gamma_k)) (eq. 18); a good counts as consumed
+when its quantity is above zero. MMDCEV gives the coefficients b a normal or
+lognormal distribution over respondents and integrates the product of the
+probabilities of a respondent's tasks over `NRep` draws.
+`tests/test_mdcev_reference.m` compares both likelihoods with a loop written
+from these equations, the demand solver with the enumeration algorithm of
+Pinjari and Bhat (2011), and estimates with the values used to simulate data.
+
+What follows from this:
+
+- The likelihood is a density of expenditures. When all prices are multiplied
+  by c, LL changes by -(M-1)*log(c) for a task with M consumed goods, and AIC
+  and BIC with it; the estimates and their standard errors do not change.
+  Compare LL only between models for the same data in the same units. The row
+  "Ben-Akiva-Lerman's pseudo-R2" is the mean of that density, not a mean
+  probability.
+- The budget of a task in the estimation is its expenditure, sum_k p_k*x_k.
+  `INPUT.I` is not used in the estimation; `MDCEV_demand` and `MMDCEV_demand`
+  allocate `INPUT.I`, so the two should be equal.
+- Every positive quantity counts as consumed: set numerical dust to exactly
+  zero before the estimation (`MDCEV/Demo_mdcev.m` does).
+- Every good has a translation gamma_k (1 in the alpha profile). The forms of
+  the paper for an outside good (its section 5) are not available; a numeraire
+  that is always bought is entered as one more alternative.
+- Tasks with missing or all-zero quantities are not supported.
+- Without price variation between the goods the scale sigma is not identified
+  in the alpha profile: hold it at one with `EstimOpt.BActive` (below).
+
+### Data
+
+`INPUT` has one row per alternative, alternatives within tasks within
+respondents (`NAlt*NCT*NP` rows): `Y` quantities, `Xa` attributes z_k,
+`priceMat` prices, `I` the budget of the task (repeated on its rows), and
+optionally `Xu` covariates of the profile (one value per task), `Xm`
+covariates of the coefficients (per task in MDCEV, per respondent in MMDCEV)
+and `W` weights (per respondent). `DataCleanDCE_MDCEV(INPUT,EstimOpt)` from
+Tools checks the data, sets the defaults and returns `OptimOpt`.
+
+### Options
+
+- `Profile`: 1 alpha profile (default; alpha_k estimated, gamma_k = 1), 2
+  gamma profile (alpha_k = 0, gamma_k estimated).
+- `SpecProfile`: a 2 x NAlt matrix that takes precedence over `Profile`. Row 1
+  numbers the alpha parameters, row 2 the gamma parameters; 0 means not
+  estimated (alpha_k = 0, gamma_k = 1), equal numbers mean one common
+  parameter, and the numbers of a row run from 1 without gaps.
+  `[1 1 0 0; 0 0 1 2]`: one alpha for goods 1 and 2, gammas for goods 3 and 4.
+- `Dist` (MMDCEV), one entry per attribute: -1 fixed, 0 normal, 1 lognormal.
+  `FullCov = 0` estimates standard deviations (keep the result as
+  `Results.MMDCEV_d`; its starting values come from `Results.MDCEV`),
+  `FullCov = 1` a full covariance matrix (starting values from
+  `Results.MMDCEV_d`). `NRep`, `Draws` and `Seed1`: see [DRAWS.md](../DRAWS.md).
+- `BActive`: one entry per parameter, 0 = held at its starting value. The
+  default starting values are OLS coefficients for the attributes, 0.5 for
+  the profile parameters (alpha = 0.39, gamma = 1.65) and 0 for log(sigma);
+  give `Results.MDCEV.b0` (`Results.MMDCEV_d.b0`, `Results.MMDCEV.b0`) to hold
+  a parameter elsewhere. `ConstVarActive = 1` is not supported.
+- `NamesA`, `NamesAlt` (names of the profile parameters), `NamesU`, `NamesM`,
+  `HessEstFix`, `NumGrad`, `Display`: see the headers of the two functions.
+
+### Parameters and results
+
+`Results.bhat` holds, in this order: the coefficients of the attributes; in
+MMDCEV their standard deviations, or with `FullCov = 1` the lower triangle of
+the Cholesky factor by columns; the coefficients of `Xm` (one block of NVarA
+per covariate); the profile parameters, alphas first and then gammas, each
+followed by its coefficients of `Xu`; log(sigma). A profile parameter a (plus
+`Xu` times its coefficients) gives alpha = 1 - exp(-a) or gamma = exp(a).
+`Results.R` has these parameters with standard errors and p-values;
+`Results.DetailsProfile`, `Results.DetailsScale` and the printed table give
+alpha, gamma and sigma with delta-method standard errors (the coefficients
+themselves when `Xu` is used). `Results.LLdetailed` is the negative
+log-likelihood by task (MDCEV) or by respondent (MMDCEV).
+
+    EstimOpt.NP = 500; EstimOpt.NCT = 6; EstimOpt.NAlt = 4;
+    EstimOpt.Profile = 2;                                  % gamma profile
+    [INPUT,Results,EstimOpt,OptimOpt] = DataCleanDCE_MDCEV(INPUT,EstimOpt);
+    Results.MDCEV = MDCEV(INPUT,Results,EstimOpt,OptimOpt);
+    EstimOpt.Dist = [0 1 0]; EstimOpt.NRep = 1024;         % three attributes
+    EstimOpt.FullCov = 0; Results.MMDCEV_d = MMDCEV(INPUT,Results,EstimOpt,OptimOpt);
+    EstimOpt.FullCov = 1; Results.MMDCEV = MMDCEV(INPUT,Results,EstimOpt,OptimOpt);
+    D = MMDCEV_demand(Results.MMDCEV,[]);                  % expected quantities, NAlt x NCT*NP
+
+As in the other models of the toolbox, a global `B_backup` left by an earlier
+estimation with the same number of parameters is taken as the starting vector
+when none is given. In a script that estimates several such models, clear it
+before each call (`global B_backup; B_backup = [];`).
+
 ## What changed
 
 - Likelihoods run in bounded blocks. Random coefficients and mean shifters
@@ -59,6 +162,14 @@ draw-generation methods and their random sequences have not been changed.
 First-call setup/calibration costs are separate from warmed evaluation times.
 
 ## Demand prediction
+
+`D = MDCEV_demand(Results.MDCEV,[])` and `D = MMDCEV_demand(Results.MMDCEV,[])`
+return the expected quantities (NAlt x tasks) at the estimates, for the
+attributes, prices and budgets `INPUT.I` of the estimation data; a second
+output is the observed minus the predicted quantities. `EstimOpt.NSim` sets
+the number of simulated error draws (default 512; in MMDCEV at most `NRep`).
+The second argument names a good that must be consumed: the functions stop
+when it is not consumed in some draw, and otherwise it changes nothing.
 
 `MDCEV_demand` and `MMDCEV_demand` now generate utility errors and solve budget
 equations in bounded blocks, using Tools' shared `mdcevDemand`. Bisection
