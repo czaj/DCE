@@ -36,7 +36,9 @@ function test_lml_options(parts)
 %           an error after the estimation).
 % 'region'  Parameters with BActive = 0 moved when fminunc builds the Hessian from
 %           differences of the gradient (trust-region algorithm, OptimOpt.Hessian 'off').
-if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','quick','uneven','mnl0','hessian','region'}; end
+% 'collapse' The estimated distribution of a coefficient collapses on one grid point: the
+%           model stopped after the estimation when rounding made its variance negative.
+if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','quick','uneven','mnl0','hessian','region','collapse'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -202,6 +204,16 @@ function part_region()
 [I,R,E,O] = choices(struct); E.BActive = [1 0 1 1 0 1]; b = [0;.5;0;0;-.7;0]; a = estimate(b,I,R,E,O); O.Algorithm = 'trust-region'; O.Hessian = 'off'; r = estimate(b,I,R,E,O);
 assert(isequal(r.bhat([2 5]),b([2 5])) && abs(r.LL-a.LL) < 1e-3 && all(isnan(r.std([2 5]))),'LML with trust-region and the built-in Hessian: the parameters held at 0.5 and -0.7 are %s (LL %.5f, quasi-newton %.5f).',mat2str(r.bhat([2 5])',4),r.LL,a.LL);
 fprintf('LML_REGION_PASS trust-region with the built-in Hessian: held at 0.5 and -0.7, LL %.5f as with quasi-newton\n',r.LL);
+end
+
+%% Distributions on one grid point
+function part_collapse()
+[I,R,E,O] = choices(struct); E.HessEstFix = 5; O.MaxIter = 0;
+for b = [1e4 2e4 3e4 -1e4 -2e4 -3e4;1.5e4 1e4 5e3 -2e4 -1.5e4 -1e4]'
+    r = estimate(b,I,R,E,O); d = r.DistStats(:,1:2,1);
+    assert(isreal(r.DistStats) && all(isfinite(d(:))) && all(d(:,2) >= 0) && all(d(:,2) < 1e-4),'LML, distributions on one grid point: means and standard deviations %s.',mat2str(d,3));
+end
+fprintf('LML_COLLAPSE_PASS distributions on one grid point: means %s, standard deviations %s\n',mat2str(d(:,1)',3),mat2str(d(:,2)',3));
 end
 
 %% Common

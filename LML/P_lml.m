@@ -31,7 +31,7 @@ if nargout > 1
          h = @(b) sum(mnlquick(b_GridMat,b).*GridMat,2); % Calculates Mean
          %H = jacobianest(h,bhat);
          H = numdiff(h,h(bhat),bhat,1,[]);
-         h = @(b) sqrt(sum(mnlquick(b_GridMat,b).*(GridMat.^2),2) - sum(mnlquick(b_GridMat,b).*GridMat,2).^2); % Calculates Std. Dev
+         h = @(b) sqrt(max(0,sum(mnlquick(b_GridMat,b).*(GridMat.^2),2) - sum(mnlquick(b_GridMat,b).*GridMat,2).^2)); % Calculates Std. Dev (rounding: the variance of a distribution on one grid point can be -1e-17)
          %H2 = jacobianest(h,bhat);
          H2 = numdiff(h,h(bhat),bhat,1,[]);
     else
@@ -40,7 +40,7 @@ if nargout > 1
     h = @(b) sum(mnlquick(b_GridMat,b).*GridMat,2); % Calculates Mean
     %H = jacobianest(h,bhat);
     M.Mean = [h(bhat),zeros(EstimOpt.NVarA,1),sqrt(diag(H*iHess*H')),pv(h(bhat),sqrt(diag(H*iHess*H')))];
-    h = @(b) sqrt(sum(mnlquick(b_GridMat,b).*(GridMat.^2),2) - sum(mnlquick(b_GridMat,b).*GridMat,2).^2); % Calculates Std. Dev
+    h = @(b) sqrt(max(0,sum(mnlquick(b_GridMat,b).*(GridMat.^2),2) - sum(mnlquick(b_GridMat,b).*GridMat,2).^2)); % Calculates Std. Dev (rounding: the variance of a distribution on one grid point can be -1e-17)
     %H = jacobianest(h,bhat);
     M.Std = [h(bhat),zeros(EstimOpt.NVarA,1),sqrt(diag(H2*iHess*H2')),pv(h(bhat),sqrt(diag(H2*iHess*H2')))];
     [P_t,Grid_t] = P_transform(P,GridMat,EstimOpt.NVarA, EstimOpt.NGrid);
@@ -135,7 +135,7 @@ function [J1, J2] = jacobian1(b_GridMat,GridMat,bhat) % calculates jacobian for 
     
     
     Meanx = sum(P.*GridMat,2);
-    Stdx = sqrt(sum(P.*(GridMat.^2),2) - Meanx.^2);
+    Stdx = sqrt(max(0,sum(P.*(GridMat.^2),2) - Meanx.^2));
     J2_1 = sum(Tmp.*(Grid.^2),3)'; % NVarA x Var
     J2_2 = 2*Meanx.*J1;
     J2 = (J2_1 - J2_2)./(2*Stdx);
