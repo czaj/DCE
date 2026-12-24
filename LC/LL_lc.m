@@ -29,7 +29,8 @@ if WTP_space > 0
     Bclass(1:end-WTP_space,:) = Bclass(1:end-WTP_space,:).*Bclass(WTP_matrix,:);
 end
 if NVarS > 0
-    bs = reshape(B(NClass*NVarA+1:NClass*(NVarA+NVarS)),[NVarS,NClass]);
+    l = NVarA + (NClass-1)*sum(BActiveClass,1); % with BActiveClass there are fewer attribute parameters before the scale parameters
+    bs = reshape(B(l+1:l+NClass*NVarS),[NVarS,NClass]);
     Scale = exp(Xs*bs);
     U = reshape((Xa*Bclass).*Scale,[NAlt,NCT*NP*NClass]); % NAlt x NCT*NP*NClass
 else
