@@ -12,7 +12,11 @@ function test_hybrid_optimizer_hessian
 % 2. NumGrad = 1: fminunc differences the numerical gradient again and the result is
 %    noise; before the fix no standard error was reported at all (the matrix was not
 %    positive definite). HessEstFix is now changed to 3.
-% In both cases the standard errors agree with the reference within 5%.
+% 3. L-BFGS (OptimOpt.HessianApproximation = 'lbfgs'): fminunc returns no Hessian. Before
+%    the fix the models stopped with "Arrays have incompatible sizes" after the
+%    estimation. HessEstFix is now changed to 5. HMNL also with the auxiliary MNL that
+%    makes its starting values from MIMIC results.
+% In all cases the standard errors agree with the reference within 5%.
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for m = {'MIMIC','HMNL','HMXL'}
     F = hybrid_public_fixture(m{1});
@@ -33,17 +37,35 @@ for m = {'MIMIC','HMNL','HMXL'}
     assert(r.EstimOpt.HessEstFix == 3 && all(isfinite(ratio)) && all(abs(ratio-1) < 0.05),...
         '%s, NumGrad = 1: HessEstFix used %g, %d of %d standard errors finite, ratio between %.3f and %.3f.',m{1},r.EstimOpt.HessEstFix,sum(isfinite(ratio)),numel(ratio),min(ratio),max(ratio));
     fprintf('HYBRID_NUMERICAL_GRADIENT_SE_PASS %s (SE ratio %.4f to %.4f)\n',m{1},min(ratio),max(ratio));
+
+    r = run(F,'BActive',active,'lbfgs',true);
+    ratio = r.std(free)./reference.std(free);
+    assert(r.EstimOpt.HessEstFix == 5 && all(isfinite(ratio)) && all(abs(ratio-1) < 0.05) && abs(r.LL-reference.LL) < 1e-3,...
+        '%s, L-BFGS: HessEstFix used %g, LL %.6f (reference %.6f), SE ratio between %.3f and %.3f.',m{1},r.EstimOpt.HessEstFix,r.LL,reference.LL,min(ratio),max(ratio));
+    fprintf('HYBRID_LBFGS_SE_PASS %s (SE ratio %.4f to %.4f)\n',m{1},min(ratio),max(ratio));
 end
+G = hybrid_public_fixture('MIMIC');
+r = run(hybrid_public_fixture('HMNL'),'lbfgs',true,'start',struct('MIMIC',struct('bhat',G.b0)));
+assert(all(isfinite(r.std)) && r.exitf > 0,'HMNL from MIMIC results with L-BFGS: exit flag %g.',r.exitf);
+fprintf('HMNL_LBFGS_AUXILIARY_MNL_PASS LL %.4f\n',r.LL);
 end
 
 function r = run(F,varargin)
 % DataCleanDCE and the entry function from the data-generating values, quietly.
+% 'lbfgs',true: L-BFGS. 'start',R: the fields of the struct R in Results_old and no b0.
 global B_backup %#ok<GVMIS>
-E = F.EstimOpt; E.OutputDir = tempdir;
-for k = 1:2:numel(varargin), E.(varargin{k}) = varargin{k+1}; end
+E = F.EstimOpt; E.OutputDir = tempdir; lbfgs = false; start = struct(F.field,struct('b0',F.b0));
+for k = 1:2:numel(varargin)
+    switch varargin{k}
+        case 'lbfgs', lbfgs = varargin{k+1};
+        case 'start', start = varargin{k+1};
+        otherwise, E.(varargin{k}) = varargin{k+1};
+    end
+end
 [~,I,R,E,O] = evalc('DataCleanDCE(F.INPUT,E)');
 O.Display = 'off'; O.OutputFcn = [];
-R.(F.field).b0 = F.b0;
+if lbfgs, O.HessianApproximation = 'lbfgs'; end
+for f = fieldnames(start)', R.(f{1}) = start.(f{1}); end
 B_backup = [];
 [~,r] = evalc('feval(F.model,I,R,E,O)');
 B_backup = [];
