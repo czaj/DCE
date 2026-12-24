@@ -32,6 +32,10 @@ function test_hybrid_data_handling(parts)
 %               missing for the whole respondent (OLS and ordered probit, without a
 %               message) or stopped the model (the other types), and NaN in the
 %               structural covariates of the first task stopped it.
+% 'normsize'    EstimOpt.StrNorm or MeaExpNorm of a wrong length: the covariates are left
+%               as they are, as the printed message says. Before the fix the vector was
+%               used after the message: an indexing error, or some of the covariates
+%               standardised.
 % 'messages'    The output says for how many respondents an indicator is missing, and which
 %               structural covariate or covariate of the measurement equations has NaN
 %               or Inf (then the model stops). Before the fix nothing was said about the
@@ -40,7 +44,7 @@ function test_hybrid_data_handling(parts)
 %
 %   test_hybrid_data_handling          all parts
 %   test_hybrid_data_handling('null')  one part (or a cell array of parts)
-if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','messages'}; end
+if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','normsize','messages'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 models = {'MIMIC','HMNL','HMXL'};
@@ -130,6 +134,17 @@ if ismember('unused',parts)
             end
         end
         fprintf('HYBRID_UNUSED_ROWS_PASS %s\n',m{1});
+    end
+end
+
+if ismember('normsize',parts)
+    for m = models
+        F = hybrid_public_fixture(m{1},'Q',2);
+        for wrong = {[1 0 1],[1 1 1]}
+            r = run(F,1,'StrNorm',wrong{1},'MeaExpNorm',wrong{1});
+            assert(isequal(r.INPUT.Xstr,F.raw.Xstr) && isequal(r.INPUT.Xmea_exp,F.raw.Xexp),'%s: covariates changed although the length of StrNorm and MeaExpNorm is wrong.',m{1});
+        end
+        fprintf('HYBRID_NORMALISATION_LENGTH_PASS %s\n',m{1});
     end
 end
 

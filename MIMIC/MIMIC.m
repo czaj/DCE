@@ -529,6 +529,7 @@ if ~isfield(EstimOpt,'StrNorm')
     EstimOpt.StrNorm = ones(EstimOpt.NVarStr,1);
 elseif length(EstimOpt.StrNorm) ~= EstimOpt.NVarStr && length(EstimOpt.StrNorm) ~= 1
     cprintf(rgb('DarkOrange'),'WARNING: Structural variables normalization options (EstimOpt.StrNorm) incorrect - variables not normalized \n')
+    EstimOpt.StrNorm = zeros(EstimOpt.NVarStr,1);
 elseif length(EstimOpt.StrNorm) == 1
     EstimOpt.StrNorm = EstimOpt.StrNorm(ones(EstimOpt.NVarStr,1),1);
 end
@@ -563,6 +564,7 @@ if EstimOpt.NVarMeaExp > 0
         EstimOpt.MeaExpNorm = ones(EstimOpt.NVarMeaExp,1);
     elseif length(EstimOpt.MeaExpNorm) ~= EstimOpt.NVarMeaExp && length(EstimOpt.MeaExpNorm) ~= 1
         cprintf(rgb('DarkOrange'),'WARNING: Explanatory measurement variables normalization options (EstimOpt.MeaExpNorm) incorrect - variables not normalized \n')
+        EstimOpt.MeaExpNorm = zeros(EstimOpt.NVarMeaExp,1);
     elseif length(EstimOpt.MeaExpNorm) == 1
         EstimOpt.MeaExpNorm = EstimOpt.MeaExpNorm(ones(EstimOpt.NVarMeaExp,1),1);
     end
