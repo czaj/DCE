@@ -308,6 +308,12 @@ else
         error('Incorrect no. of random parameters'' distributions provided')
     end
 end
+if any(~ismember(EstimOpt.Dist,[-1:7 9:17]))
+    error('MXL:Dist','EstimOpt.Dist has values that MXL does not know: %s. Available: -1 (constant), 0-7 and 9-17, see the header of MXL.',mat2str(unique(EstimOpt.Dist(~ismember(EstimOpt.Dist,[-1:7 9:17])))))
+end
+if any(EstimOpt.Dist == 3) && isfield(EstimOpt,'Triang') && ~isempty(EstimOpt.Triang) && ~any(length(EstimOpt.Triang) == [1,sum(EstimOpt.Dist == 3)])
+    error('MXL:Triang','EstimOpt.Triang needs one value, or one for each of the %d attributes with Dist = 3; it has %d.',sum(EstimOpt.Dist == 3),length(EstimOpt.Triang))
+end
 if isfield(EstimOpt,'Triang') == 0 || ~any(length(EstimOpt.Triang) == [1,sum(EstimOpt.Dist == 3,2)]) % Needed only if any parameter has triangular distribution
     EstimOpt.Triang = zeros(1,sum(EstimOpt.Dist == 3,2));
 elseif length(EstimOpt.Triang) == 1
@@ -347,7 +353,7 @@ EstimOpt.NVarM = size(INPUT.Xm,2); % Number of covariates of means of random par
 % EstimOpt.NVarV = size(INPUT.Xv,2); % Number of covariates of variances of random parameters
 
 if EstimOpt.WTP_space > 0
-    if isfield(EstimOpt,'WTP_matrix') == 0
+    if isfield(EstimOpt,'WTP_matrix') == 0 || isempty(EstimOpt.WTP_matrix)
         WTP_att = (NVarA-EstimOpt.WTP_space)/EstimOpt.WTP_space;
         if rem(WTP_att,1) ~= 0
             error('EstimOpt.WTP_matrix associating attributes with cost parameters not provided')
@@ -357,7 +363,7 @@ if EstimOpt.WTP_space > 0
             end
             EstimOpt.WTP_matrix = NVarA - EstimOpt.WTP_space + kron(1:EstimOpt.WTP_space,ones(1,WTP_att));
         end
-    elseif size(EstimOpt.WTP_matrix,2) ~= NVarA - EstimOpt.WTP_space
+    elseif numel(EstimOpt.WTP_matrix) ~= NVarA - EstimOpt.WTP_space
         error('Dimensions of EstimOpt.WTP_matrix not correct - for each non-monetary attribute provide no. of attribute to multiply it with')
     else
         EstimOpt.WTP_matrix = EstimOpt.WTP_matrix(:)';
@@ -405,12 +411,12 @@ elseif ~isempty(EstimOpt.ExpB)
         end
         EstimOpt.ExpB(NVar+1:end) = [];
     end
-    if size(EstimOpt.ExpB,1) == 1
+    if any((EstimOpt.ExpB ~= 0) & (EstimOpt.ExpB ~= 1))
+        error('ExpB must only include logical (0 or 1) values')
+    elseif size(EstimOpt.ExpB,1) == 1
         EstimOpt.ExpB = EstimOpt.ExpB.*ones(NVar,1);
     elseif size(EstimOpt.ExpB,1) ~= NVar
         error('Dimensions of ExpB not correct - provide ExpB indicator for each parameter in B')
-    elseif any((EstimOpt.ExpB ~= 0) & (EstimOpt.ExpB ~= 1))
-        error('ExpB must only include logical (0 or 1) values')
     end
     EstimOpt.ExpB = (1:NVar)'.* EstimOpt.ExpB;
     EstimOpt.ExpB(EstimOpt.ExpB == 0) = [];
@@ -697,6 +703,13 @@ if any(EstimOpt.Dist == -1)
 end
 
 %% Optimization Options
+
+if ~ismember(EstimOpt.HessEstFix,0:5) % without this check an error after the estimation
+    error('MXL:HessEstFix','EstimOpt.HessEstFix must be 0, 1, 2, 3, 4 or 5; it is %s.',mat2str(EstimOpt.HessEstFix))
+end
+if isfield(EstimOpt,'ConstVarActive') && ~isequal(EstimOpt.ConstVarActive,0) && ~isequal(EstimOpt.ConstVarActive,1)
+    error('MXL:ConstVarActive','EstimOpt.ConstVarActive must be 0 or 1; it is %s.',mat2str(EstimOpt.ConstVarActive))
+end
 
 if isfield(EstimOpt,'BActive')
     EstimOpt.BActive = EstimOpt.BActive(:)';

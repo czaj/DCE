@@ -27,7 +27,9 @@ function test_mxl_options(parts)
 %               were squared).
 % 'noresults'   MXL without earlier results, also with BActive, ConstVarActive and ExpB.
 % 'zeros'       zeros in one of two Box-Cox attributes are shifted.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros'}; end
+% 'checks'      invalid Dist, Triang, NLTVariables, ExpB, HessEstFix and ConstVarActive stop with an
+%               error before the estimation; WTP_matrix as a column or empty.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -183,6 +185,18 @@ function part_zeros()
 D = choices(12,60); D.Xa = abs(D.Xa)+.1; D.Xa(1:3:end,2) = 0; r = estimate(D,struct('Dist',[0 0 0],'NLTVariables',[1 2],'NLTType',1,'MaxIter',1,'HessEstFix',1),[]);
 assert(min(r.INPUT.Xa(:,2)) == 1e-5 && min(r.INPUT.Xa(:,1)) > .1,'MXL: zeros in one of two Box-Cox attributes were not shifted.');
 fprintf('MXL_BOX_COX_ZEROS_PASS\n');
+end
+
+function part_checks()
+D = choices(12,60); F = {struct('Dist',[0 0 8]),struct('Dist',[0 0 3],'Triang',[.1 .2]),struct('Dist',[0 0 0],'NLTVariables',[2 9]),struct('Dist',[0 0 0],'HessEstFix',6),struct('Dist',[0 0 0],'ExpB',2),struct('Dist',[0 0 0],'ConstVarActive',2)};
+message = {'values that MXL does not know: 8','Triang needs one value','Incorrect non-linear variable','HessEstFix must be','ExpB must only include','ConstVarActive must be'};
+for k = 1:numel(F)
+    err = ''; try, estimate(D,F{k},[]); catch ME, err = ME.message; end
+    assert(contains(err,message{k}),'MXL, invalid option %d: "%s".',k,err);
+end
+F = struct('Dist',[0 0 1],'WTP_space',1,'MaxIter',1,'HessEstFix',1); a = estimate(D,F); F.WTP_matrix = [3;3]; b = estimate(D,F); F.WTP_matrix = []; c = estimate(D,F);
+assert(isequal(a.bhat,b.bhat,c.bhat),'MXL: EstimOpt.WTP_matrix as a column or empty.');
+fprintf('MXL_CHECKS_PASS\n');
 end
 
 function gap = se(a,b)

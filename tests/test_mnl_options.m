@@ -14,7 +14,9 @@ function test_mnl_options(parts)
 % 'wtp'         Results.WTP has the non-monetary attributes also with Xm and Xs. Before, the cost and
 %               the interactions as well, without the last parameters.
 % 'zeros'       zeros in one of two Box-Cox attributes are shifted.
-if nargin < 1, parts = {'underflow','optimizer','robust','held','wtp','zeros'}; end
+% 'checks'      invalid NLTVariables, ExpB, HessEstFix and ConstVarActive stop before the estimation;
+%               WTP_matrix as a column or empty; a warning if Xm has a wrong number of rows.
+if nargin < 1, parts = {'underflow','optimizer','robust','held','wtp','zeros','checks'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -70,6 +72,20 @@ function part_zeros()
 D = choices(61,100); D.Xa = abs(D.Xa)+.1; D.Xa(1:3:end,2) = 0; [r,text] = estimate(D,struct('NLTVariables',[1;2],'NLTType',1,'Display',1,'MaxIter',5));
 assert(min(r.INPUT.Xa(:,2)) == 1e-5 && min(r.INPUT.Xa(:,1)) > .1 && contains(text,'shifted'),'MNL: zeros in one of two Box-Cox attributes were not shifted.');
 fprintf('MNL_BOX_COX_ZEROS_PASS\n');
+end
+
+function part_checks()
+F = {struct('NLTVariables',[1;7]),struct('NLTVariables',[1;1]),struct('ExpB',2),struct('HessEstFix',6),struct('ConstVarActive',2)}; message = {'Incorrect non-linear variable','Incorrect non-linear variable','ExpB must only include','HessEstFix must be','ConstVarActive must be'};
+D = choices(62,100);
+for k = 1:numel(F)
+    err = ''; try, estimate(D,F{k}); catch ME, err = ME.message; end, name = char(fieldnames(F{k}));
+    assert(contains(err,message{k}),'MNL with EstimOpt.%s = %s: "%s".',name,mat2str(F{k}.(name)),err);
+end
+a = estimate(D,struct('WTP_space',1)); b = estimate(D,struct('WTP_space',1,'WTP_matrix',[4;4;4])); c = estimate(D,struct('WTP_space',1,'WTP_matrix',[]));
+assert(isequal(a.bhat,b.bhat,c.bhat),'MNL: EstimOpt.WTP_matrix as a column or empty.');
+D.Xm = randn(100,1); lastwarn(''); r = estimate(D,struct()); [~,id] = lastwarn;
+assert(numel(r.bhat) == 4 && strcmp(id,'MNL:Xm'),'MNL: no warning that INPUT.Xm with a wrong number of rows is left out (last warning ''%s'').',id);
+fprintf('MNL_CHECKS_PASS\n');
 end
 
 function D = choices(seed,N)
