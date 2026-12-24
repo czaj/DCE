@@ -42,6 +42,77 @@ measured performance from recommended practice.
 Changed data, options, model or process pool replace the cache; changed
 parameters reuse it. A GPU device change resets its resident copy and decisions.
 
+## Data, options, parameters and tables
+
+### Data
+
+`INPUT.Xstr` (structural equations), `INPUT.Xmea` (indicators) and
+`INPUT.Xmea_exp` (covariates of the measurement equations) describe the
+respondent and are repeated in all rows of the respondent. MIMIC, HMNL and HMXL
+read them from the first row that is used (`INPUT.MissingInd = 0`); what the rows
+of a choice task without an answer hold does not matter. An indicator that is
+NaN is missing: it adds nothing to the likelihood. That is possible for OLS and
+ordered probit; with the other types it is an error.
+
+### Options
+
+Fields of `EstimOpt`, all optional. MIMIC ignores those that concern choices.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `NLatent` | 1 | number of latent variables |
+| `MeaSpecMatrix` | 0 | type of each indicator (or one number for all): 0 OLS, 1 MNL, 2 ordered probit, 3 Poisson, 4 negative binomial, 5 ZIP, 6 ZINB |
+| `MeaMatrix` | ones | `NLatent` x indicators, 1 where the latent variable enters the equation of the indicator |
+| `MeaExpMatrix` | ones | one element per indicator, 1 where `INPUT.Xmea_exp` enters its equation |
+| `StrNorm`, `MeaExpNorm` | 1 | one element per column of `Xstr` / `Xmea_exp` (or one for all): 1 standardises the column (mean 0, standard deviation 1), so that its coefficient is the effect of one standard deviation; 0 leaves it as it is |
+| `StrMatrix` | - | `NLatent` x columns of `Xstr`, or one column for all covariates: 0 leaves the covariate out of the structural equation |
+| `LVMatrix` | - | `NVarA` x `NLatent`: 0 leaves out the interaction of the attribute with the latent variable |
+| `ScaleLV` | 0 | 1: the latent variables enter the scale of utility as well, as `exp(b*LV)` |
+| `Dist` | 0 | HMXL: -1 constant, 0 normal, 1 lognormal, 2 normal censored at zero; HMNL transforms the coefficient, which varies with the latent variables only: 0 and -1 as it is, 1 its exponent, 2 `max(b,0)`. Other values are an error |
+| `CountCut` | 80 | larger counts are set to it (types 3-6) |
+| `MissingIndMea` | - | 1 marks an indicator as missing in addition to NaN and Inf; the size of `INPUT.Xmea`, or one row per respondent |
+| `NamesLV`, `NamesStr`, `NamesMea`, `NamesMeaExp` | numbers | names in the tables |
+| `MaxAbsB` | 1000 | HMNL and HMXL reject a point with a larger parameter (in absolute value), also when the maximum lies there: rescale the variable or raise the limit |
+| `RealMin` | 0 | 1: floor of `realmin` for the simulated probability; 2 and 3: penalties and floors (`ProbMin`, 1e-300) instead of rejected points, 3 also limits the gradient (`MaxAbsGrad`) |
+| `MaxExp`, `SigmaMin` | 50, 1e-8 | limits of the exponents of thresholds and `sigma` |
+
+What `StrMatrix` and `LVMatrix` leave out is held at zero. If you give starting
+values (`Results.<model>.b0`), it is held at the value you give there, as is every
+parameter with 0 in `BActive`.
+
+### Order of the parameters
+
+`Results.bhat`, `b0` and `BActive` hold, matrices by columns:
+
+1. the means of the `NVarA` coefficients;
+2. HMXL only: `FullCov = 0` the `NVarA` standard deviations; `FullCov = 1` the lower
+   triangle of the Cholesky factor of the coefficients; `FullCov = 2` the lower
+   triangle of the factor of the coefficients followed by the errors of the latent
+   variables, without the diagonal elements of the latter (fixed at 1);
+3. the effects of `INPUT.Xm` on the means (`NVarA` x columns of `Xm`);
+4. the interactions with the latent variables (`NVarA` x `NLatent`);
+5. the covariates of scale `INPUT.Xs`, then with `ScaleLV = 1` the latent variables
+   in scale;
+6. the structural coefficients (columns of `Xstr` x `NLatent`);
+7. one block for each indicator. OLS: constant, loadings, covariates, log of sigma.
+   MNL: constant, loadings, covariates for the second, third, ... category. Ordered
+   probit: loadings, covariates, first threshold, logs of the increments of the
+   next ones. Poisson: constant, loadings, covariates; negative binomial: the same
+   and the log of theta. ZIP and ZINB: constant, loadings, covariates of the logit of
+   an excess zero, then the block of the Poisson or the negative binomial model.
+
+MIMIC has parts 6 and 7 only.
+
+### Reading the tables
+
+- Every latent variable has mean 0 and standard deviation 1 over respondents and
+  draws. Loadings and interactions are effects of one standard deviation.
+- The rows `Sigma` (OLS) and `Theta` (negative binomial, ZINB) hold the natural
+  **logarithm** of the parameter. Report its exponent. Their stars test whether
+  sigma or theta equals 1, which is rarely of interest.
+- `Cutoff 1`, `Cutoff 2`, ... are the thresholds themselves, with standard errors by the
+  delta method, not the increments of `bhat`.
+
 ## Memory and normalization
 
 Latent variables retain the **global** mean and sample standard deviation over
