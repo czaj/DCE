@@ -276,7 +276,7 @@ try
                             B_backup = B_out(i-2,1:NVar,j,1); % This time use B_out from the same NOrder
                             B_backup(isnan(B_out(i-2,1:NVar,j,1))) = B0_start(i-1,isnan(B_out(i-2,1:NVar,j,1)),j,1,k); % but only keep elements for which of NOdrer-1 is not NaN, use B0_start for others
                         else % j > 2
-                            B_backup = B0_start(i-1,isnan(B_out(i-2,1:NVar,j,1)),j,1,k); % If B_in not provided use vector of 0s as starting values in Trial 1
+                            B_backup = B0_start(i-1,1:NVar,j,1,k); % random starting values, as for NOrder = 2
                         end
                         
                         try
@@ -309,7 +309,7 @@ try
 
                     disp(['Dist = ',num2str(j),'/',num2str(7),', NOrder = ',num2str(i),'/',num2str(EstimOpt.LMLSearchNOrder),', FullCov = 1, Trial = ',num2str(1),'/',num2str(EstimOpt.LMLSearchNTrials)])
                     
-                    B_backup = B0(i-1,~isnan(B0(i-1,:,j,1)),j,2); % Start from B0_in or 0
+                    B_backup = B0(i-1,~isnan(B0(i-1,:,j,2)),j,2); % Start from B0_in or 0
                     if size(B_backup(:),1) ~= NVar + EstimOpt.NVarA*(EstimOpt.NVarA-1)/2
                         if (j == 1) || (j == 2)
                             B_backup = [B_out(i-2,1:NVar - EstimOpt.NVarA,j,2),zeros(1,EstimOpt.NVarA,1),B_out(i-2,NVar - EstimOpt.NVarA + 1:NVar - EstimOpt.NVarA + (EstimOpt.NVarA)*(EstimOpt.NVarA - 1)/2,j,2)]; % If B_in not provided use vector of Polynomial of the i-1'th order and 0s as starting values in Trial 1
@@ -340,7 +340,7 @@ try
                         if (j == 1) || (j == 2)
                             B_backup = [B_out(i-2,1:NVar - EstimOpt.NVarA,j,2),B0_start(i-1,NVar - EstimOpt.NVarA + 1:NVar,j,2,k),B_out(i-2,NVar - EstimOpt.NVarA + 1:NVar - EstimOpt.NVarA + (EstimOpt.NVarA)*(EstimOpt.NVarA - 1)/2,j,2)]; % This time use B_out from the same NOrder, and for new elements (in the middle) use values from B0_start
                         else % j > 2
-                            B_backup = B0_start(i-1,isnan(B_out(i-2,1:NVar + EstimOpt.NVarA*(EstimOpt.NVarA-1)/2,j,1)),j,2,k); % If B_in not provided use vector of 0s as starting values in Trial 1
+                            B_backup = B0_start(i-1,1:NVar + EstimOpt.NVarA*(EstimOpt.NVarA-1)/2,j,2,k); % random starting values, as for NOrder = 2
                         end      
                         
                         try

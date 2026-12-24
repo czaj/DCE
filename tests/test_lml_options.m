@@ -38,7 +38,10 @@ function test_lml_options(parts)
 %           differences of the gradient (trust-region algorithm, OptimOpt.Hessian 'off').
 % 'collapse' The estimated distribution of a coefficient collapses on one grid point: the
 %           model stopped after the estimation when rounding made its variance negative.
-if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','quick','uneven','mnl0','hessian','region','collapse'}; end
+% 'search'  LML_search: for step functions and splines of order 3 and more the random
+%           starting values had the wrong length, so that every trial started from zero, and
+%           starting values given for FullCov = 1 were not used.
+if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','quick','uneven','mnl0','hessian','region','collapse','search'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -186,6 +189,19 @@ for quiet = 0:1
     assert(isequal(r.bhat,a.bhat) && all(isnan(r.stats(2:3))) && isequaln(r.stats([1 4:9]),a.stats([1 4:9])),'LML without MNL0 in Results_old, NoOutput %d: only its log-likelihood and the pseudo-R2 of McFadden are missing.',quiet);
 end
 fprintf('LML_MNL0_PASS no MNL0 in Results_old: LL %.4f, stats without LL0\n',r.LL);
+end
+
+%% Starting values of LML_search
+function part_search()
+[I,R,E,O] = choices(struct); E.LMLSearchNOrder = 3; E.LMLSearchNTrials = 2; O.MaxIter = 1; E = rmfield(E,'Drawskeep'); %#ok<NASGU>
+run = false(2,7,2); run(:,3,:) = true; given = NaN(2,18,7,2); %#ok<NASGU> % step functions (Dist = 4) of order 2 and 3, FullCov 0 and 1, two trials each
+[text,~,~,found] = evalc('LML_search(I,R,E,O,given,NaN,[],run)');
+first = regexp(text,'Starting values: (\[[^\]]*\])','tokens'); start = cellfun(@(z) str2num(z{1}),first,'UniformOutput',false); %#ok<ST2NM>
+assert(numel(start) == 8 && all(cellfun(@any,start([2 4 6 8]))) && all(cellfun(@numel,start) == [3 3 6 6 6 6 9 9]) && all(isfinite(found.LL(:,3,:,:)),'all'),'LML_search: the second trials must start from random values, they started from %s.',strjoin(cellfun(@(z) z{1},first([2 4 6 8]),'UniformOutput',false),', '));
+run(:) = false; run(2,3,2) = true; given(2,1:9,3,2) = (1:9)/10; [text,~,~,~] = evalc('LML_search(I,R,E,O,given,NaN,[],run)'); %#ok<ASGLU>
+first = regexp(text,'Starting values: (\[[^\]]*\])','tokens','once');
+assert(isequal(str2num(first{1}),(1:9)/10),'LML_search: the starting values given for FullCov = 1 were not used (%s).',first{1}); %#ok<ST2NM>
+fprintf('LML_SEARCH_PASS random starting values in the second trials; starting values given for FullCov = 1 are used\n');
 end
 
 %% Hessian retained from the optimization
