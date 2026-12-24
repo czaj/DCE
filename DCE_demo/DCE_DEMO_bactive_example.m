@@ -29,7 +29,8 @@ tableDCE = array2table(tableDCE, 'VariableNames', {'Id', 'Alt', 'CS', 'Choice', 
 
 %% ****************************  model specification  ****************************
 
-EstimOpt.ProjectName = 'demo'; % name of the project used for naming xls results files
+EstimOpt.ProjectName = 'demo'; % name of the project, used in the names of the .xlsx results files
+% EstimOpt.OutputDir = fullfile(pwd,'output'); % folder for the results files and the log of the screen output (default: a folder 'output' next to this script)
 
 DATA.Y = DATA.Choice; % exlpanained variable (choice indicator)
 
@@ -52,7 +53,7 @@ DATA.Xmea = [DATA.TIME]; %
 EstimOpt.NamesMea = {'DCE time (normalized)'};
 
 % DATA.Xmea_exp = [];
-% EstimOpt.NamesMea_exp = {''};
+% EstimOpt.NamesMeaExp = {''};
 
 % DATA.Xstr = [];
 % EstimOpt.NamesStr = {''};
@@ -98,10 +99,10 @@ EstimOpt.NP = length(INPUT.Y)/EstimOpt.NCT/EstimOpt.NAlt; % 789; % Number of res
 % OptimOpt.GradObj = 'off'; % 'off'
 % OptimOpt.FinDiffType = 'central'; % 'forward'
 % OptimOpt.Hessian = 'user-supplied'; % 'off'
-% EstimOpt.HessEstFix = 1; % 0 = use optimization Hessian, 1 = use jacobian-based (BHHH) Hessian, 2 - use high-precision jacobian-based (BHHH) Hessian 3 - use numerical Hessian
+% EstimOpt.HessEstFix = 1; % 0 = use optimization Hessian, 1 = use jacobian-based (BHHH) Hessian, 2 - use high-precision jacobian-based (BHHH) Hessian, 3 - use numerical Hessian, 4 - use analytical Hessian, 5 - use central differences of the analytical gradient (the header of each model says which of these it has)
 % EstimOpt.ApproxHess = 0;
 
-% Estimopt.RealMin = 1; % use in the case of numerical errors (possibly for a few iterations only)
+% EstimOpt.RealMin = 1; % use in the case of numerical errors (possibly for a few iterations only)
 
 
 %% ****************************     MNL     ****************************
@@ -130,7 +131,7 @@ Results.MNL = MNL(INPUT,Results,EstimOpt,OptimOpt);
 
 EstimOpt.Dist = [0;0;0;0;0;1];
 
-EstimOpt.BActive = ones(30);
+EstimOpt.BActive = ones(30,1);
 
 B_backup = [-1.23685884591626;0.679719111089912;1.06706905559448;0.233782437696263;0.0670126109050347;-0.0947684440480008;3.28854699236889;0.86847941847826;0.88563006752372;0.631869482261344;-0.265050188044538;1.05668467646537;0.598254738657584;0.0224204349313097;-0.19815409257359;-0.0540320181435001;0.00397739850289974;-0.136819869420428;-0.0537098579662287;-0.0725358644643713;-0.273618863194524;0.244079388341653;0.165361901927099;0.243590109184194;0.600681298692093;-0.0938455827541106;-0.288702111002723;-0.0584351324695277;0.00873834035928742;-0.287535655048998]; % provide starting values for the MXL_d model
 
@@ -146,7 +147,7 @@ Results.MXL_d = MXL(INPUT,Results,EstimOpt,OptimOpt);
 
 EstimOpt.FullCov = 1;
 
-EstimOpt.BActive = ones(45);
+EstimOpt.BActive = ones(45,1);
 
 B_backup = [-1.49322131885424;0.69563236031811;1.10135103764226;0.123264944924421;-0.026277952625769;-0.0865755832090546;3.21087225850338;-0.596202979217673;-0.49063429034651;-0.47730000852456;-0.35338219606974;-0.499318214435402;0.920806476561121;0.478462615773341;-0.0231308372989304;-0.227263684520831;0.272432645701717;0.907445407354726;0.304272354876634;0.145269456525003;-0.0926077485862265;0.75978570572526;0.418589139825705;-0.376890367099038;0.0137455342006848;-0.408611415627389;0.833128665825497;0.840920965533848;-0.0597812950922486;-0.324429699282103;-0.212297518209787;-0.067148729324853;-0.350311248021963;0.0320580978077737;-0.182554357504307;-0.392966646104291;0.117475935907562;0.096553135707362;0.0579761274143145;0.70715318965839;-0.261215078680759;-0.482579934676955;-0.221876702468782;-0.0711271489301003;-0.578831577339254]; % provide starting values for the MXL model
 

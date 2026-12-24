@@ -29,7 +29,8 @@ tableDCE = array2table(tableDCE, 'VariableNames', {'Id', 'Alt', 'CS', 'Choice', 
 
 %% ****************************  model specification  ****************************
 
-EstimOpt.ProjectName = 'demo'; % name of the project used for naming xls results files
+EstimOpt.ProjectName = 'demo'; % name of the project, used in the names of the .xlsx results files
+% EstimOpt.OutputDir = fullfile(pwd,'output'); % folder for the results files and the log of the screen output (default: a folder 'output' next to this script)
 
 DATA.Y = DATA.Choice; % exlpanained variable (choice indicator)
 
@@ -52,7 +53,7 @@ DATA.Xmea = [DATA.TIME]; %
 EstimOpt.NamesMea = {'DCE time (normalized)'};
 
 % DATA.Xmea_exp = [];
-% EstimOpt.NamesMea_exp = {''};
+% EstimOpt.NamesMeaExp = {''};
 
 % DATA.Xstr = [];
 % EstimOpt.NamesStr = {''};
@@ -98,10 +99,10 @@ EstimOpt.NP = length(INPUT.Y)/EstimOpt.NCT/EstimOpt.NAlt; % 789; % Number of res
 % OptimOpt.GradObj = 'off'; % 'off'
 % OptimOpt.FinDiffType = 'central'; % 'forward'
 % OptimOpt.Hessian = 'user-supplied'; % 'off'
-% EstimOpt.HessEstFix = 1; % 0 = use optimization Hessian, 1 = use jacobian-based (BHHH) Hessian, 2 - use high-precision jacobian-based (BHHH) Hessian 3 - use numerical Hessian
+% EstimOpt.HessEstFix = 1; % 0 = use optimization Hessian, 1 = use jacobian-based (BHHH) Hessian, 2 - use high-precision jacobian-based (BHHH) Hessian, 3 - use numerical Hessian, 4 - use analytical Hessian, 5 - use central differences of the analytical gradient (the header of each model says which of these it has)
 % EstimOpt.ApproxHess = 0;
 
-% Estimopt.RealMin = 1; % use in the case of numerical errors (possibly for a few iterations only)
+% EstimOpt.RealMin = 1; % use in the case of numerical errors (possibly for a few iterations only)
 
 
 %% ****************************     MNL     ****************************
