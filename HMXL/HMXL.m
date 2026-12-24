@@ -624,7 +624,7 @@ elseif length(EstimOpt.StrNorm) == 1
     EstimOpt.StrNorm = EstimOpt.StrNorm(ones(EstimOpt.NVarStr,1),1);
 end
 if any(EstimOpt.StrNorm > 0)
-    INPUT.Xstr(:,EstimOpt.StrNorm == 1) = (INPUT.Xstr(:,EstimOpt.StrNorm == 1) - mean(INPUT.Xstr))./std(INPUT.Xstr);
+    INPUT.Xstr(:,EstimOpt.StrNorm == 1) = (INPUT.Xstr(:,EstimOpt.StrNorm == 1) - mean(INPUT.Xstr(:,EstimOpt.StrNorm == 1),1))./std(INPUT.Xstr(:,EstimOpt.StrNorm == 1),0,1);
 end
 
 % Measurement variables are respondent-level. Collapse the long
@@ -683,7 +683,7 @@ if EstimOpt.NVarMeaExp > 0
         EstimOpt.MeaExpNorm = EstimOpt.MeaExpNorm(ones(EstimOpt.NVarMeaExp,1),1);
     end
     if any(EstimOpt.MeaExpNorm > 0)
-        INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1) = (INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1) - mean(INPUT.Xmea_exp))./std(INPUT.Xmea_exp);
+        INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1) = (INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1) - mean(INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1),1))./std(INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1),0,1);
     end
 end
 

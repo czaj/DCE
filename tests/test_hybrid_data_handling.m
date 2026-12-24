@@ -15,10 +15,14 @@ function test_hybrid_data_handling(parts)
 % 'weights'     With weights (INPUT.W) that log-likelihood is weighted like the
 %               log-likelihood of the model and of the constants-only MNL it is added
 %               to. Before the fix it ignored the weights.
+% 'norm'        EstimOpt.StrNorm and EstimOpt.MeaExpNorm with ones and zeros
+%               standardise the marked covariates and leave the others as they are.
+%               Before the fix HMXL stopped with a size mismatch (HMNL and MIMIC
+%               were right).
 %
 %   test_hybrid_data_handling          all parts
 %   test_hybrid_data_handling('null')  one part (or a cell array of parts)
-if nargin < 1 || isempty(parts), parts = {'categories','null','weights'}; end
+if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 models = {'MIMIC','HMNL','HMXL'};
@@ -68,6 +72,19 @@ if ismember('weights',parts)
     end
 end
 
+if ismember('norm',parts)
+    for m = models
+        F = hybrid_public_fixture(m{1},'Q',2);
+        r = run(F,1,'StrNorm',[1 0],'MeaExpNorm',[0 1]);
+        x = F.raw.Xstr; z = F.raw.Xexp;
+        expectedX = [(x(:,1)-mean(x(:,1)))/std(x(:,1)),x(:,2)];
+        expectedZ = [z(:,1),(z(:,2)-mean(z(:,2)))/std(z(:,2))];
+        assert(max(abs(r.INPUT.Xstr-expectedX),[],'all') < 1e-12,'%s: StrNorm = [1 0] did not standardise the first structural covariate only.',m{1});
+        assert(max(abs(r.INPUT.Xmea_exp-expectedZ),[],'all') < 1e-12,'%s: MeaExpNorm = [0 1] did not standardise the second measurement covariate only.',m{1});
+        assert(r.exitf ~= -999 && isfinite(r.LL),'%s: no finite likelihood.',m{1});
+        fprintf('HYBRID_PARTIAL_NORMALISATION_PASS %s LL %.6f\n',m{1},r.LL);
+    end
+end
 end
 
 function r = run(F,iterations,varargin)
