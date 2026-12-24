@@ -230,7 +230,7 @@ if ~exist('b0','var')
     end
     % [attribute parameters; mean shifters; profile; scale]
     b0 = [regress(INPUT.Y,INPUT.Xa); zeros(EstimOpt.NVarA*EstimOpt.NVarM,1); ...
-          0.5*ones(EstimOpt.NVarP,1); zeros(EstimOpt.NVarP*EstimOpt.NVarU,1); 0];
+          repmat([0.5; zeros(EstimOpt.NVarU,1)],EstimOpt.NVarP,1); 0]; % per profile parameter: constant, then its covariates
     
 %     % Maybe add a transformation for alpha or gamma profile
 %     if EstimOpt.Profile == 1 % alpha profile (alpha = 1 - exp(-alpha))
