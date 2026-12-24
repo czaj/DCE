@@ -7,7 +7,11 @@ function test_lc_options(parts)
 % 'bactive'  EstimOpt.BActive together with EstimOpt.BActiveClass: the parameter that was to
 %          be held at its starting value was estimated, and reported without a standard
 %          error. It stays at its starting value; the likelihood equals a direct computation.
-if nargin < 1, parts = {'start','bactive'}; end
+% 'constvaractive'  EstimOpt.ConstVarActive = 1 (fmincon with equality constraints): LC stopped
+%          before the estimation (the fmincon options have no HessUpdate property), and the
+%          constraints held the parameters with BActive = 0 at zero instead of their starting
+%          values. The result equals the one of fminunc with the same BActive.
+if nargin < 1, parts = {'start','bactive','constvaractive'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -44,6 +48,20 @@ assert(all(isfinite(r.std(2:end))) && r.stats(9) == numel(b)-2,'LC, BActive with
 fprintf('LC_BACTIVE_BACTIVECLASS_PASS LL %.6f (%.6f without BActive)\n',r.LL,free.LL);
 end
 
+%% Equality constraints (fmincon)
+function part_constvaractive()
+[I,E,b] = choices(0); b(1) = .8; active = ones(1,numel(b)); active(1) = 0;
+[J,R,F,O] = prepare(I,E); F.BActive = active;
+held = estimate(b,J,R,F,O,[]);
+E.ConstVarActive = 1; [J,R1,F,O] = prepare(I,E); R1.MNL = R.MNL; F.BActive = active;
+assert(isa(O,'optim.options.Fmincon'),'DataCleanDCE should return fmincon options for ConstVarActive = 1.');
+r = estimate(b,J,R1,F,O,[]);
+assert(abs(r.bhat(1)-b(1)) < 1e-8 && isnan(r.std(1)),'LC, ConstVarActive = 1: the held parameter is %.6f, its starting value %.6f.',r.bhat(1),b(1));
+assert(abs(r.LL-held.LL) < 1e-4 && max(abs(r.bhat-held.bhat)) < 1e-2,'LC, ConstVarActive = 1: LL %.6f, with fminunc and the same BActive %.6f; estimates differ by %.2g.',r.LL,held.LL,max(abs(r.bhat-held.bhat)));
+assert(all(isfinite(r.std(2:end))) && r.stats(9) == numel(b)-1,'LC, ConstVarActive = 1: standard errors of the free parameters or the number of parameters.');
+fprintf('LC_CONSTVARACTIVE_PASS LL %.6f, held parameter %.6f\n',r.LL,r.bhat(1));
+end
+
 %% Helpers
 function [I,E,b] = choices(S)
 % Synthetic choices of two latent classes with three attributes and S respondent-specific
@@ -67,7 +85,7 @@ function [I,R,E,O] = prepare(I,E)
 E.Display = 0; E.SaveTxtOutput = 0; E.OutputDir = tempdir; E.ProjectName = 'test_lc_options'; %#ok<STRNU>
 [~,I,R,E,O] = evalc('DataCleanDCE(I,E)');
 O.Display = 'off'; E.HessEstFix = 1; E.RobustStd = 0;
-[~,R.MNL] = evalc('MNL(I,R,E,O)');
+if E.ConstVarActive == 0, [~,R.MNL] = evalc('MNL(I,R,E,O)'); end % with constraints MNL would ask for its own BActive
 end
 
 function [r,text] = estimate(b,I,R,E,O,maxIter) %#ok<INUSL>
