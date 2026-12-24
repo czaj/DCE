@@ -249,7 +249,7 @@ else
                 F = XXa_n(YYy_n,:) - reshape(X_hat,[NCT,NVarA,NRep]);  %NCT x NVarA x NRep
                 sumFsqueezed = reshape(sum(F,1),[NVarA,NRep]);  %NVarA x NRep
             else
-                sumFsqueezed = reshape(XXa_n(YYy_n,:)-squeeze(X_hat),[NCT,NVarA,NRep]); %NVarA x NRep
+                sumFsqueezed = XXa_n(YYy_n,:)' - reshape(X_hat,[NVarA,NRep]); %NVarA x NRep
             end
             b_mtx_grad_n = b_mtx_grad(:,:,n);
             if Gamma0 == 0 && sum(Dist == 1) > 0

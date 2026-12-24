@@ -9,7 +9,9 @@ function test_gmxl_options(parts)
 %          Draws = 1 and 2 and, with FullCov = 1, through its loadings on the other
 %          coefficients, which stayed at their starting values and entered the
 %          reported standard deviations.
-if nargin < 1, parts = {'scale','constant'}; end
+% 'onetask' One choice task per respondent stopped the analytical gradient
+%          ("Arrays have incompatible sizes").
+if nargin < 1, parts = {'scale','constant','onetask'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -48,7 +50,30 @@ for v = {{0,[-1 0 0],6},{0,[-1 0 0],1},{0,[0 -1 0],2},{1,[-1 0 0],6},{1,[0 -1 0]
 end
 end
 
+%% One choice task per respondent
+function part_onetask()
+[I,R,E,O,b] = choices(struct('T',1));
+for full = 0:1
+    E.FullCov = full; x = b;
+    if full, L = diag(b(4:6))+[0 0 0;.3 0 0;-.2 .25 0]; x = [b(1:3);L(tril(true(3)));b(7)]; end
+    r = estimate(x,I,R,E,O,0); err = standardNormals(E,4);
+    LL = -sum(direct(I,E,x,err)); g = differences(I,E,x,err);
+    gap = max(abs(r.g(:)-g))/max(abs(g));
+    assert(abs(r.LL-LL) < 1e-9*abs(LL) && gap < 1e-6,'GMXL, one choice task, FullCov %d: LL %.10f, direct %.10f, gradient differs by %.2g.',full,r.LL,LL,gap);
+    fprintf('GMXL_ONE_TASK_PASS FullCov %d: LL %.6f, gradient difference %.1e\n',full,LL,gap);
+end
+end
+
 %% Common
+function g = differences(I,E,b,err)
+% Gradient of minus the log-likelihood by central differences of direct().
+g = zeros(numel(b),1);
+for k = 1:numel(b)
+    h = zeros(size(b)); h(k) = 1e-5*max(1,abs(b(k)));
+    g(k) = (sum(I.W.*direct(I,E,b+h,err))-sum(I.W.*direct(I,E,b-h,err)))/(2*h(k));
+end
+end
+
 function f = direct(I,E,b,err)
 % Minus log simulated probability of each respondent's choices (N x 1).
 %   sigma = exp(tau*exp(Xt*bt)*e0)/(its mean over respondents, draw by draw), e0 the last column of err
