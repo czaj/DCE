@@ -541,6 +541,13 @@ elseif EstimOpt.Draws == 2 % LHS
     err_mtx = lhsnorm(zeros((1+EstimOpt.NVarA)*EstimOpt.NP,1),diag(ones((1+EstimOpt.NVarA)*EstimOpt.NP,1)),EstimOpt.NRep);
     err_mtx = reshape(err_mtx,[EstimOpt.NRep*EstimOpt.NP,1+EstimOpt.NVarA]);
 elseif EstimOpt.Draws >= 3 % Quasi random draws
+    if EstimOpt.Draws == 5 && strcmp(EstimOpt.SobolLayout,'respondent')
+        % The unscrambled Sobol rule gives every respondent the same draws in
+        % the 'respondent' layout. The scale term is normalised over the
+        % respondents draw by draw, so it would be 1 for everybody.
+        cprintf(rgb('DarkOrange'),'WARNING: Setting EstimOpt.SobolLayout to ''global'' - with Draws = 5 the layout ''respondent'' gives all respondents the same draws, which leaves GMXL without scale heterogeneity \n')
+        EstimOpt.SobolLayout = 'global';
+    end
     fprintf('QMC draws (type %d; skip = %g; leap = %g)\n',EstimOpt.Draws,EstimOpt.HaltonSkip,EstimOpt.HaltonLeap);
     err_mtx = dceQuasiDraws(EstimOpt,1+EstimOpt.NVarA);
 

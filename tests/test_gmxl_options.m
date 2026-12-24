@@ -38,12 +38,17 @@ function part_scale()
 [I,R,E,O,b] = choices(struct);
 E.Drawskeep = 1;
 for d = 1:7
-    E.Draws = d; r = estimate(b,I,R,E,O,0);
+    E.Draws = d; [r,text] = estimate(b,I,R,E,O,0);
     s = r.err(:,end); % robust to the single point at zero of the unscrambled rules
     assert(abs(mean(s < 0)-.5) < .1 && abs(iqr(s)-1.349) < .25,'GMXL, Draws %d: the draws of the scale term are not standard normal (share below zero %.2f, interquartile range %.2f).',d,mean(s < 0),iqr(s));
-    LL = -sum(direct(I,E,b,standardNormals(E,4)));
+    LL = -sum(direct(I,E,b,standardNormals(r.EstimOpt,4)));
     assert(abs(r.LL-LL) < 1e-9*abs(LL),'GMXL, Draws %d: LL %.10f, direct %.10f.',d,r.LL,LL);
-    fprintf('GMXL_SCALE_DRAWS_PASS Draws %d: LL %.6f, interquartile range of the scale draws %.3f\n',d,LL,iqr(s));
+    % the scale of a respondent is relative to the mean over the respondents, draw by draw:
+    % with the same draws for everybody (Draws = 5 in the layout 'respondent') it would be 1
+    same = max(abs(std(reshape(s,E.NRep,E.NP),0,2))) == 0;
+    assert(~same && abs(r.g(7)) > 1e-8 && (d ~= 5 || (strcmp(r.EstimOpt.SobolLayout,'global') && contains(text,'SobolLayout'))), ...
+        'GMXL, Draws %d: all respondents have the same draws of the scale term, so there is no scale heterogeneity (gradient of tau %.2g).',d,r.g(7));
+    fprintf('GMXL_SCALE_DRAWS_PASS Draws %d: LL %.6f, interquartile range of the scale draws %.3f, gradient of tau %.3f\n',d,LL,iqr(s),r.g(7));
 end
 end
 
