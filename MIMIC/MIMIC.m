@@ -283,7 +283,7 @@ for i = 1:size(EstimOpt.MeaMatrix,2)
         cprintf(rgb('DarkOrange'),'WARNING: There are over 10 levels for measurement variable %d \\n',i)
     end
     if EstimOpt.MeaSpecMatrix(i) == 1 % MNL
-        idxMNLtmp = INPUT.MissingInd == 0 & (EstimOpt.MissingIndMea(:,i) == 0) & isfinite(INPUT.Xmea(:,i));
+        idxMNLtmp = (EstimOpt.MissingIndMea(:,i) == 0) & isfinite(INPUT.Xmea(:,i)); % all rows: the first row of a respondent is used below, also when its choice task is missing
         [~, ~, indAval] = unique(INPUT.Xmea(idxMNLtmp,i));
         INPUT.Xmea(idxMNLtmp,i) = indAval; % make unique values positive (avoid problems with dummyvar)
         INPUT.Xmea(~idxMNLtmp & EstimOpt.MissingIndMea(:,i) == 1,i) = NaN;

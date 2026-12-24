@@ -364,7 +364,7 @@ for i = 1:size(EstimOpt.MeaMatrix,2)
         if EstimOpt.MeaSpecMatrix(i) == 1 % MNL
             % Make observed unique values positive (avoid problems with dummyvar),
             % but leave missing measurement rows as NaN.
-            idxMNLtmp = INPUT.MissingInd == 0 & (EstimOpt.MissingIndMea(:,i) == 0) & isfinite(INPUT.Xmea(:,i));
+            idxMNLtmp = (EstimOpt.MissingIndMea(:,i) == 0) & isfinite(INPUT.Xmea(:,i)); % all rows: the first row of a respondent is used below, also when its choice task is missing
             [~, ~, indAval] = unique(INPUT.Xmea(idxMNLtmp,i));
             INPUT.Xmea(idxMNLtmp,i) = indAval;
             INPUT.Xmea(~idxMNLtmp & EstimOpt.MissingIndMea(:,i) == 1,i) = NaN;
@@ -639,7 +639,7 @@ EstimOpt.MissingIndMea = reshape(squeeze(any(MissingIndMea_tmp,1)),[EstimOpt.NP,
 
 INPUT.Xmea = INPUT.Xmea(1:NRowsPerP_tmp:end,:);
 INPUT.Xmea(EstimOpt.MissingIndMea == 1) = NaN;
-EstimOpt.MissingInd_tmp = INPUT.MissingInd(1:NRowsPerP_tmp:end,:);
+EstimOpt.MissingInd_tmp = all(reshape(INPUT.MissingInd,[NRowsPerP_tmp,EstimOpt.NP]) ~= 0,1)'; % respondents without any choice row (the first row alone can belong to a missing task)
 clear NMea_tmp NRowsPerP_tmp MissingIndMea_tmp;
 
 legacyHybrid = (isfield(EstimOpt,'HybridBlockSize') && isequal(EstimOpt.HybridBlockSize,0)) || ...
