@@ -6,7 +6,7 @@ MATLAB package for models of discrete choice experiments (MNL, MXL, GMXL, LC, LC
 
 - `MNL/`, `MXL/`, `GMXL/`, `LC/`, `LCMXL/`, `LML/`, `GWMNL/`, `MIMIC/`, `HMNL/`, `HMXL/`, `HLC/`, `MDCEV/`, `MMDCEV/`: one model per folder. `<MODEL>.m` is the entry function (options, starting values, optimizer, standard errors, output); the comment at its top documents the options of the model. `LL_<model>.m` is the likelihood with its gradient, `LL_<model>_MATlike.m` the objective given to the optimizer.
 - `Hybrid/`: code shared by HMNL, HMXL, MIMIC and HLC, with `README.md`, `ESTIMATION.md`, `VALIDATION.md`. `VCE/`: code shared by MDCEV and MMDCEV, with `README.md`, `VALIDATION.md`.
-- `DCE_demo/`: demo scripts and data. `tests/`: `test_*.m`, `run_all_tests.m`, fixtures (`hybrid_fixture.m`, `vce_fixture.m`, `mxl_memory_case.m`), benchmarks (`bench_*.m`).
+- `DCE_demo/`: demo scripts and data. `tests/`: `test_*.m`, `run_DCE_tests.m`, fixtures (`hybrid_fixture.m`, `vce_fixture.m`, `mxl_memory_case.m`), benchmarks (`bench_*.m`).
 - `README.md`, `DRAWS.md` (simulation draws and how to read the diagnostics), `CHANGELOG.md`, `CITATION.cff`.
 - Dependency: the Tools library, <https://github.com/czaj/Tools> (`DataCleanDCE`, `genOutput`, `writeResultsXlsx`, `dceQuasiDraws`, `hessianDiagnostics`, `simDiagnostics` and others). DCE and Tools change together: use versions of the same date. Requirements are in the README.
 
@@ -51,7 +51,7 @@ Report with each model: the number and type of draws (`NRep`, `Draws`, `Seed1`),
 - Significance stars: `***` p<0.01, `**` p<0.05, `*` p<0.10. Report estimates that are not significant as well.
 - Do not change defaults, option names, the order of parameters in `bhat`, the layout of the printed table and of the results file, or file names without the owner's decision: users' scripts and stored results depend on them. Propose such changes instead.
 - Every change of behaviour gets an entry at the top of `CHANGELOG.md` ("Unreleased"): what changed, since when it was wrong (commit and date), which earlier results must be re-estimated, how it was checked.
-- A fix comes with a test in `tests/` that fails on the old code; add it to the list in `tests/run_all_tests.m`. Compare the results of unaffected settings before and after (they should be identical).
+- A fix comes with a test in `tests/` that fails on the old code; add it to the list in `tests/run_DCE_tests.m`. Compare the results of unaffected settings before and after (they should be identical).
 - Keep changes minimal and in the style of the file; no reformatting or renaming. The files are UTF-8 and several headers contain non-ASCII characters (bullets, dashes): keep the encoding. The header comment of an entry function is the documentation of its options: when an option changes, change the header and the README table too.
 - Commit messages: `<Part>: <what changed>`, then what was wrong, since when, who is affected and how it was checked.
 
@@ -65,7 +65,7 @@ Report with each model: the number and type of draws (`NRep`, `Draws`, `Seed1`),
 ## Tests
 
 ```
-matlab -batch "addpath('C:\path\to\DCE\tests'); run_all_tests"
+matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"
 ```
 
-runs the fast tests (four to ten minutes), prints `PASS`/`FAIL` for each and ends with exit code 1 when one fails. `run_all_tests('all')` adds the slow tests, `run_all_tests('mxl')` selects by name, `run_all_tests('list')` shows all tests, including those that need a GPU, an earlier version of the code or saved results and are not run from there. Tools must be on the path or in a folder `Tools` next to `DCE`. Run the tests that cover the code you changed before you commit.
+runs the fast tests (four to ten minutes), prints `PASS`/`FAIL` for each and ends with exit code 1 when one fails. `run_DCE_tests('all')` adds the slow tests, `run_DCE_tests('mxl')` selects by name, `run_DCE_tests('list')` shows all tests, including those that need a GPU, an earlier version of the code or saved results and are not run from there. Tools must be on the path or in a folder `Tools` next to `DCE`. Run the tests that cover the code you changed before you commit.

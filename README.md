@@ -189,7 +189,7 @@ Results saved to: C:\full\path\output\MNL_results_demo.xlsx
 Screen output saved to: C:\full\path\output\myscript_20261224_141500.txt
 ```
 
-(in the MATLAB desktop the paths are links that open the files), and the same paths are returned in `Results.OutputFile` and `Results.OutputLog`.
+(in the MATLAB desktop the paths are links that open the files), and the same paths are returned in `Results.OutputFile` and `Results.OutputLog`. The two lines and the two fields need Tools of 24 December 2026 or later; with an older Tools the estimators work as before, without them.
 
 ## Running in batch mode and with AI agents
 
@@ -214,13 +214,13 @@ MATLAB ends with exit code 0 when the script finished and with a non-zero code w
 
 ```matlab
 addpath('C:\path\to\DCE\tests');   % Tools must be on the path, or in a folder Tools next to DCE
-run_all_tests                      % the fast tests
-run_all_tests('all')               % the fast and the slow tests
-run_all_tests('list')              % every test with its group
-run_all_tests('mxl')               % the tests with 'mxl' in the name
+run_DCE_tests                      % the fast tests
+run_DCE_tests('all')               % the fast and the slow tests
+run_DCE_tests('list')              % every test with its group
+run_DCE_tests('mxl')               % the tests with 'mxl' in the name
 ```
 
-or `matlab -batch "addpath('C:\path\to\DCE\tests'); run_all_tests"`, which ends with exit code 1 when a test fails. Each test prints `PASS` or `FAIL` with its time, and a summary follows. The fast tests (19) take four to ten minutes together on three threads, depending on what else the computer is doing, the slow ones (5) from two minutes to more than a quarter of an hour each. Twelve more tests compare with earlier versions of the code, need a GPU or need saved results that are not in the repository; `run_all_tests('list')` names them with the reason, and their headers and the validation notes say how to run them. The tests check numerical paths and options on small synthetic data and on the demo data, not the statistical adequacy of a model.
+or `matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"`, which ends with exit code 1 when a test fails. Each test prints `PASS` or `FAIL` with its time, and a summary follows. The fast tests (19) take four to ten minutes together on three threads, depending on what else the computer is doing, the slow ones (5) from two minutes to more than a quarter of an hour each. Twelve more tests compare with earlier versions of the code, need a GPU or need saved results that are not in the repository; `run_DCE_tests('list')` names them with the reason, and their headers and the validation notes say how to run them. The tests check numerical paths and options on small synthetic data and on the demo data, not the statistical adequacy of a model.
 
 ## More documentation
 

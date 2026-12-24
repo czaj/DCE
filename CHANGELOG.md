@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- **Every estimator reports the files it wrote.** Unless `Display = 0`, the last
+  lines of the screen output are `Results saved to: <full path of the .xlsx>` and
+  `Screen output saved to: <full path of the log>`, and the same paths are returned
+  in `Results.OutputFile` and `Results.OutputLog` (in `Results.IS` for the
+  importance-sampling refit of MXL). File names and the rest of the output are
+  unchanged. See "What an estimation produces" in the README; tested in
+  `tests/test_output_fields.m`. The lines and the fields need Tools of 24 December 2026
+  or later; with an older Tools the estimators work as before, without them.
+- Tools: a script started with `matlab -batch "run('script.m')"` is recognised as
+  the calling script. Before, MATLAB's own `run.m` was taken for it: without
+  `OutputDir`, `DataCleanDCE` stopped with "Access is denied" (it tried to create
+  `output` inside the MATLAB installation); with `OutputDir` the log was named
+  `run_<time>.txt` and the `Script` sheet held `run.m`.
+- Tools: an output folder that cannot be created or written to, or a log that
+  cannot be started, no longer stops an estimation (before, the model function
+  stopped after the estimation and the results were lost); a warning says where
+  the output goes instead. A relative `OutputDir` with the name of a folder on
+  the MATLAB path works.
+- Tools: logs are no longer lost. A log started in the same second as another
+  one (several `DataCleanDCE` calls in a loop) is continued instead of deleted;
+  options returned by `DataCleanDCE` and used again after `diary off` start a
+  new log instead of deleting the earlier one (or your own diary); two sessions
+  that start the same script at the same moment get separate logs and, with
+  `xlsOverwrite = 0`, separate workbooks. With `SaveTxtOutput = 0` the `Log`
+  sheet is no longer filled from another text file of the output folder.
 - **MNL with covariates of scale (`Xs`): the analytical gradient of their
   parameters, used by default, is corrected in three cases.** (1) The linear scale,
   `SCEXP = 0`: the gradient had an extra factor, the scale of the choice task,
@@ -63,9 +88,9 @@
   requirements, installation, a minimal example on the demo data, the main
   options, what an estimation returns and writes (results file, log), batch
   runs. `AGENTS.md` (and `CLAUDE.md`) has the rules for AI coding agents.
-  `tests/run_all_tests.m` runs the self-contained tests in one session, prints
-  PASS or FAIL for each and ends with an error when one fails (`run_all_tests`,
-  `run_all_tests('all')`, `run_all_tests('list')`). It keeps MATLAB from
+  `tests/run_DCE_tests.m` runs the self-contained tests in one session, prints
+  PASS or FAIL for each and ends with an error when one fails (`run_DCE_tests`,
+  `run_DCE_tests('all')`, `run_DCE_tests('list')`). It keeps MATLAB from
   starting a parallel pool during the run: in one session `test_sobol_draws`,
   `test_hybrid_estimators`, `test_vce_estimators` and `test_hybrid_memory`
   failed after any test whose `parfor` had started one.

@@ -1,19 +1,19 @@
-function results = run_all_tests(selection,outDir)
-%RUN_ALL_TESTS  Run the self-contained tests of the DCE package, report pass/fail.
+function results = run_DCE_tests(selection,outDir)
+%RUN_DCE_TESTS  Run the self-contained tests of the DCE package, report pass/fail.
 %
-%   run_all_tests              the fast tests (CPU only, no extra data)
-%   run_all_tests('all')       the fast and the slow tests
-%   run_all_tests('slow')      the slow tests only
-%   run_all_tests('list')      list every test with its group; run nothing
-%   run_all_tests('mxl')       fast and slow tests whose name contains 'mxl'
-%   run_all_tests({'test_mnl_weights','test_vce_routing'})   exactly these tests
-%   run_all_tests(selection,outDir)   folder for the files the tests write
+%   run_DCE_tests              the fast tests (CPU only, no extra data)
+%   run_DCE_tests('all')       the fast and the slow tests
+%   run_DCE_tests('slow')      the slow tests only
+%   run_DCE_tests('list')      list every test with its group; run nothing
+%   run_DCE_tests('mxl')       fast and slow tests whose name contains 'mxl'
+%   run_DCE_tests({'test_mnl_weights','test_vce_routing'})   exactly these tests
+%   run_DCE_tests(selection,outDir)   folder for the files the tests write
 %                              (default: a new folder below tempdir)
-%   results = run_all_tests(...)      struct array with the fields name, group,
+%   results = run_DCE_tests(...)      struct array with the fields name, group,
 %                              passed, seconds and message
 %
 %   From the command line (exit code 0: all passed, 1: at least one failed):
-%       matlab -batch "addpath('C:\path\to\DCE\tests'); run_all_tests"
+%       matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"
 %
 %   Each test prints a line "PASS <name>" or "FAIL <name>" with its run time; a
 %   summary follows. Called without an output argument, the function ends with
@@ -34,7 +34,7 @@ function results = run_all_tests(selection,outDir)
 %
 %   Groups (see the list in the code below):
 %     fast      self-contained, each takes at most about a minute on a desktop CPU
-%               (19 tests, four to ten minutes together on three threads)
+%               (four to ten minutes together on three threads)
 %     slow      self-contained, from two minutes to more than a quarter of an
 %               hour each (5 tests)
 %     external  need something that is not in the repository (a GPU, the code
@@ -56,6 +56,7 @@ tests = { ...
     'test_mxl_nonfinite_points',    'fast', @(d) test_mxl_nonfinite_points(d); ...
     'test_mxl_spike',               'slow', @(d) test_mxl_spike(d); ...
     'test_nonfinite_points',        'fast', @(d) test_nonfinite_points(); ...
+    'test_output_fields',           'fast', @(d) test_output_fields(d); ...
     'test_draws_hessian_options',   'slow', @(d) test_draws_hessian_options(); ...
     'test_hessian_diagnostics',     'slow', @(d) test_hessian_diagnostics(d); ...
     'test_sim_diagnostics',         'slow', @(d) test_sim_diagnostics(d); ...
@@ -104,17 +105,17 @@ if ischar(selection) || isstring(selection)
         otherwise
             chosen = runnable & contains(lower(names),lower(selection));
             if ~any(chosen)
-                error('DCE:tests:UnknownTest','No test that can be run here has a name containing ''%s''. See run_all_tests(''list'').',selection);
+                error('DCE:tests:UnknownTest','No test that can be run here has a name containing ''%s''. See run_DCE_tests(''list'').',selection);
             end
     end
 else
     selection = cellstr(selection);
     [known,where] = ismember(selection,names);
     if ~all(known)
-        error('DCE:tests:UnknownTest','Unknown test(s): %s. See run_all_tests(''list'').',strjoin(selection(~known),', '));
+        error('DCE:tests:UnknownTest','Unknown test(s): %s. See run_DCE_tests(''list'').',strjoin(selection(~known),', '));
     end
     if ~all(runnable(where))
-        error('DCE:tests:ExternalTest','These tests need arguments and cannot be run from here: %s. See run_all_tests(''list'').',strjoin(selection(~runnable(where)),', '));
+        error('DCE:tests:ExternalTest','These tests need arguments and cannot be run from here: %s. See run_DCE_tests(''list'').',strjoin(selection(~runnable(where)),', '));
     end
     chosen = false(size(names)); chosen(where) = true;
 end
