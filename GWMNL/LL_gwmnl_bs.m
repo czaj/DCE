@@ -1,4 +1,5 @@
-function [P,J, logprobs] = LL_gwmnl_bs(y,Xa,EstimOpt,B)
+function [P,J, logprobs,D] = LL_gwmnl_bs(y,Xa,EstimOpt,B)
+% D: derivatives of utility with respect to the parameters (in preference space the attributes)
 
 % save tmp_MNL_like
 % return
@@ -33,6 +34,7 @@ if EstimOpt.WTP_space == 0
     XXa = reshape(Xa, EstimOpt.NAlt, N, EstimOpt.NVarA);
     Xhat = reshape(sum(PX(:,:,ones(EstimOpt.NVarA,1)).*XXa,1),[N,EstimOpt.NVarA]); % N x NVarA, also with one attribute
     J = Xa(y == 1, :) - Xhat;% N x NVarA
+    D = Xa;
 else
     alphaX = Xa(:, 1:(EstimOpt.NVarA - EstimOpt.WTP_space)).*(B(EstimOpt.WTP_matrix,ones(EstimOpt.NAlt*N,1))');
     alphaXX = reshape(alphaX, EstimOpt.NAlt, N, EstimOpt.NVarA - EstimOpt.WTP_space);
@@ -54,6 +56,7 @@ else
         g2 = pX(y == 1, :) - Xhat2;
     end
     J =[g1,g2];
+    D = [alphaX,pX];
 end
     
 

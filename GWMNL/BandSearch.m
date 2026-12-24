@@ -60,7 +60,12 @@ for n = 1:NoReg
         EstimOpt.b0 = bhat;
     end
     
-    [LL,J, probs] = LL_gwmnl_bs(Y,Xa,EstimOpt,bhat);
+    [LL,J, probs, D] = LL_gwmnl_bs(Y,Xa,EstimOpt,bhat);
+    if EstimOpt.WTP_space > 0 % in WTP-space the derivatives of utility with respect to the parameters take the place of the attributes
+        Xtmp = reshape(D, EstimOpt.NAlt, EstimOpt.NCT*EstimOpt.NP, EstimOpt.NVarA);
+        Xstar = Xtmp(2:end,:,:)- Xtmp(ones(EstimOpt.NAlt-1,1),:,:);
+        Xstar = reshape(Xstar, (EstimOpt.NAlt-1)*EstimOpt.NCT*EstimOpt.NP, EstimOpt.NVarA);
+    end
     LL = reshape(LL, EstimOpt.NAlt, EstimOpt.NCT*EstimOpt.NP);
     LL = LL(2:end,:);
     Weights_n = reshape(Weights_n(:, ones(EstimOpt.NCT*(EstimOpt.NAlt-1),1))',EstimOpt.NCT*(EstimOpt.NAlt-1)*EstimOpt.NP,1) ;

@@ -14,9 +14,14 @@ function test_gwmnl(parts)
 % 'options' Cases that stopped the model: one attribute, WTP-space with one non-monetary
 %           attribute, the options of fmincon (EstimOpt.ConstVarActive = 1). With
 %           additional weights (INPUT.Crds2) the bootstrap estimated the local model of
-%           another respondent of the same place. Missing data and BandType 2 or 3 with
-%           Crds2 are errors with an identifier; INPUT.W is reported as not used.
-if nargin < 1, parts = {'local','pattern','search','options'}; end
+%           another respondent of the same place. Missing choice tasks and BandType 2 or 3
+%           with Crds2 are errors with an identifier; INPUT.W is reported as not used.
+% 'wtp'     WTP-space is the same model with other parameters: the standard errors are those
+%           of the delta method and AIC, effective number of parameters and bandwidth are
+%           those of preference space. With HessEstFix = 1 the information matrix of
+%           preference space stood for that of WTP-space (standard errors off by a factor
+%           of up to two), with HessEstFix = 0 the AIC was wrong.
+if nargin < 1, parts = {'local','pattern','search','options','wtp'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -98,18 +103,37 @@ assert(contains(text,'INPUT.W') && max(abs(r.bhat-s.bhat),[],'all') < 1e-4,'GWMN
 fprintf('GWMNL_OPTIONS_PASS missing data refused; INPUT.W reported as not used\n');
 end
 
-%% Common
-function [b,H,S] = wmnl(I,E,w,b)
-% Weighted MNL by Newton-Raphson: maximises sum_n w(n)*logL_n(b). H is the Hessian of minus
-% that sum at the maximum, S the N x K scores of the respondents (not weighted).
-A = E.NAlt; T = E.NCT; N = E.NP; K = size(I.Xa,2); X = permute(reshape(I.Xa,A,T*N,K),[1 3 2]); y = reshape(I.Y,A,T*N); wt = kron(w(:),ones(T,1));
-for it = 1:50
-    g = zeros(K,1); H = zeros(K); s = zeros(T*N,K);
-    for t = 1:T*N
-        x = X(:,:,t); p = exp(x*b); p = p/sum(p); s(t,:) = (x'*(y(:,t)-p))';
-        g = g+wt(t)*s(t,:)'; H = H+wt(t)*(x'*(diag(p)-p*p')*x);
+%% WTP-space
+function part_wtp()
+[I,R,E,O] = choices(struct); E.BandVal = .25; O.OptimalityTolerance = 1e-9; O.StepTolerance = 1e-9; O.FunctionTolerance = 1e-11;
+for v = {{1,1},{1,0},{0,1}} % HessEstFix, Clustered
+    [E.HessEstFix,E.Clustered] = v{1}{:}; E.WTP_space = 0; p = estimate(I,R,E,O); E.WTP_space = 1; r = estimate(I,R,E,O); gap = 0;
+    for n = 1:5:E.NP
+        b = p.bhat(:,n); J = [1/b(3) 0 -b(1)/b(3)^2;0 1/b(3) -b(2)/b(3)^2;0 0 1]; % derivatives of [b1/b3;b2/b3;b3]
+        gap = max(gap,max(abs(r.std(:,n)./sqrt(diag(J*p.ihess(:,:,n)*J'))-1)));
     end
-    if max(abs(H\g)) < 1e-11, break, end
+    assert(max(abs(r.bhat-[p.bhat(1:2,:)./p.bhat(3,:);p.bhat(3,:)]),[],'all') < 1e-5 && gap < 1e-3,'GWMNL in WTP-space, HessEstFix %d, Clustered %d: standard errors differ by %.2g from the delta method.',E.HessEstFix,E.Clustered,gap);
+    assert(abs(r.AIC-p.AIC) < 1e-6 && max(abs(r.Htrace-p.Htrace)) < 1e-4,'GWMNL in WTP-space, HessEstFix %d, Clustered %d: AIC %.6f, in preference space %.6f.',E.HessEstFix,E.Clustered,r.AIC,p.AIC);
+    F = r.EstimOpt; F.b0 = r.bhat(:,1); criterion = BandSearch(I.Y,I.Xa,I.Crds,r.Crds,r.CrdsMat,r.NoReg,F,r.OptimOpt,E.BandVal); % what BandSearch = 1 minimises
+    assert(abs(criterion-p.AIC) < 1e-5,'GWMNL in WTP-space, HessEstFix %d, Clustered %d: criterion of the bandwidth search %.6f, AIC %.6f.',E.HessEstFix,E.Clustered,criterion,p.AIC);
+    fprintf('GWMNL_WTP_PASS HessEstFix %d, Clustered %d: standard errors within %.1e of the delta method, AIC %.6f in both spaces\n',E.HessEstFix,E.Clustered,gap,r.AIC);
+end
+end
+
+%% Common
+function [b,H,S,LL] = wmnl(I,E,w,b,maxIter)
+% Weighted MNL by Newton-Raphson: maximises sum_n w(n)*logL_n(b). H is the Hessian of minus
+% that sum at the maximum, S the N x K scores of the respondents (not weighted), LL the sum.
+% Alternatives with NaN in Y are not available. maxIter = 0: H, S and LL at the given b.
+if nargin < 5, maxIter = 50; end
+A = E.NAlt; T = E.NCT; N = E.NP; K = size(I.Xa,2); X = permute(reshape(I.Xa,A,T*N,K),[1 3 2]); y = reshape(I.Y,A,T*N); wt = kron(w(:),ones(T,1));
+for it = 0:maxIter
+    g = zeros(K,1); H = zeros(K); s = zeros(T*N,K); LL = 0;
+    for t = 1:T*N
+        ok = ~isnan(y(:,t)); x = X(ok,:,t); p = exp(x*b); p = p/sum(p); s(t,:) = (x'*(y(ok,t)-p))';
+        g = g+wt(t)*s(t,:)'; H = H+wt(t)*(x'*(diag(p)-p*p')*x); LL = LL+wt(t)*log(p(y(ok,t) == 1));
+    end
+    if maxIter == 0 || max(abs(H\g)) < 1e-11, break, end
     b = b+H\g;
 end
 S = reshape(sum(reshape(s,T,N,K),1),N,K);
@@ -121,8 +145,9 @@ end
 
 function [I,R,E,O,B] = choices(opt)
 % Simulated choices at 40 locations. Options: K attributes (3; the last is -cost),
-% constrained = 1 (EstimOpt.ConstVarActive = 1 before DataCleanDCE), missing = 1, weights = 1.
-d = struct('K',3,'constrained',0,'missing',0,'weights',0);
+% constrained = 1 (EstimOpt.ConstVarActive = 1 before DataCleanDCE), missing = 1 (choice
+% tasks), absent = 1 (the last alternative in some choice tasks), weights = 1.
+d = struct('K',3,'constrained',0,'missing',0,'weights',0,'absent',0);
 for k = fieldnames(d)', if ~isfield(opt,k{1}), opt.(k{1}) = d.(k{1}); end, end
 rng(11,'twister'); L = 40; per = 5; N = L*per; T = 6; A = 3; K = 3;
 Crds = kron(rand(L,2),ones(per,1)); B = [.4+1.6*Crds(:,1),1-1.2*(Crds(:,2)-.5),.6*ones(N,1)];
@@ -133,8 +158,9 @@ for n = 1:N
 end
 keep = {1,[1 3],1:3}; keep = keep{opt.K}; names = {'x1';'x2';'-cost'};
 if opt.missing, Y(:,2,1:4:N) = NaN; end
+if opt.absent, for n = 1:3:N, t = Y(A,:,n) == 0 & [1 1 0 1 0 0]; Y(A,t,n) = NaN; end, end
 I = struct('Y',Y(:),'Xa',reshape(X(:,:,:,keep),[],opt.K),'Crds',Crds); E = struct('NP',N,'NCT',T,'NAlt',A,'NamesA',{names(keep)});
-if opt.missing, I.MissingInd = double(isnan(Y(:))); end
+if opt.missing || opt.absent, I.MissingInd = double(isnan(Y(:))); end
 if opt.weights, I.W = kron(.5+mod((1:N)',3)/2,ones(A*T,1)); end
 if opt.constrained, E.ConstVarActive = 1; end
 E.Display = 0; E.SaveTxtOutput = 0; E.OutputDir = tempdir; E.ProjectName = 'gwmnl'; %#ok<STRNU>
