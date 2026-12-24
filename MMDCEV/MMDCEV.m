@@ -166,7 +166,9 @@ if isfield(EstimOpt,'SpecProfile') == 0 || isempty(EstimOpt.SpecProfile) || size
         end
     end
 else
-    disp('Using profile specification from EstimOpt.SpecProfile')
+    if EstimOpt.Display ~= 0
+        disp('Using profile specification from EstimOpt.SpecProfile')
+    end
     if sum(EstimOpt.SpecProfile(1,:)) ~= 0 && sum(EstimOpt.SpecProfile(2,:)) ~= 0 % Both
         EstimOpt.Profile = 3; 
     elseif sum(EstimOpt.SpecProfile(1,:)) ~= 0 % Alpha
@@ -188,7 +190,9 @@ else
         error('Incorrect no. of random parameters'' distributions provided')
     end
 end
-disp(['Random parameters distributions: ',num2str(EstimOpt.Dist),' (-1 - constant, 0 - normal, 1 - lognormal)'])
+if EstimOpt.Display ~= 0
+    disp(['Random parameters distributions: ',num2str(EstimOpt.Dist),' (-1 - constant, 0 - normal, 1 - lognormal)'])
+end
 
 if isfield(INPUT,'Xu') == 0
     INPUT.Xu = zeros(size(INPUT.Y,1),0);
@@ -270,7 +274,9 @@ if EstimOpt.FullCov == 0
     end
     if ~exist('b0','var')
         if (isfield(Results_old,'MDCEV') && isfield(Results_old.MDCEV,'bhat') && length(Results_old.MDCEV.bhat) == (EstimOpt.NVarA*(1+EstimOpt.NVarM) + EstimOpt.NVarP*(1+EstimOpt.NVarU) + 1))
-            disp('Using MDCEV for starting values')
+            if EstimOpt.Display ~= 0
+                disp('Using MDCEV for starting values')
+            end
             b0 = [Results_old.MDCEV.bhat(1:EstimOpt.NVarA); 0.1*ones(EstimOpt.NVarA,1); Results_old.MDCEV.bhat(EstimOpt.NVarA+1:end)];
             if sum(EstimOpt.Dist == 1) > 0 % lognormal: the parameter is the mean of the logarithm of the coefficient (as MXL does with the MNL estimates)
                 if any(b0(EstimOpt.Dist == 1) <= 0)
@@ -316,7 +322,9 @@ else
     end
     if ~exist('b0','var')
         if (isfield(Results_old,'MMDCEV_d') && isfield(Results_old.MMDCEV_d,'bhat') && length(Results_old.MMDCEV_d.bhat) == ((2+EstimOpt.NVarM)*EstimOpt.NVarA + EstimOpt.NVarP*(1+EstimOpt.NVarU) + 1))
-            disp('Using MMDCEV_d for starting values')
+            if EstimOpt.Display ~= 0
+                disp('Using MMDCEV_d for starting values')
+            end
             vc_tmp = abs(diag(Results_old.MMDCEV_d.bhat(EstimOpt.NVarA+1:EstimOpt.NVarA*2)));
             b0 = [Results_old.MMDCEV_d.bhat(1:EstimOpt.NVarA); vc_tmp(tril(ones(size(vc_tmp))) == 1); Results_old.MMDCEV_d.bhat(2*EstimOpt.NVarA+1:end)];
         else
@@ -373,13 +381,17 @@ if EstimOpt.ConstVarActive == 1
 else
     if ~isfield(EstimOpt,'BActive') || isempty(EstimOpt.BActive) || sum(EstimOpt.BActive == 0) == 0
         EstimOpt.BActive = ones(1,length(b0));
-        disp(['Initial values: ' mat2str(b0',2)])
+        if EstimOpt.Display ~= 0
+            disp(['Initial values: ' mat2str(b0',2)])
+        end
     else
         if length(b0) ~= length(EstimOpt.BActive)
             error('Check no. of constraints')
         else
-            disp(['Initial values: ' mat2str(b0',2)])
-            disp(['Parameters with zeros are constrained to their initial values: ' mat2str(EstimOpt.BActive')])
+            if EstimOpt.Display ~= 0
+                disp(['Initial values: ' mat2str(b0',2)])
+                disp(['Parameters with zeros are constrained to their initial values: ' mat2str(EstimOpt.BActive')])
+            end
         end
     end
 end

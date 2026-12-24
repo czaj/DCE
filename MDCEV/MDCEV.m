@@ -147,7 +147,9 @@ if isfield(EstimOpt,'SpecProfile') == 0 || isempty(EstimOpt.SpecProfile) || size
         end
     end
 else
-    disp('Using profile specification from EstimOpt.SpecProfile')
+    if EstimOpt.Display ~= 0
+        disp('Using profile specification from EstimOpt.SpecProfile')
+    end
     if sum(EstimOpt.SpecProfile(1,:)) ~= 0 && sum(EstimOpt.SpecProfile(2,:)) ~= 0 % Both
         EstimOpt.Profile = 3; 
     elseif sum(EstimOpt.SpecProfile(1,:)) ~= 0 % Alpha

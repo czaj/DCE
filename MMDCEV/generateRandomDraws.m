@@ -4,19 +4,22 @@ function err_mtx = generateRandomDraws(EstimOpt)
 if isfield(EstimOpt,'Seed1') == 1
    rng(EstimOpt.Seed1);
 end
-cprintf('Simulation with ');
-cprintf('*blue',[num2str(EstimOpt.NRep) ' ']);
+show = ~isfield(EstimOpt,'Display') || EstimOpt.Display ~= 0; % EstimOpt.Display = 0: print nothing
+if show
+    cprintf('Simulation with ');
+    cprintf('*blue',[num2str(EstimOpt.NRep) ' ']);
+end
 
 if EstimOpt.Draws == 1
-    cprintf('*blue','Pseudo-random '); cprintf('draws \n');
+    if show, cprintf('*blue','Pseudo-random '); cprintf('draws \n'); end
     err_mtx = randn(EstimOpt.NP*EstimOpt.NRep,EstimOpt.NVarA);
 elseif EstimOpt.Draws == 2 % LHS
-    cprintf('*blue','Latin Hypercube Sampling '); cprintf('draws \n');
+    if show, cprintf('*blue','Latin Hypercube Sampling '); cprintf('draws \n'); end
     err_mtx = lhsnorm(zeros((EstimOpt.NVarA)*EstimOpt.NP,1), ...
         diag(ones(EstimOpt.NVarA*EstimOpt.NP,1)),EstimOpt.NRep);
     err_mtx = reshape(err_mtx,[EstimOpt.NRep*EstimOpt.NP,EstimOpt.NVarA]);
 elseif EstimOpt.Draws >= 3 % Quasi random draws
-    fprintf('QMC draws (type %d; skip = %g; leap = %g)\n',EstimOpt.Draws,EstimOpt.HaltonSkip,EstimOpt.HaltonLeap);
+    if show, fprintf('QMC draws (type %d; skip = %g; leap = %g)\n',EstimOpt.Draws,EstimOpt.HaltonSkip,EstimOpt.HaltonLeap); end
     err_mtx = dceQuasiDraws(EstimOpt,EstimOpt.NVarA);
     %     err_mtx = err_mtx(:,2:EstimOpt.NVarA+1);
     
