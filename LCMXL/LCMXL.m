@@ -142,6 +142,10 @@ Results.stats = [];
 
 if nargin < 3 % check no. of inputs
     error('Too few input arguments for LCMXL(INPUT,EstimOpt,OptimOpt)')
+elseif nargin == 3 % LCMXL(INPUT,EstimOpt,OptimOpt), without earlier results
+    OptimOpt = EstimOpt;
+    EstimOpt = Results_old;
+    Results_old = struct();
 end
 
 if isfield(EstimOpt,'NClass') == 0

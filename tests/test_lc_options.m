@@ -48,7 +48,10 @@ function test_lc_options(parts)
 % 'trustregion'  OptimOpt.Algorithm = 'trust-region' with missing choice tasks: LC switched the
 %          user-supplied gradient off and fminunc refused to start. It uses the numerical gradient
 %          with the BHHH Hessian; from the solution of the quasi-Newton algorithm it does not move.
-if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped','checks','trustregion'}; end
+% 'syntax'  the call without earlier results that the header documents, LC(INPUT,EstimOpt,OptimOpt),
+%          stopped with an error about a property of the optimizer options. It works; the
+%          starting values then come from the backup, or the error says that there are none.
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped','checks','trustregion','syntax'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -234,6 +237,17 @@ function part_robust()
 r = estimate(b,J,R,F,O,[]);
 assert(isequal(r.ihess,r.ihess') && all(isfinite(r.std)) && all(isfinite(r.PClass([3 7]))),'LC, RobustStd = 1: the covariance matrix is not symmetric (largest difference %.1e).',max(abs(r.ihess-r.ihess'),[],'all'));
 fprintf('LC_ROBUST_SYMMETRIC_PASS\n');
+end
+
+%% The call with three arguments
+function part_syntax()
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+[I,E,b] = choices(0); [J,R,F,O] = prepare(I,E); O.MaxIter = 3; full = estimate(b,J,R,F,O,3); message = '';
+B_backup = b; [~,r] = evalc('LC(J,F,O)');
+B_backup = []; try, evalc('LC(J,F,O)'); catch problem, message = problem.message; end
+assert(isequal(r.bhat,full.bhat) && r.LL == full.LL && contains(message,'No starting values available'),'LC(INPUT,EstimOpt,OptimOpt): LL %.6f, with Results_old %.6f; without starting values: "%s".',r.LL,full.LL,message);
+fprintf('LC_SYNTAX_PASS LL %.6f\n',r.LL);
 end
 
 %% Helpers

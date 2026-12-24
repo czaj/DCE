@@ -72,7 +72,10 @@ function test_hlc_options(parts)
 %          the solution of the quasi-Newton algorithm it does not move.
 % 'flat'   parameters without curvature (an attribute that never varies) were left out of the
 %          number of parameters, k, and so of AIC and BIC; LC and MXL count them.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion','flat'}; end
+% 'syntax'  the call without earlier results that the header documents, HLC(INPUT,EstimOpt,OptimOpt),
+%          stopped with an error about a property of the optimizer options. It works; the
+%          starting values then come from the backup, or the error says that there are none.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion','flat','syntax'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -329,6 +332,17 @@ function part_flat()
 r = estimate(b,J,R,F,O,3);
 assert(isequal(find(isnan(r.std))',[2 5]) && r.stats(9) == numel(b) && abs(r.stats(5)-(2*numel(b)-2*r.LL)/r.stats(7)) < 1e-12,'HLC with an attribute without effect: k = %d (%d expected), AIC/n %.6f.',r.stats(9),numel(b),r.stats(5));
 fprintf('HLC_FLAT_PARAMETERS_PASS k = %d\n',r.stats(9));
+end
+
+%% The call with three arguments
+function part_syntax()
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+[I,E,b] = choices(); [J,R,F,O] = prepare(I,E); O.MaxIter = 3; full = estimate(b,J,R,F,O,3); message = '';
+B_backup = b; [~,r] = evalc('HLC(J,F,O)');
+B_backup = []; try, evalc('HLC(J,F,O)'); catch problem, message = problem.message; end
+assert(isequal(r.bhat,full.bhat) && r.LL == full.LL && contains(message,'No starting values available'),'HLC(INPUT,EstimOpt,OptimOpt): LL %.6f, with Results_old %.6f; without starting values: "%s".',r.LL,full.LL,message);
+fprintf('HLC_SYNTAX_PASS LL %.6f\n',r.LL);
 end
 
 %% Helpers

@@ -125,6 +125,10 @@ Results.stats = [];
 
 if nargin < 3 % check no. of inputs
     error('Too few input arguments for HLC(INPUT,EstimOpt,OptimOpt)')
+elseif nargin == 3 % HLC(INPUT,EstimOpt,OptimOpt), without earlier results
+    OptimOpt = EstimOpt;
+    EstimOpt = Results_old;
+    Results_old = struct();
 end
 
 disp(' ');

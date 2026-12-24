@@ -109,13 +109,17 @@ Results.bhat = [];
 Results.R = [];
 Results.R_out = {};
 Results.stats = [];
-NSdSim = EstimOpt.NSdSim;
 
 %% Check data and inputs
 
 if nargin < 3 % check no. of inputs
     error('Too few input arguments for LC(INPUT,EstimOpt,OptimOpt)')
+elseif nargin == 3 % LC(INPUT,EstimOpt,OptimOpt), without earlier results
+    OptimOpt = EstimOpt;
+    EstimOpt = Results_old;
+    Results_old = struct();
 end
+NSdSim = EstimOpt.NSdSim;
 
 warning off MATLAB:mir_warning_maybe_uninitialized_temporary
 
