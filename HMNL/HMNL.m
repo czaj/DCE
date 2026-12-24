@@ -214,15 +214,15 @@ elseif size(INPUT.Xmea,1) ~= size(INPUT.Xa)
     error('Incorrect number of observations for measurement equations.')
 end
 
-if isfield(INPUT,'Xmea_exp') == 0 || numel(INPUT.Xmea_exp) == 0 % additional covariates for explaining Measurment equations
+if isfield(INPUT,'Xmea_exp') == 0 || numel(INPUT.Xmea_exp) == 0 % additional covariates for explaining Measurement equations
     INPUT.Xmea_exp = [];
     EstimOpt.MeaExpMatrix = zeros(1,size(INPUT.Xmea,2));
 else
     if isfield(EstimOpt,'MeaExpMatrix') == 0
-        cprintf(rgb('DarkOrange'), 'WARNING: MeaExpMatrix not defined - assuming that every measurment equation is explained with additional covariates \n')
+        cprintf(rgb('DarkOrange'), 'WARNING: MeaExpMatrix not defined - assuming that every measurement equation is explained with additional covariates \n')
         EstimOpt.MeaExpMatrix = ones(1,size(INPUT.Xmea,2));
     elseif length(EstimOpt.MeaExpMatrix) ~= size(INPUT.Xmea,2)
-        error('Additional covariates of measurment equations erroneously defined (incorrect size of the MeaExpMatrix)')
+        error('Additional covariates of measurement equations erroneously defined (incorrect size of the MeaExpMatrix)')
     else
         EstimOpt.MeaExpMatrix = EstimOpt.MeaExpMatrix(:)';
     end
@@ -230,41 +230,41 @@ end
 
 if isfield(EstimOpt,'MeaMatrix')
     if size(EstimOpt.MeaMatrix,2) ~= size(INPUT.Xmea,2) || size(EstimOpt.MeaMatrix,1) ~= EstimOpt.NLatent
-        error('Measurment equations erroneously defined (incorrect size of the MeaMatrix)')
+        error('Measurement equations erroneously defined (incorrect size of the MeaMatrix)')
         %         EstimOpt = rmfield(EstimOpt,'MeaMatrix');
     elseif ismember(0,(ismember(EstimOpt.MeaMatrix,[0,1])))
-        error('Measurment equations erroneously defined (incorrect values in the MeaMatrix)')
+        error('Measurement equations erroneously defined (incorrect values in the MeaMatrix)')
         %         EstimOpt = rmfield(EstimOpt,'MeaMatrix');
     elseif any(any(EstimOpt.MeaMatrix == 1,2) == 0)
         %         error('Measurment equations erroneously defined (some Latent Variables without measurement equations in the MeaMatrix)')
         cprintf(rgb('DarkOrange'),'WARNING: Some of the LV not associated with any measurement equations.\n')
         %         EstimOpt = rmfield(EstimOpt,'MeaMatrix');
     elseif any(any(EstimOpt.MeaMatrix == 1) == 0)
-        error('Measurment equations erroneously defined (some measurement variables unused)')
+        error('Measurement equations erroneously defined (some measurement variables unused)')
         %         EstimOpt = rmfield(EstimOpt,'MeaMatrix');
     end
 elseif size(INPUT.Xmea,2) == 0
     EstimOpt.MeaMatrix = ones(EstimOpt.NLatent,size(INPUT.Xmea,2));
 else
     EstimOpt.MeaMatrix = ones(EstimOpt.NLatent,size(INPUT.Xmea,2));
-    disp('Assuming every Latent Variable in every measurment equation')
+    disp('Assuming every Latent Variable in every measurement equation')
 end
 
 if (isfield(EstimOpt,'MeaSpecMatrix') == 0 || numel(EstimOpt.MeaSpecMatrix) == 0)
     EstimOpt.MeaSpecMatrix = zeros(1,size(INPUT.Xmea,2));
     if size(INPUT.Xmea,2) > 0
-        disp('Using OLS for every measurment equation')
+        disp('Using OLS for every measurement equation')
     end
 end
 if numel(EstimOpt.MeaSpecMatrix) == 1 % if only one number provided - replicate it for all Measurement variables
     EstimOpt.MeaSpecMatrix = EstimOpt.MeaSpecMatrix*ones(1,size(INPUT.Xmea,2));
 end
 if size(EstimOpt.MeaSpecMatrix,2) ~= size(INPUT.Xmea,2)
-    error('Measurment specification (model) erroneously defined')
+    error('Measurement specification (model) erroneously defined')
 end
 
 EstimOpt.NVarStr = size(INPUT.Xstr,2);  % no. of variables in structural equation
-EstimOpt.NVarMea = sum(sum(EstimOpt.MeaMatrix)); % no of parameters for Measurments without couting cutoffs, constants etc
+EstimOpt.NVarMea = sum(sum(EstimOpt.MeaMatrix)); % no of parameters for Measurements without couting cutoffs, constants etc
 EstimOpt.NVarMeaExp = size(INPUT.Xmea_exp,2);
 
 % Missing measurement indicators are derived internally from INPUT.Xmea.
@@ -378,7 +378,7 @@ if any(EstimOpt.MeaSpecMatrix == 3 | EstimOpt.MeaSpecMatrix == 4 | EstimOpt.MeaS
     if any(XmeaTmp(:) > EstimOpt.CountCut)
         XmeaTmp(XmeaTmp > EstimOpt.CountCut) = EstimOpt.CountCut;
         INPUT.Xmea(:,IndxTmp) = XmeaTmp;
-        cprintf(rgb('DarkOrange'),['WARNING: Values of count data measurment equations are too high, they were censored to ',num2str(EstimOpt.CountCut),'\n'])
+        cprintf(rgb('DarkOrange'),['WARNING: Values of count data measurement equations are too high, they were censored to ',num2str(EstimOpt.CountCut),'\n'])
     end
 end
 % if isfield(EstimOpt,'MissingIndMea') == 0
@@ -1038,7 +1038,7 @@ if any(EstimOpt.Dist == 2) && EstimOpt.NumGrad == 0
 end
 
 if any(EstimOpt.MeaSpecMatrix(:) >= 3) && EstimOpt.NumGrad == 0 && any(any(INPUT.Xmea(:,EstimOpt.MeaSpecMatrix >=3) > 100))
-    cprintf(rgb('DarkOrange'),'WARNING: it is recommended to switch to numerical gradient, as analitycal can be not precise when Xmea take large values for NB \n')
+    cprintf(rgb('DarkOrange'),'WARNING: it is recommended to switch to numerical gradient, as analytical can be not precise when Xmea take large values for NB \n')
 end
 
 if EstimOpt.ScaleLV == 1 && EstimOpt.WTP_space > 0
@@ -1051,9 +1051,9 @@ if (isfield(EstimOpt,'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) && 
 end
 if EstimOpt.RobustStd == 1 && (EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2)
     EstimOpt.RobustStd = 0;
-    cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH aproximation of hessian \n')
+    cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH approximation of hessian \n')
 end
-cprintf('Opmization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
+cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
 
 if strcmp(OptimOpt.GradObj,'on')
     if EstimOpt.NumGrad == 0
@@ -1383,7 +1383,7 @@ end
 
 for i = 1:size(INPUT.Xmea,2)
     model = model_name(EstimOpt.MeaSpecMatrix(i));
-    Heads.(strcat('Xmea',num2str(i)))(1:2,1) = [{['Measurment equation for:',' ',char(EstimOpt.NamesMea(i)),' (',model,')']};'lb'];
+    Heads.(strcat('Xmea',num2str(i)))(1:2,1) = [{['Measurement equation for:',' ',char(EstimOpt.NamesMea(i)),' (',model,')']};'lb'];
     if EstimOpt.MeaSpecMatrix(i) == 2
         l = k + EstimOpt.CutMatrix(i) - length(unique(INPUT.Xmea(EstimOpt.MissingIndMea(:,i) == 0,i))) + 1;
         Results.DetailsOP = vertcat(Results.DetailsOP,Results.DetailsM(l+1:l+length(unique(INPUT.Xmea(EstimOpt.MissingIndMea(:,i) == 0,i)))-1,:));
