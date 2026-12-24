@@ -29,7 +29,8 @@ function test_mxl_options(parts)
 % 'zeros'       zeros in one of two Box-Cox attributes are shifted.
 % 'checks'      invalid Dist, Triang, NLTVariables, ExpB, HessEstFix and ConstVarActive stop with an
 %               error before the estimation; WTP_matrix as a column or empty.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks'}; end
+% 'undefined'   RealMin = 1 gives no value to an undefined probability.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -197,6 +198,13 @@ end
 F = struct('Dist',[0 0 1],'WTP_space',1,'MaxIter',1,'HessEstFix',1); a = estimate(D,F); F.WTP_matrix = [3;3]; b = estimate(D,F); F.WTP_matrix = []; c = estimate(D,F);
 assert(isequal(a.bhat,b.bhat,c.bhat),'MXL: EstimOpt.WTP_matrix as a column or empty.');
 fprintf('MXL_CHECKS_PASS\n');
+end
+
+function part_undefined()
+D = choices(7,20); D.Xa(1:18,3) = -1; r = estimate(D,struct('Dist',[0 0 1],'MaxIter',0,'Drawskeep',1,'HessEstFix',1),[1;.5;0;.5;.5;.5]); % no difference in attribute 3 for respondent 1
+E = r.EstimOpt; f = zeros(20,2); for k = 0:1, E.RealMin = k; f(:,k+1) = LL_mxl(r.INPUT.YY,r.INPUT.XXa,r.INPUT.XXm,r.INPUT.Xs,r.err,E,[1;.5;800;.5;.5;.5]); end
+assert(all(isnan(f(1,:))),'MXL, undefined probability: -log is %s with RealMin 0 and 1.',mat2str(f(1,:),6));
+fprintf('MXL_UNDEFINED_PROBABILITY_PASS\n');
 end
 
 function gap = se(a,b)

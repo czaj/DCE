@@ -65,8 +65,8 @@ parfor (n = 1:NP,nWorkers)
         p(m) = mean(panel,2);
     end
     L = sum(p);
-    if clip
-        L = max(L,realmin);
+    if clip && L < realmin % an undefined probability (NaN) stays undefined
+        L = realmin;
     end
     f(n) = -log(L);
     if needGradient

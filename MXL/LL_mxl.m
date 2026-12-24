@@ -1394,10 +1394,9 @@ end
 % p0 = gather(p0);
 
 if RealMin == 1
-    f = -log(max(p0,realmin));
-else
-    f = -log(p0);
+    p0(p0 < realmin) = realmin; % not max(), which would give an undefined probability (NaN) a value
 end
+f = -log(p0);
 
 end
 
@@ -1441,8 +1440,8 @@ parfor (n = 1:NP,nWorkers)
         S = []; Sm = []; Ss = [];
     end
     p = mean(panel,2);
-    if clip
-        p = max(p,realmin);
+    if clip && p < realmin % an undefined probability (NaN) stays undefined
+        p = realmin;
     end
     f(n) = -log(p);
     if needGradient
