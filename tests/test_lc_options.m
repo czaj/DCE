@@ -14,7 +14,9 @@ function test_lc_options(parts)
 % 'nomnl0'  Results_old without the constants-only model of DataCleanDCE (MNL0), starting
 %          values given: LC stopped after the estimation. The two statistics that need the
 %          model (LL at constants, McFadden's pseudo-R2) are NaN, everything else is there.
-if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0'}; end
+% 'oneclass'  EstimOpt.NClass = 1 stopped after the estimation with an unrelated message;
+%          it is refused at the start with the error LC:NClass.
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -74,6 +76,19 @@ r = estimate(b,I,rmfield(R,'MNL0'),E,O,[]);
 assert(isequal(r.bhat,with.bhat) && isequaln(r.std,with.std),'LC without Results_old.MNL0: estimates or standard errors differ.');
 assert(all(isnan(r.stats(2:3))) && isequal(r.stats([1 4:9]),with.stats([1 4:9])),'LC without Results_old.MNL0: LL at constants and McFadden''s pseudo-R2 should be NaN, the other statistics as with it.');
 fprintf('LC_NO_MNL0_PASS LL %.6f\n',r.LL);
+end
+
+%% One class
+function part_oneclass()
+[I,E,b] = choices(0); E.NClass = 1; id = '';
+[I,R,E,O] = prepare(I,E);
+try
+    estimate(b(1:3),I,R,E,O,[]);
+catch problem
+    id = problem.identifier;
+end
+assert(strcmp(id,'LC:NClass'),'LC with NClass = 1: expected the error LC:NClass, got "%s".',id);
+fprintf('LC_ONE_CLASS_PASS\n');
 end
 
 %% Helpers

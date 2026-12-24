@@ -130,6 +130,9 @@ if isfield(EstimOpt,'NClass') == 0
     cprintf(rgb('DarkOrange'),'WARNING: Number of latent classes not specified - assuming 2 classes. \n')
     EstimOpt.NClass = 2;
 end
+if ~isscalar(EstimOpt.NClass) || EstimOpt.NClass < 2 || EstimOpt.NClass ~= round(EstimOpt.NClass)
+    error('LC:NClass','EstimOpt.NClass must be an integer of at least 2 (it is %s) - a model with one class is MNL',mat2str(EstimOpt.NClass))
+end
 
 if EstimOpt.Display == 1
     disp(' ');

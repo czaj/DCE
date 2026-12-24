@@ -30,7 +30,9 @@ function test_lcmxl_options(parts)
 % 'nomnl0'  Results_old without the constants-only model of DataCleanDCE (MNL0), starting
 %          values given: LCMXL stopped after the estimation. The two statistics that need
 %          the model are NaN, everything else is there.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0'}; end
+% 'oneclass'  EstimOpt.NClass = 1 stopped after the estimation with an unrelated message;
+%          it is refused at the start with the error LCMXL:NClass.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -140,6 +142,19 @@ r = estimate(b,J,rmfield(R,'MNL0'),F,O,5);
 assert(isequal(r.bhat,with.bhat) && isequaln(r.std,with.std),'LCMXL without Results_old.MNL0: estimates or standard errors differ.');
 assert(all(isnan(r.stats(2:3))) && isequal(r.stats([1 4:9]),with.stats([1 4:9])),'LCMXL without Results_old.MNL0: LL at constants and McFadden''s pseudo-R2 should be NaN, the other statistics as with it.');
 fprintf('LCMXL_NO_MNL0_PASS LL %.6f\n',r.LL);
+end
+
+%% One class
+function part_oneclass()
+[I,E,b] = choices(); E.NClass = 1; E.Dist = [0 0 1]; id = '';
+[J,R,F,O] = prepare(I,E);
+try
+    estimate(b([1:3 7:9]),J,R,F,O,3);
+catch problem
+    id = problem.identifier;
+end
+assert(strcmp(id,'LCMXL:NClass'),'LCMXL with NClass = 1: expected the error LCMXL:NClass, got "%s".',id);
+fprintf('LCMXL_ONE_CLASS_PASS\n');
 end
 
 %% Helpers

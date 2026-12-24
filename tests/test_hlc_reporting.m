@@ -11,7 +11,9 @@ function test_hlc_reporting(parts)
 %          not. It equals the closed form for weighted data.
 % 'nomnl0'  Results_old without the constants-only model of DataCleanDCE (MNL0): HLC stopped
 %          after the estimation. The two statistics that need the model are NaN.
-if nargin < 1, parts = {'stats','null','nomnl0'}; end
+% 'oneclass'  EstimOpt.NClass = 1 stopped after the estimation with an unrelated message;
+%          it is refused at the start with the error HLC:NClass.
+if nargin < 1, parts = {'stats','null','nomnl0','oneclass'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -60,6 +62,19 @@ r = estimate(b,I,rmfield(R,'MNL0'),E,O,3);
 assert(isequal(r.bhat,with.bhat) && isequaln(r.std,with.std),'HLC without Results_old.MNL0: estimates or standard errors differ.');
 assert(all(isnan(r.stats(2:3))) && isequal(r.stats([1 4:9]),with.stats([1 4:9])),'HLC without Results_old.MNL0: LL at constants and McFadden''s pseudo-R2 should be NaN, the other statistics as with it.');
 fprintf('HLC_NO_MNL0_PASS LL %.6f\n',r.LL);
+end
+
+%% One class
+function part_oneclass()
+[I,E,b] = choices(); E.NClass = 1; id = '';
+[I,R,E,O] = prepare(I,E);
+try
+    estimate(b([1:3 9:end]),I,R,E,O,2);
+catch problem
+    id = problem.identifier;
+end
+assert(strcmp(id,'HLC:NClass'),'HLC with NClass = 1: expected the error HLC:NClass, got "%s".',id);
+fprintf('HLC_ONE_CLASS_PASS\n');
 end
 
 %% Helpers

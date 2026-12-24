@@ -147,6 +147,9 @@ end
 if isfield(EstimOpt,'NClass') == 0
     EstimOpt.NClass = 2;
 end
+if ~isscalar(EstimOpt.NClass) || EstimOpt.NClass < 2 || EstimOpt.NClass ~= round(EstimOpt.NClass)
+    error('LCMXL:NClass','EstimOpt.NClass must be an integer of at least 2 (it is %s) - a model with one class is MXL',mat2str(EstimOpt.NClass))
+end
 
 disp(' ');
 disp('__________________________________________________________________________________________________________________');
