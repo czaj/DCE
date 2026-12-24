@@ -73,7 +73,10 @@ function test_lcmxl_options(parts)
 %          first choice task was skipped. The result is the one with values in every row.
 % 'dist'   EstimOpt.Dist as a matrix, coefficients by classes, the form in which LCMXL returns it in
 %          Results.EstimOpt: it was repeated for every class again and the model stopped.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream','skipped','dist'}; end
+% 'checks'  EstimOpt.HessEstFix = 6 stopped LCMXL after the estimation; starting values made from
+%          results of a model with another number of classes gave a reshape error in the
+%          likelihood. Now the errors LCMXL:HessEstFix and LCMXL:StartingValues.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream','skipped','dist','checks'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -283,6 +286,17 @@ function part_dist()
 r = estimate(b,J,R,F,O,0); F.Dist = r.EstimOpt.Dist; again = estimate(b,J,R,F,O,0);
 assert(isequal(size(F.Dist),[3 2]) && again.LL == r.LL && isequal(again.EstimOpt.Dist,r.EstimOpt.Dist),'LCMXL, Dist as a matrix: LL %.6f, as a vector %.6f.',again.LL,r.LL);
 fprintf('LCMXL_DIST_MATRIX_PASS LL %.6f\n',r.LL);
+end
+
+%% Options and starting values that cannot be used
+function part_checks()
+[I,E,b] = choices(); [J,R,F,O] = prepare(I,E); ids = {'',''};
+R.LC.bhat = [b(1:6);.1;.1;.1;.3;.3]; % results of LC with three classes
+try, estimate([],J,R,F,O,0); catch problem, ids{1} = problem.identifier; end
+F.HessEstFix = 6;
+try, estimate(b,J,R,F,O,0); catch problem, ids{2} = problem.identifier; end
+assert(isequal(ids,{'LCMXL:StartingValues','LCMXL:HessEstFix'}),'LCMXL: expected the errors LCMXL:StartingValues and LCMXL:HessEstFix, got "%s" and "%s".',ids{:});
+fprintf('LCMXL_CHECKS_PASS\n');
 end
 
 %% The analytical gradient where LCMXL used the numerical one

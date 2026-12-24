@@ -133,6 +133,9 @@ end
 if ~isscalar(EstimOpt.NClass) || EstimOpt.NClass < 2 || EstimOpt.NClass ~= round(EstimOpt.NClass)
     error('LC:NClass','EstimOpt.NClass must be an integer of at least 2 (it is %s) - a model with one class is MNL',mat2str(EstimOpt.NClass))
 end
+if ~isscalar(EstimOpt.HessEstFix) || ~ismember(EstimOpt.HessEstFix,0:5)
+    error('LC:HessEstFix','EstimOpt.HessEstFix must be 0, 1, 2, 3, 4 or 5 (it is %s)',mat2str(EstimOpt.HessEstFix))
+end
 
 if EstimOpt.Display == 1
     disp(' ');
@@ -247,9 +250,7 @@ if isfield(Results_old,'LC') && isfield(Results_old.LC,'b0') % starting values p
     Results_old.LC.b0_old = Results_old.LC.b0(:);
     Results_old.LC = rmfield(Results_old.LC,'b0');
     if length(Results_old.LC.b0_old) ~= (EstimOpt.NVarA + EstimOpt.NVarS)*EstimOpt.NClass + (EstimOpt.NClass - 1)*EstimOpt.NVarC
-        if EstimOpt.Display == 1
-            cprintf(rgb('DarkOrange'),'WARNING: Incorrect no. of starting values or model specification \n')
-        end
+        cprintf(rgb('DarkOrange'),'WARNING: Incorrect no. of starting values or model specification \n') % also with Display = 0: other starting values are used
         Results_old.LC = rmfield(Results_old.LC,'b0_old');
     else
         b0 = Results_old.LC.b0_old(:);

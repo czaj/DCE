@@ -142,6 +142,9 @@ end
 if ~isscalar(EstimOpt.NClass) || EstimOpt.NClass < 2 || EstimOpt.NClass ~= round(EstimOpt.NClass)
     error('HLC:NClass','EstimOpt.NClass must be an integer of at least 2 (it is %s)',mat2str(EstimOpt.NClass))
 end
+if ~isscalar(EstimOpt.HessEstFix) || ~ismember(EstimOpt.HessEstFix,0:5)
+    error('HLC:HessEstFix','EstimOpt.HessEstFix must be 0, 1, 2, 3, 4 or 5 (it is %s)',mat2str(EstimOpt.HessEstFix))
+end
 
 if isfield(EstimOpt,'NLatent') == 0
     EstimOpt.NLatent = 1;
@@ -242,6 +245,9 @@ if isfield(EstimOpt,'MeaSpecMatrix') == 0 || numel(EstimOpt.MeaSpecMatrix) == 0
 end
 if numel(EstimOpt.MeaSpecMatrix) == 1 % if only one number provided - replicate it for all Measurement variables
     EstimOpt.MeaSpecMatrix = EstimOpt.MeaSpecMatrix*ones(1,size(INPUT.Xmea,2));
+end
+if any(~ismember(EstimOpt.MeaSpecMatrix,0:6))
+    error('HLC:MeaSpecMatrix','EstimOpt.MeaSpecMatrix must hold the numbers 0 to 6 (0 - OLS, 1 - MNL, 2 - ordered probit, 3 - Poisson, 4 - negative binomial, 5 - ZIP, 6 - ZINB); it is %s',mat2str(EstimOpt.MeaSpecMatrix))
 end
 if size(EstimOpt.MeaSpecMatrix,2) ~= size(INPUT.Xmea,2)
     error('Measurement specification (model) erroneously defined')
@@ -612,6 +618,11 @@ if ~exist('b0','var')
     else
         error('No starting values available - run MIMIC or HMNL first')
     end
+end
+
+NVarB = EstimOpt.NVarA*EstimOpt.NClass + (EstimOpt.NVarC + EstimOpt.NLatent)*(EstimOpt.NClass - 1) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut;
+if length(b0) ~= NVarB
+    error('HLC:StartingValues','The starting values made from earlier results have %d elements, the model has %d parameters - MIMIC or HMNL must have the same structural and measurement equations, HMNL no covariates of means or of scale (INPUT.Xm, INPUT.Xs, ScaleLV); or provide Results_old.HLC.b0',length(b0),NVarB)
 end
 
 %% Optimization Options

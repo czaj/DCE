@@ -63,7 +63,11 @@ function test_hlc_options(parts)
 %          read from the first row of every respondent, so HLC stopped, or took the indicator
 %          for missing, if a first choice task was skipped. The result is the one with the
 %          values given in every row.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped'}; end
+% 'checks'  EstimOpt.HessEstFix = 6 stopped HLC after the estimation; an unknown MeaSpecMatrix gave
+%          "No starting values available"; HMNL results with a scale parameter gave "Unexpected
+%          measurement parameter count". Now the errors HLC:HessEstFix, HLC:MeaSpecMatrix and
+%          HLC:StartingValues before the estimation.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -281,6 +285,19 @@ K = I; for name = {'Xstr','Xmea','Xc','Xmea_exp'}, K.(name{1})(I.MissingInd == 1
 [J,R,F,O] = prepare(K,E); r = estimate(b,J,R,F,O,2);
 assert(isequal(r.bhat,full.bhat) && r.LL == full.LL && all(isfinite(r.INPUT.Xmea),'all'),'HLC with empty variables in the rows of skipped choice tasks: LL %.6f, with values in every row %.6f.',r.LL,full.LL);
 fprintf('HLC_SKIPPED_ROWS_PASS LL %.6f\n',r.LL);
+end
+
+%% Options and starting values that cannot be used
+function part_checks()
+[I,E,b] = choices(); [J,R,F,O] = prepare(I,E); ids = {'','',''};
+R.HMNL.bhat = [b(1:3);.1;.1;.1;.2;b(9:end)]; % attributes, interactions with the latent variable, a scale parameter, the rest
+try, estimate([],J,R,F,O,0); catch problem, ids{1} = problem.identifier; end
+F.HessEstFix = 6;
+try, estimate(b,J,R,F,O,0); catch problem, ids{2} = problem.identifier; end
+F.HessEstFix = 1; F.MeaSpecMatrix = [0 7];
+try, estimate(b,J,R,F,O,0); catch problem, ids{3} = problem.identifier; end
+assert(isequal(ids,{'HLC:StartingValues','HLC:HessEstFix','HLC:MeaSpecMatrix'}),'HLC: expected the errors HLC:StartingValues, HLC:HessEstFix and HLC:MeaSpecMatrix, got "%s", "%s" and "%s".',ids{:});
+fprintf('HLC_CHECKS_PASS\n');
 end
 
 %% Symmetry of the robust covariance

@@ -42,7 +42,10 @@ function test_lc_options(parts)
 % 'skipped'  covariates of class membership that are empty (NaN) in the rows of skipped choice
 %          tasks: they were read from the first row of every respondent, so LC stopped if a first
 %          choice task was skipped. The result is the one with the values given in every row.
-if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped'}; end
+% 'checks'  EstimOpt.HessEstFix = 6 stopped LC after the estimation ("Unrecognized field name
+%          "hess""): now the error LC:HessEstFix at the start; starting values of a wrong length
+%          were dropped without a word when Display = 0.
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped','checks'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -199,6 +202,17 @@ K = I; K.Xc(I.MissingInd == 1) = NaN;
 [J,R,F,O] = prepare(K,E); r = estimate(b,J,R,F,O,5);
 assert(all(isfinite(r.INPUT.XXc),'all') && isequal(r.bhat,full.bhat) && r.LL == full.LL,'LC with empty covariates in the rows of skipped choice tasks: LL %.6f, with values in every row %.6f.',r.LL,full.LL);
 fprintf('LC_SKIPPED_ROWS_PASS LL %.6f\n',r.LL);
+end
+
+%% Options and starting values that cannot be used
+function part_checks()
+[I,E,b] = choices(0); [J,R,F,O] = prepare(I,E); id = '';
+[~,text] = estimate(b(1:5),J,R,F,O,0);
+assert(contains(text,'Incorrect no. of starting values'),'LC, Display = 0: no warning that starting values of a wrong length are not used.');
+F.HessEstFix = 6;
+try, estimate(b,J,R,F,O,0); catch problem, id = problem.identifier; end
+assert(strcmp(id,'LC:HessEstFix'),'LC, HessEstFix = 6: expected the error LC:HessEstFix, got "%s".',id);
+fprintf('LC_CHECKS_PASS\n');
 end
 
 %% Symmetry of the robust covariance

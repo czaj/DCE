@@ -150,6 +150,9 @@ end
 if ~isscalar(EstimOpt.NClass) || EstimOpt.NClass < 2 || EstimOpt.NClass ~= round(EstimOpt.NClass)
     error('LCMXL:NClass','EstimOpt.NClass must be an integer of at least 2 (it is %s) - a model with one class is MXL',mat2str(EstimOpt.NClass))
 end
+if ~isscalar(EstimOpt.HessEstFix) || ~ismember(EstimOpt.HessEstFix,0:5)
+    error('LCMXL:HessEstFix','EstimOpt.HessEstFix must be 0, 1, 2, 3, 4 or 5 (it is %s)',mat2str(EstimOpt.HessEstFix))
+end
 
 disp(' ');
 disp('__________________________________________________________________________________________________________________');
@@ -406,6 +409,11 @@ else % EstimOpt.FullCov == 1
             error('No starting values available - run MNL, LC or MXL first')
         end
     end
+end
+
+NVarB = EstimOpt.NClass*(2*EstimOpt.NVarA + (EstimOpt.FullCov ~= 0)*EstimOpt.NVarA*(EstimOpt.NVarA-1)/2 + EstimOpt.NVarS) + EstimOpt.NVarC*(EstimOpt.NClass - 1);
+if length(b0) ~= NVarB
+    error('LCMXL:StartingValues','The starting values made from earlier results have %d elements, the model has %d parameters - the earlier model must have the same attributes, number of classes and covariates (INPUT.Xc, INPUT.Xs); or provide b0',length(b0),NVarB)
 end
 
 
