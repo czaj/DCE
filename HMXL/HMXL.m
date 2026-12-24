@@ -950,6 +950,7 @@ end
 
 EstimOpt = dceSimulationDefaults(EstimOpt);
 
+rngCaller = rng; rngRestore = onCleanup(@() rng(rngCaller)); %#ok<NASGU> % the draws are seeded with Seed1: the caller's random stream is put back when the function ends
 if isfield(EstimOpt,'Seed1') == 1
     rng(EstimOpt.Seed1);
 end
