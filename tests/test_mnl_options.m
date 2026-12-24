@@ -9,7 +9,9 @@ function test_mnl_options(parts)
 %               gradient (off by up to 24%, or not available), the quasi-Newton approximation of
 %               fmincon, and an error after the estimation with L-BFGS.
 % 'robust'      RobustStd = 1 with a numerical gradient. Before, standard errors of the order of 1e7.
-if nargin < 1, parts = {'underflow','optimizer','robust'}; end
+% 'held'        ExpB with BActive = 0 or ConstVarActive = 1: the parameter stays at its starting value
+%               (before, it was estimated); a negative regression coefficient gives a real start.
+if nargin < 1, parts = {'underflow','optimizer','robust','held'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -42,6 +44,16 @@ D = choices(41,200); D.W = repelem(.5+mod((1:200)',3)/2,18); % weights, NCT*NAlt
 a = estimate(D,struct('RobustStd',1,'HessEstFix',3)); c = estimate(D,struct('RobustStd',1,'NumGrad',1,'HessEstFix',3)); gap = max(abs(c.std./a.std-1)); % the same Hessian, scores from differences
 assert(gap < 1e-4,'MNL, RobustStd = 1 with NumGrad = 1: standard errors up to %.3g, with the analytical gradient up to %.3g.',max(c.std),max(a.std));
 fprintf('MNL_ROBUST_NUMERICAL_GRADIENT_PASS SE differ by %.1e\n',gap);
+end
+
+function part_held()
+D = choices(606,200); b0 = [.1;.1;.3;log(.3)]; F = struct('ExpB',[0 0 0 1],'BActive',[1 1 0 1],'HessEstFix',5);
+a = estimate(D,struct('BActive',[1 1 0 1],'HessEstFix',4),[.1;.1;.3;.3]); c = estimate(D,F,b0); F.ConstVarActive = 1; d = estimate(D,F,b0);
+assert(c.bhat(3) == .3 && abs(c.LL-a.LL) < 1e-5 && abs(exp(c.bhat(4))-a.bhat(4)) < 1e-4,'MNL, ExpB with BActive: held parameter %.4f, LL %.5f instead of %.5f.',c.bhat(3),c.LL,a.LL);
+assert(abs(d.bhat(3)-.3) < 1e-10 && abs(d.LL-a.LL) < 1e-5,'MNL, ExpB with ConstVarActive = 1: held parameter %.4f, LL %.5f instead of %.5f.',d.bhat(3),d.LL,a.LL);
+D.Xa(:,3) = -D.Xa(:,3); r = estimate(D,struct('ExpB',[0 0 1 0],'HessEstFix',5)); % negative coefficient of attribute 3
+assert(isreal(r.b0_old) && r.b0_old(3) == 1 && isreal(r.bhat),'MNL, ExpB: starting value %s for a negative regression coefficient.',num2str(r.b0_old(3)));
+fprintf('MNL_EXPB_HELD_PASS held at %.2f, LL %.4f\n',c.bhat(3),c.LL);
 end
 
 function D = choices(seed,N)

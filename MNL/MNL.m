@@ -309,7 +309,7 @@ if ~exist('b0','var')
         end
     end
     if ~isempty(EstimOpt.ExpB)
-        b0(EstimOpt.ExpB) = max(log(b0(EstimOpt.ExpB)),1);
+        b0(EstimOpt.ExpB) = max(log(max(b0(EstimOpt.ExpB),0)),1); % 1 also for a negative regression coefficient, whose logarithm is complex
     end
 end
 
@@ -349,6 +349,14 @@ else
     end
 end
 
+if ~isempty(EstimOpt.ExpB) && EstimOpt.NumGrad == 0
+    EstimOpt.NumGrad = 1;
+    OptimOpt.GradObj = 'off';
+    if EstimOpt.Display ~= 0
+        cprintf(rgb('DarkOrange'), 'WARNING: Setting user-supplied gradient off - ExpB not supported by analytical gradient \n')
+    end
+end
+
 if ((isfield(EstimOpt, 'ConstVarActive') == 1 && EstimOpt.ConstVarActive == 1) || sum(EstimOpt.BActive == 0) > 0) && ~isequal(OptimOpt.GradObj,'on')
     if EstimOpt.Display ~= 0
         cprintf(rgb('DarkOrange'), 'WARNING: Setting user-supplied gradient on - otherwise parameters'' constraints will be ignored - switch to constrained optimization instead (EstimOpt.ConstVarActive = 1) \n')
@@ -362,14 +370,6 @@ end
 %         cprintf(rgb('DarkOrange'), 'WARNING: Setting user-supplied gradient to numerical - Yeo-Johnston transformation not supported by analytical gradient \n')
 % 	end
 % end
-
-if ~isempty(EstimOpt.ExpB) && EstimOpt.NumGrad == 0
-    EstimOpt.NumGrad = 1;
-    OptimOpt.GradObj = 'off';
-    if EstimOpt.Display ~= 0
-        cprintf(rgb('DarkOrange'), 'WARNING: Setting user-supplied gradient off - ExpB not supported by analytical gradient \n')
-    end
-end
 
 if (isfield(EstimOpt,'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) && isequal(OptimOpt.Algorithm,'quasi-newton') && isequal(OptimOpt.Hessian,'user-supplied')
     if EstimOpt.Display ~= 0
