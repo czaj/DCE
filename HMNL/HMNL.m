@@ -130,6 +130,14 @@ Results.R = [];
 Results.R_out = {};
 Results.stats = [];
 
+if nargin < 3 % check no. of inputs
+    error('Too few input arguments for HMNL(INPUT,EstimOpt,OptimOpt)')
+elseif nargin == 3 % HMNL(INPUT,EstimOpt,OptimOpt)
+    OptimOpt = EstimOpt;
+    EstimOpt = Results_old;
+    Results_old = struct();
+end
+
 if ~isfield(EstimOpt,'SaveTxtOutput') || isempty(EstimOpt.SaveTxtOutput)
     EstimOpt.SaveTxtOutput = 1;
 end
@@ -147,10 +155,6 @@ HMNL_OPT_STATE = struct();
 
 %% Check data and inputs
 
-
-if nargin < 3 % check no. of inputs
-    error('Too few input arguments for HMNL(INPUT,EstimOpt,OptimOpt)')
-end
 
 disp(' ');
 disp('__________________________________________________________________________________________________________________');

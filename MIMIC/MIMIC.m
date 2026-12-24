@@ -123,6 +123,10 @@ Results.stats = [];
 
 if nargin < 3 % check no. of inputs
 	error('Too few input arguments for MIMIC(INPUT,EstimOpt,OptimOpt)')
+elseif nargin == 3 % MIMIC(INPUT,EstimOpt,OptimOpt)
+    OptimOpt = EstimOpt;
+    EstimOpt = Results_old;
+    Results_old = struct();
 end
 
 disp(' ');

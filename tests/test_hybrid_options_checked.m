@@ -15,7 +15,11 @@ function test_hybrid_options_checked(parts)
 %              exitf = -999, so a batch script went on. With EstimOpt.RealMin = 2
 %              the error became a likelihood of 1e50 at the starting values, which was
 %              returned as the solution of a converged estimation.
-if nargin < 1 || isempty(parts), parts = {'dist','start','firsteval'}; end
+% 'arguments'  The call with three arguments, MODEL(INPUT,EstimOpt,OptimOpt), as in the help
+%              texts: MIMIC gives the results of the call with four, HMNL and HMXL, which
+%              need starting values, say so. Before the fix all three stopped with a message
+%              about the options of the optimizer.
+if nargin < 1 || isempty(parts), parts = {'dist','start','firsteval','arguments'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 
@@ -70,6 +74,22 @@ if ismember('firsteval',parts)
         end
         fprintf('HYBRID_FIRST_EVALUATION_ERROR_PASS %s\n',m{1});
     end
+end
+
+if ismember('arguments',parts)
+    F = hybrid_public_fixture('MIMIC');
+    a = run(F,3,'noB0',true); b = run(F,3,'three',true);
+    assert(isequal(a.bhat,b.bhat) && isequal(a.LL,b.LL),'MIMIC(INPUT,EstimOpt,OptimOpt) differs from the call with Results_old: LL %.6f and %.6f.',b.LL,a.LL);
+    for m = {'HMNL','HMXL'}
+        message = '';
+        try
+            run(hybrid_public_fixture(m{1}),1,'three',true);
+        catch ex
+            message = ex.message;
+        end
+        assert(contains(message,'No starting values available'),'%s(INPUT,EstimOpt,OptimOpt): expected the message about starting values, got "%s".',m{1},message);
+    end
+    fprintf('HYBRID_THREE_ARGUMENTS_PASS LL %.4f\n',b.LL);
 end
 end
 
