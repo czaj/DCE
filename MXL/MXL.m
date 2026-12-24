@@ -791,6 +791,7 @@ if useIS
     EstimOpt.ISSeed = double(EstimOpt.ISSeed);
 end
 
+callerStream = RandStream.getGlobalStream; putBack = onCleanup(@() RandStream.setGlobalStream(callerStream)); %#ok<NASGU> % the draws are seeded with Seed1 (rng makes a new global stream): the caller's stream is put back when the function ends
 if isfield(EstimOpt,'Seed1') == 1
     rng(EstimOpt.Seed1);
 end
