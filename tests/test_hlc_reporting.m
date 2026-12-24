@@ -1,0 +1,67 @@
+function test_hlc_reporting(parts)
+% HLC: what the model reports, against direct computations (synthetic data, seconds).
+% 'stats'  "LL at constant(s) only" and McFadden's pseudo-R2: the log-likelihood of HLC is
+%          that of the choices and the indicators together, but it was compared with the
+%          constants-only model of the choices alone, so the pseudo-R2 was far too low and
+%          usually negative. As in HMNL and HMXL the reference is now MNL0 with MIMIC0.
+if nargin < 1, parts = {'stats'}; end
+state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
+for p = cellstr(parts)
+    feval(['part_' p{1}]);
+end
+end
+
+%% Log-likelihood at constants only
+function part_stats()
+[I,E,b] = choices();
+[I,R,E,O] = prepare(I,E);
+r = estimate(b,I,R,E,O,5);
+y = reshape(I.Y,E.NAlt,[]); n = sum(y,2); choicesOnly = sum(n.*log(n/sum(n)));
+m = I.Xmea(1:E.NAlt*E.NCT:end,:); levels = accumarray(m(:,2),1);
+indicators = sum(log(normpdf(m(:,1),mean(m(:,1)),std(m(:,1),1))))+sum(levels.*log(levels/sum(levels)));
+assert(abs(R.MNL0.LL-choicesOnly) < 1e-6*abs(choicesOnly) && abs(r.MIMIC0.LL-indicators) < 1e-5*abs(indicators),...
+    'HLC: the models with constants only have LL %.4f (choices, direct %.4f) and %.4f (indicators, direct %.4f).',R.MNL0.LL,choicesOnly,r.MIMIC0.LL,indicators);
+assert(abs(r.stats(2)-(choicesOnly+indicators)) < 1e-5*abs(indicators),'HLC: LL at constants only is reported as %.4f; choices and indicators together give %.4f (choices alone %.4f).',r.stats(2),choicesOnly+indicators,choicesOnly);
+assert(abs(r.stats(3)-(1-r.LL/(choicesOnly+indicators))) < 1e-6 && r.stats(3) > 0,'HLC: McFadden''s pseudo-R2 is reported as %.4f; 1 - LL/LL0 is %.4f.',r.stats(3),1-r.LL/(choicesOnly+indicators));
+fprintf('HLC_STATS_PASS LL %.4f, LL at constants %.4f, McFadden''s pseudo-R2 %.4f\n',r.LL,r.stats(2),r.stats(3));
+end
+
+%% Helpers
+function [I,E,b] = choices()
+% Two latent classes with three attributes; membership depends on a latent variable driven
+% by x and measured by a continuous indicator (OLS) and one with four ordered levels.
+% b: [attributes by class; class membership (constant, LV); structural; OLS (constant, LV,
+% log sigma); ordered probit (LV, first threshold, log increments)], used as starting values.
+rng(11,'twister'); N = 100; T = 5; A = 3; K = 3;
+X = zeros(A,T,N,K); X(1:2,:,:,1) = randi([0 1],2,T,N); X(1:2,:,:,2) = randn(2,T,N); X(:,:,:,3) = -abs(randn(A,T,N));
+B = [1.1 -.4;.7 .3;.6 1.3]; x = randn(N,1); LV = .6*x+randn(N,1); LV = (LV-mean(LV))/std(LV); Y = zeros(A,T,N);
+for n = 1:N
+    c = 1+(rand > 1/(1+exp(-.3-LV(n))));
+    u = reshape(reshape(X(:,:,n,:),A*T,K)*B(:,c),A,T)-log(-log(rand(A,T)));
+    [~,j] = max(u,[],1); Y(:,:,n) = double((1:A)' == j);
+end
+mea = [.5+.9*LV+.6*randn(N,1),1+sum(.7*LV+randn(N,1) > [-.8 .1 .9],2)];
+I = struct('Y',Y(:),'Xa',reshape(X,[],K),'Xstr',repelem(x,A*T,1),'Xmea',repelem(mea,A*T,1));
+E = struct('NP',N,'NCT',T,'NAlt',A,'NClass',2,'NLatent',1,'WTP_space',0,'MeaSpecMatrix',[0 2],'MeaMatrix',[1 1],'NRep',30);
+b = [B(:);.3;1;.6;.5;.9;log(.6);.7;-.8;log(.9);log(.8)];
+end
+
+function [I,R,E,O] = prepare(I,E)
+E.Display = 0; E.SaveTxtOutput = 0; E.OutputDir = tempdir; E.ProjectName = 'test_hlc_reporting'; E.GPU = 'cpu'; %#ok<STRNU>
+[~,I,R,E,O] = evalc('DataCleanDCE(I,E)');
+O.Display = 'off'; E.HessEstFix = 1; E.RobustStd = 0;
+end
+
+function [r,text] = estimate(b,I,R,E,O,maxIter) %#ok<INUSL>
+% HLC from the starting values b; maxIter = 0 evaluates at the starting values.
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+B_backup = []; R.HLC.b0 = b(:);
+if ~isempty(maxIter), O.MaxIter = maxIter; end %#ok<NASGU>
+[text,r] = evalc('HLC(I,R,E,O)'); r.bhat = r.bhat(:);
+end
+
+function setBackup(b)
+global B_backup %#ok<GVMIS>
+B_backup = b;
+end
