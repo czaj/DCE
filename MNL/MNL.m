@@ -670,6 +670,14 @@ if isfield(Results_old,'MNL0') && isfield(Results_old.MNL0,'LL')
     Results.stats = [Results.LL;Results_old.MNL0.LL;1-Results.LL/Results_old.MNL0.LL;R2;((2*EstimOpt.Params - 2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.Params - 2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.Params];
 end
 
+% The tables show the parameters of the model: exp(b) for those estimated in logs (EstimOpt.ExpB),
+% with delta-method standard errors. Results.bhat, std, ihess and R keep the logs.
+estimated = struct('bhat',Results.bhat,'std',Results.std);
+if ~isempty(EstimOpt.ExpB)
+    Results.bhat(EstimOpt.ExpB) = exp(Results.bhat(EstimOpt.ExpB));
+    Results.std(EstimOpt.ExpB) = Results.bhat(EstimOpt.ExpB).*Results.std(EstimOpt.ExpB);
+end
+
 if EstimOpt.WTP_space ~= 0 % one row for each non-monetary attribute; bhat goes on with the cost and the parameters of Xm, Xs and NLTVariables
     WTPIdx = 1:EstimOpt.NVarA-EstimOpt.WTP_space;
     Results.WTP = [Results.bhat(WTPIdx) Results.std(WTPIdx) Results.bhat(WTPIdx)-norminv(0.975,0,1)*Results.std(WTPIdx) Results.bhat(WTPIdx)+norminv(0.975,0,1)*Results.std(WTPIdx)];
@@ -704,6 +712,10 @@ if EstimOpt.NVarS > 0
     Results.DetailsS = [];
     Results.DetailsS(:,1) = Results.bhat(EstimOpt.NVarA*(1+NVarMOld)+1:EstimOpt.NVarA*(1+NVarMOld)+EstimOpt.NVarS);
     Results.DetailsS(:,3:4) = [Results.std(EstimOpt.NVarA*(1+NVarMOld)+1:EstimOpt.NVarA*(1+NVarMOld)+EstimOpt.NVarS),pv(Results.bhat(EstimOpt.NVarA*(1+NVarMOld)+1:EstimOpt.NVarA*(1+NVarMOld)+EstimOpt.NVarS),Results.std(EstimOpt.NVarA*(1+NVarMOld)+1:EstimOpt.NVarA*(1+NVarMOld)+EstimOpt.NVarS))];
+end
+if ~isempty(EstimOpt.ExpB)
+    Results.bhat = estimated.bhat;
+    Results.std = estimated.std;
 end
 
 

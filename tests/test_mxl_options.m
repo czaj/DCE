@@ -34,7 +34,8 @@ function test_mxl_options(parts)
 % 'logarithm'   Scores = 1 with a Box-Cox parameter of 0.
 % 'refit'       fixed importance sampling after unscrambled Sobol draws (Draws = 5), whose common
 %               points gave a wrong optimum or an error of the optimizer.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit'}; end
+% 'expb'        ExpB: the tables show the parameters of the model, not their logarithms.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit','expb'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -241,6 +242,17 @@ end
 end
 
 function v = field(s,name), v = NaN; if isfield(s,name), v = s.(name); end, end
+
+function part_expb()
+D = choices(11,200);
+for full = 0:1
+    F = struct('Dist',[0 0 1],'FullCov',full,'HessEstFix',5); a = estimate(D,F,[.9;.7;-.4;.8*ones(3*(1-full),1);repmat([.8;0;0;.8;0;.8],full,1)]);
+    d = 4:6; if full, d = [4 7 9]; end, b = a.bhat; e = zeros(1,numel(b)); e(d) = 1; b(d) = log(abs(b(d))); F.ExpB = e; F.HessEstFix = 3; c = estimate(D,F,b); worst = 0;
+    for f = [{'DetailsA','DetailsV'},repmat({'DetailsVcov','DetailsVcor'},1,full)], gap = max(abs(c.(f{1})-a.(f{1})),[],'all'); worst = max(worst,gap); assert(gap < 2e-3,'MXL, ExpB, FullCov %d: %s is %s, without ExpB %s.',full,f{1},mat2str(c.(f{1}),3),mat2str(a.(f{1}),3)); end
+    assert(abs(c.LL-a.LL) < 1e-6 && max(abs(exp(c.bhat(d))-abs(a.bhat(d)))) < 1e-3,'MXL, ExpB: Results.bhat must keep the logarithms.');
+    fprintf('MXL_EXPB_PASS FullCov %d: tables differ from the model without ExpB by %.1e\n',full,worst);
+end
+end
 
 function gap = se(a,b)
 free = isfinite(b.std); gap = max(abs(a.std(free)./b.std(free)-1));

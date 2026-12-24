@@ -1320,6 +1320,17 @@ end
 % save out_MXL1
 % return
 
+% The tables show the parameters of the model: exp(b) for those estimated in logs (EstimOpt.ExpB),
+% with delta-method standard errors, as for Dist 3, 4 and 9-17. bhat, std and ihess keep the logs.
+estimated = struct('bhat',Results.bhat,'std',Results.std,'ihess',Results.ihess);
+if ~isempty(EstimOpt.ExpB)
+    dExp = ones(numel(Results.bhat),1);
+    dExp(EstimOpt.ExpB) = exp(Results.bhat(EstimOpt.ExpB));
+    Results.bhat(EstimOpt.ExpB) = dExp(EstimOpt.ExpB);
+    Results.std = dExp.*Results.std;
+    Results.ihess = dExp.*Results.ihess.*dExp';
+end
+
 if EstimOpt.FullCov == 0
     Results.DetailsA(1:NVarA,1) = Results.bhat(1:NVarA);
     Results.DetailsA(1:NVarA,3:4) = [Results.std(1:NVarA),pv(Results.bhat(1:NVarA),Results.std(1:NVarA))];
@@ -1846,6 +1857,11 @@ elseif EstimOpt.FullCov == 1
 
     Results.DetailsVcov = Results.DetailsVcov*Results.DetailsVcov';
     Results.DetailsVcor = corrcov(Results.DetailsVcov);
+end
+if ~isempty(EstimOpt.ExpB)
+    Results.bhat = estimated.bhat;
+    Results.std = estimated.std;
+    Results.ihess = estimated.ihess;
 end
 
 if NVarSpike > 0

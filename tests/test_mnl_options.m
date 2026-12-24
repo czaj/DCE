@@ -16,7 +16,8 @@ function test_mnl_options(parts)
 % 'zeros'       zeros in one of two Box-Cox attributes are shifted.
 % 'checks'      invalid NLTVariables, ExpB, HessEstFix and ConstVarActive stop before the estimation;
 %               WTP_matrix as a column or empty; a warning if Xm has a wrong number of rows.
-if nargin < 1, parts = {'underflow','optimizer','robust','held','wtp','zeros','checks'}; end
+% 'expb'        ExpB: the table shows the coefficients of the model, not their logarithms.
+if nargin < 1, parts = {'underflow','optimizer','robust','held','wtp','zeros','checks','expb'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -86,6 +87,13 @@ assert(isequal(a.bhat,b.bhat,c.bhat),'MNL: EstimOpt.WTP_matrix as a column or em
 D.Xm = randn(100,1); lastwarn(''); r = estimate(D,struct()); [~,id] = lastwarn;
 assert(numel(r.bhat) == 4 && strcmp(id,'MNL:Xm'),'MNL: no warning that INPUT.Xm with a wrong number of rows is left out (last warning ''%s'').',id);
 fprintf('MNL_CHECKS_PASS\n');
+end
+
+function part_expb()
+D = choices(606,200); a = estimate(D,struct('HessEstFix',4)); c = estimate(D,struct('ExpB',[0 0 1 1],'HessEstFix',5),[.1;.1;-1;-1]);
+gap = max(abs(c.DetailsA(:,[1 3])./a.DetailsA(:,[1 3])-1),[],'all');
+assert(gap < 5e-3 && max(abs(exp(c.bhat(3:4))-a.bhat(3:4))) < 1e-4 && isequal(c.bhat,c.R(:,1)),'MNL, ExpB: coefficients and SE of the table differ by %.2g from those of the model without ExpB.',gap);
+fprintf('MNL_EXPB_TABLE_PASS table differs from the model without ExpB by %.1e\n',gap);
 end
 
 function D = choices(seed,N)
