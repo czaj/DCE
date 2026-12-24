@@ -1115,7 +1115,7 @@ for s = 1:size(b0Starts,2) % several starts only for probability masses
     elseif EstimOpt.ConstVarActive == 1 % equality constraints
         EstimOpt.CONS1 = diag(1 - EstimOpt.BActive);
         EstimOpt.CONS1(sum(EstimOpt.CONS1,1)==0,:) = [];
-        EstimOpt.CONS2 = zeros(size(EstimOpt.CONS1,1),1);
+        EstimOpt.CONS2 = EstimOpt.CONS1*b0(:);
         %     EstimOpt.CONS1 = sparse(EstimOpt.CONS1);
         %     EstimOpt.CONS2 = sparse(EstimOpt.CONS2);
         if EstimOpt.HessEstFix == 0

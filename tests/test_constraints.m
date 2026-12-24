@@ -4,10 +4,10 @@ function test_constraints(models)
 % A parameter with EstimOpt.BActive = 0 is held at its starting value, as the headers
 % and the printed line say, and the estimates are those of the unconstrained optimizer
 % with the same BActive.
-% Before, GMXL and LML stopped after the optimization (the label of the Hessian read
-% OptimOpt.HessUpdate, which the options of fmincon do not have) and all of them
+% Before, MNL, GMXL and LML stopped after the optimization (the label of the Hessian
+% read OptimOpt.HessUpdate, which the options of fmincon do not have) and all four
 % constrained the parameters to zero instead of their starting values.
-if nargin < 1, models = {'GMXL','LML'}; end
+if nargin < 1, models = {'MNL','MXL','GMXL','LML'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 [I,R,E,O,I1,R1,E1,O1] = choices();
 assert(isa(O,'optim.options.Fminunc') && isa(O1,'optim.options.Fmincon'),'DataCleanDCE must prepare fmincon options for ConstVarActive = 1.');
