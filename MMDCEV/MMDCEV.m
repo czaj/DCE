@@ -377,6 +377,21 @@ else
 end
 
 
+if sum(EstimOpt.BActive == 0) > 0 % parameters are held by zeros in the gradient and in the BHHH matrix supplied to fminunc
+    if ~isequal(OptimOpt.GradObj,'on')
+        if EstimOpt.Display ~= 0
+            cprintf(rgb('DarkOrange'), 'WARNING: Setting user-supplied gradient on - otherwise parameters'' constraints (EstimOpt.BActive) will be ignored \n')
+        end
+        OptimOpt.GradObj = 'on';
+    end
+    if isequal(OptimOpt.Algorithm,'trust-region') && ~isequal(OptimOpt.Hessian,'user-supplied')
+        if EstimOpt.Display ~= 0
+            cprintf(rgb('DarkOrange'), 'WARNING: Setting user-supplied (BHHH) Hessian on - with the finite-difference Hessian of fminunc parameters'' constraints (EstimOpt.BActive) will be ignored \n')
+        end
+        OptimOpt.Hessian = 'user-supplied';
+    end
+end
+
 if isfield(EstimOpt,'HessEstFix') == 0 
     EstimOpt.HessEstFix = 0;
 end 
