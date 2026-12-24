@@ -78,7 +78,10 @@ function test_hlc_options(parts)
 % 'backup'  GWMNL leaves a matrix in the global B_backup, one column per respondent. With as many
 %          rows as HLC has parameters it was taken for starting values and HLC stopped. It is not
 %          used; a vector of the right length is.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion','flat','syntax','backup'}; end
+% 'manyindicators'  21 indicators, the first one zero-inflated Poisson: the estimates of its count
+%          part were stored as Results.Xmea21 and replaced by those of indicator 21, in Results
+%          and in the table. They are in Results.Xmea2_1; with fewer indicators in Xmea21.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion','flat','syntax','backup','manyindicators'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -357,6 +360,20 @@ B_backup = repmat(b,1,4); try, evalc('HLC(J,R,F,O)'); catch problem, message = p
 B_backup = b; [~,s] = evalc('HLC(J,R,F,O)');
 assert(contains(message,'No starting values available') && isequal(s.b0_old(:),b),'HLC with a matrix in B_backup and no other starting values: "%s".',message);
 fprintf('HLC_BACKUP_PASS\n');
+end
+
+%% Names of the count parts with many indicators
+function part_manyindicators()
+[I,E,b] = choices(); mea = I.Xmea(:,1); rng(3,'twister'); zip = repelem(poissrnd(2,E.NP,1).*(rand(E.NP,1) > .3),E.NAlt*E.NCT,1);
+folder = tempname; mkdir(folder); removeFolder = onCleanup(@() rmdir(folder,'s')); %#ok<NASGU>
+for M = [2 21]
+    I.Xmea = [zip,repmat(mea,1,M-1)]; E.MeaSpecMatrix = [5 zeros(1,M-1)]; E.MeaMatrix = ones(1,M); E.Display = 1; E.OutputDir = folder;
+    [J,R,F,O] = prepare(I,E); r = estimate([b(1:9);-1;.2;.6;.3;repmat(b(10:12),M-1,1)],J,R,F,O,0);
+    if M == 2, field = 'Xmea21'; else, field = 'Xmea2_1'; end
+    assert(isfield(r,field) && isequal(r.(field)(:,1),r.bhat(12:13)) && isequal(r.(sprintf('Xmea%d',M))(:,1),r.bhat(end-2:end)) && sum(strcmp(r.R_out(:),'Poisson model')) == 1,...
+        'HLC with %d indicators: Results or the table has no count part of the first one (Results.%s).',M,field);
+end
+fprintf('HLC_MANY_INDICATORS_PASS\n');
 end
 
 %% Helpers
