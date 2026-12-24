@@ -36,7 +36,10 @@ measured performance from recommended practice.
 - `EstimOpt.HessEstFix = 5`: HMXL, HMNL and MIMIC now support central differences
   of their analytical gradients through Tools' `hessianFromGradient`, with
   observation weights and inactive-parameter handling. The usual robust
-  covariance option remains applicable.
+  covariance option remains applicable. The default, `HessEstFix = 0`, is
+  changed to it (to 3 with a numerical gradient), with a message, where the matrix
+  the optimizer returns gives no valid standard errors: with `ConstVarActive = 1`,
+  `NumGrad = 1` and L-BFGS.
 
 `clear hybrid_likelihood` releases the current cache and resets GPU selection.
 Changed data, options, model or process pool replace the cache; changed
@@ -71,7 +74,7 @@ Fields of `EstimOpt`, all optional. MIMIC ignores those that concern choices.
 | `Dist` | 0 | HMXL: -1 constant, 0 normal, 1 lognormal, 2 normal censored at zero; HMNL transforms the coefficient, which varies with the latent variables only: 0 and -1 as it is, 1 its exponent, 2 `max(b,0)`. Other values are an error |
 | `CountCut` | 80 | larger counts are set to it (types 3-6) |
 | `MissingIndMea` | - | 1 marks an indicator as missing in addition to NaN and Inf; the size of `INPUT.Xmea`, or one row per respondent |
-| `NamesLV`, `NamesStr`, `NamesMea`, `NamesMeaExp` | numbers | names in the tables |
+| `NamesLV`; `NamesStr`, `NamesMea`, `NamesMeaExp` | `LV 1`, ...; numbers | names in the tables |
 | `MaxAbsB` | 1000 | HMNL and HMXL reject a point with a larger parameter (in absolute value), also when the maximum lies there: rescale the variable or raise the limit |
 | `RealMin` | 0 | 1: floor of `realmin` for the simulated probability; 2 and 3: penalties and floors (`ProbMin`, 1e-300) instead of rejected points, 3 also limits the gradient (`MaxAbsGrad`) |
 | `MaxExp`, `SigmaMin` | 50, 1e-8 | limits of the exponents of thresholds and `sigma` |

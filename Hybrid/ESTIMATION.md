@@ -120,7 +120,9 @@ constraints require fmincon, retain the legacy path. The built-in equality-only
 path now fixes coefficients to their supplied initial values, not always zero.
 `LVMatrix` now addresses the actual LV-link block after observed interactions
 and the selected covariance parameterization. A zero entry fixes the matching
-link at its starting value: supply a zero start if the intended path is absent.
+link at the starting value you supply (`old.<model>.b0`): supply a zero there if the
+intended path is absent. Without starting values of your own the link is held at
+zero, whatever the values are that the model takes from earlier results.
 
 ## Units and computing resources
 
