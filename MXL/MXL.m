@@ -471,6 +471,7 @@ if EstimOpt.FullCov == 0
             end
             b0(EstimOpt.Dist == 1) = log(b0(EstimOpt.Dist == 1));
         end
+        b0 = positiveStart(b0,EstimOpt);
 
         if sum(EstimOpt.Dist == -1) > 0 % Fixed
             indx = find(EstimOpt.Dist == -1);
@@ -611,6 +612,7 @@ else % EstimOpt.FullCov == 1
                 end
                 b0(EstimOpt.Dist == 1) = log(b0(EstimOpt.Dist == 1));
             end
+            b0 = positiveStart(b0,EstimOpt);
 
             if sum(EstimOpt.Dist == 3) > 0 % Triangular
                 b0(EstimOpt.Dist == 3) = log(b0(EstimOpt.Dist == 3) -EstimOpt.Triang');
@@ -2103,6 +2105,21 @@ else
     label = OptimOpt.Hessian;
 end
 if iscell(label), label = sprintf('%s(%d)',label{1},label{2}); else, label = char(label); end
+end
+
+function b0 = positiveStart(b0,EstimOpt)
+% The starting values of Dist 3, 4 and 9-17 are logarithms of the MNL coefficients (of
+% the distance from EstimOpt.Triang for 3): a coefficient that is not positive gets an
+% arbitrary value, as for lognormal coefficients. Before, its logarithm was complex and
+% stopped the optimizer.
+D = EstimOpt.Dist(:);
+lower = zeros(numel(D),1);
+lower(D == 3) = EstimOpt.Triang;
+low = find((D == 3 | D == 4 | (D >= 9 & D <= 17)) & b0(1:numel(D)) <= lower);
+if ~isempty(low)
+    cprintf(rgb('DarkOrange'),['WARNING: MNL estimates of attribute(s) ',num2str(low'),' are not above the lower limit that their distribution (EstimOpt.Dist) needs - using arbitrary starting values (this may not solve the problem - sign of the attribute may need to be reversed) \n'])
+    b0(low) = lower(low)+1.01;
+end
 end
 
 function [EstimOpt,NVarSpike] = spikeOptions(EstimOpt)

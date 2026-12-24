@@ -22,9 +22,10 @@ function test_mxl_options(parts)
 %               transformed variables. Before, it used the Xs of the first alternative.
 % 'limit'       EstimOpt.MaxAbsB: an error if a starting value exceeds it and a warning if the
 %               optimizer stops there. Before, a log-likelihood of -1e50 was returned as a result.
+% 'positive'    starting values of Dist 3, 4 and 9-17 from negative MNL coefficients (were complex).
 % 'noresults'   MXL without earlier results, also with BActive, ConstVarActive and ExpB.
 % 'zeros'       zeros in one of two Box-Cox attributes are shifted.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','noresults','zeros'}; end
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','noresults','zeros'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -149,6 +150,15 @@ assert(c.LL > r.LL && max(abs(c.bhat)) > 1000 && c.RejectedEvaluations == 0 && ~
 trial_points('begin','GMXL',optimoptions('fminunc')); for f = [5 NaN 5 5], trial_points('check','GMXL',f,0,f,0); end % the last two for the Hessian
 text = evalc('q = trial_points(''finish'',''GMXL'',struct(''g'',0,''output'',struct(''funcCount'',2)),5);'); assert(contains(text,'do not treat this solution as converged'),'trial_points: no warning about a rejected last step.');
 fprintf('MXL_PARAMETER_LIMIT_PASS LL %.4f at the limit, %.4f without it\n',r.LL,c.LL);
+end
+
+function part_positive()
+D = choices(10,100); D.Xa(:,1) = -D.Xa(:,1); % negative MNL coefficient of attribute 1
+for full = 0:1, for d = [3 4 9 12]
+    [r,text] = estimate(D,struct('Dist',[d 0 0],'FullCov',full,'MaxIter',1,'HessEstFix',1));
+    assert(isreal(r.b0_old) && all(isfinite(r.b0_old)) && contains(text,'arbitrary starting values'),'MXL, Dist %d with a negative MNL coefficient, FullCov %d: starting values %s.',d,full,mat2str(r.b0_old',3));
+end, end
+fprintf('MXL_POSITIVE_START_PASS\n');
 end
 
 function part_noresults()
