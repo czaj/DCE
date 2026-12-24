@@ -506,7 +506,15 @@ else
     for n = 1:NoReg
         disp(['Estimating ', num2str(n,'%1.0f'), '/', num2str(NoReg, '%1.0f'), ' model'])
 
-        FindIndx = find(INPUT.Crds(:,1) == Crds(n,1) & INPUT.Crds(:,2) == Crds(n,2));
+        if EstimOpt.BandNo == 0
+            FindIndx = find(INPUT.Crds(:,1) == Crds(n,1) & INPUT.Crds(:,2) == Crds(n,2));
+        else % a local model for each combination of coordinates and additional variables, as without the bootstrap
+            TmpX = INPUT.Crds(:,1) == Crds(n,1) & INPUT.Crds(:,2) == Crds(n,2);
+            for aa = 1:size(INPUT.Crds2,2)
+                TmpX = TmpX & INPUT.Crds2(:,aa) == Crds(n,2+aa);
+            end
+            FindIndx = find(TmpX);
+        end
         LocNo = length(FindIndx);
         Weights_n = Weights(:,FindIndx(1))/sum(Weights(:,FindIndx(1)),1)*EstimOpt.NP;
 
