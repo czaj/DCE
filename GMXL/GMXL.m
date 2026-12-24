@@ -628,10 +628,10 @@ if (isfield(EstimOpt,'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) && 
 end
 if EstimOpt.RobustStd == 1 && (EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2)
     EstimOpt.RobustStd = 0;
-    cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH aproximation of hessian \n')
+    cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH approximation of hessian \n')
 end
 
-cprintf('Opmization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
+cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
 
 if strcmp(OptimOpt.GradObj,'on')
     if EstimOpt.NumGrad == 0
@@ -1032,6 +1032,8 @@ switch EstimOpt.Draws
     case 6
         Tail(14,2) = {[num2str(EstimOpt.NRep),' ','Sobol draws with random linear scramble and random digital shift (skip = ',num2str(EstimOpt.HaltonSkip),'; leap = ',num2str(EstimOpt.HaltonLeap),')']};
         Tail{14,2} = [Tail{14,2} '; layout = ' char(EstimOpt.SobolLayout)];
+    case 7
+        Tail(14,2) = {[num2str(EstimOpt.NRep),' ','modified Latin hypercube (MLHS) draws']};
 end
 
 Tail(15,2) = {OptimOpt.Algorithm;};

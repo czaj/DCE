@@ -150,7 +150,7 @@ elseif sum(Dist == 5) > 0
         error('Weibull distribution can only be used with non-correlated parameters');
     end
     if gamma ~= 0
-        error('Weibull distributed attriute parameters possible only with G-MNL Type II');
+        error('Weibull distributed attribute parameters possible only with G-MNL Type II');
     else
         b_mtx = zeros(NVarA,NP*NRep);
         err2 = err(1:end-1,:);
