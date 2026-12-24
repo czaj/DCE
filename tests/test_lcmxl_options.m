@@ -5,7 +5,12 @@ function test_lcmxl_options(parts)
 %          stopped before the estimation (the fmincon options have no HessUpdate property),
 %          and the constraints held the parameters with BActive = 0 at zero instead of their
 %          starting values. The result equals the one of fminunc with the same BActive.
-if nargin < 1, parts = {'constvaractive'}; end
+% 'constant'  Dist = -1 (a coefficient without variation in its class) with pseudo-random
+%          (Draws = 1) or Latin hypercube draws (Draws = 2): the draws of that coefficient
+%          were set to zero only for the quasi-random draws, otherwise it was normally
+%          distributed with its st. deviation held at the starting value. The likelihood
+%          equals a direct computation with a constant coefficient for every type of draws.
+if nargin < 1, parts = {'constvaractive','constant'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -24,6 +29,20 @@ assert(abs(r.bhat(1)-b(1)) < 1e-8 && isnan(r.std(1)),'LCMXL, ConstVarActive = 1:
 assert(abs(r.LL-held.LL) < 1e-4 && max(abs(r.bhat-held.bhat)) < 1e-2,'LCMXL, ConstVarActive = 1: LL %.6f, with fminunc and the same BActive %.6f; estimates differ by %.2g.',r.LL,held.LL,max(abs(r.bhat-held.bhat)));
 assert(all(isfinite(r.std(2:end))) && r.stats(9) == numel(b)-1,'LCMXL, ConstVarActive = 1: standard errors of the free parameters or the number of parameters.');
 fprintf('LCMXL_CONSTVARACTIVE_PASS LL %.6f (fminunc %.6f), held parameter %.6f\n',r.LL,held.LL,r.bhat(1));
+end
+
+%% A coefficient without variation in its class, by type of draws
+function part_constant()
+[I,E,b] = choices(); E.Dist = [-1 0 1]; Dist = repmat([-1;0;1],1,2);
+for draws = [1 2 3 6]
+    F = E; F.Draws = draws;
+    [J,R,F,O] = prepare(I,F);
+    r = estimate(b,J,R,F,O,0);
+    LL = -sum(directLCMXL(J,r.EstimOpt,b,r.err,Dist));
+    assert(all(r.err([1 4],:) == 0,'all'),'LCMXL, Dist = -1, Draws %d: the constant coefficient has draws (largest %.2f).',draws,max(abs(r.err([1 4],:)),[],'all'));
+    assert(abs(r.LL-LL) < 1e-9*abs(LL),'LCMXL, Dist = -1, Draws %d: LL %.10f, direct with a constant coefficient %.10f.',draws,r.LL,LL);
+    fprintf('LCMXL_CONSTANT_PASS Draws %d: LL %.6f\n',draws,LL);
+end
 end
 
 %% Helpers
@@ -66,4 +85,28 @@ end
 function setBackup(b)
 global B_backup %#ok<GVMIS>
 B_backup = b;
+end
+
+function nll = directLCMXL(I,E,b,err,Dist)
+% Minus simulated log-likelihood of every respondent of the model without correlations,
+% from the draws of the model (rows: coefficients by class, columns: draws by respondent).
+% b = [means K x C; st. deviations K x C; class membership]; Dist: K x C, -1 constant,
+% 0 normal, 1 lognormal, 2 normal censored at zero.
+N = E.NP; T = E.NCT; A = E.NAlt; C = E.NClass; R = E.NRep; K = size(I.Xa,2);
+m = reshape(b(1:K*C),K,C); s = reshape(b(K*C+(1:K*C)),K,C); share = [1/(1+exp(-b(end))),1/(1+exp(b(end)))]; nll = zeros(N,1);
+for n = 1:N
+    rows = (n-1)*A*T+(1:A*T); P = zeros(1,C);
+    for c = 1:C
+        a = m(:,c)+s(:,c).*err((c-1)*K+(1:K),(n-1)*R+(1:R)); d = Dist(:,c);
+        a(d == -1,:) = repmat(m(d == -1,c),1,R); a(d == 1,:) = exp(a(d == 1,:)); a(d == 2,:) = max(a(d == 2,:),0);
+        p = ones(1,R);
+        for t = 1:T
+            r = rows((t-1)*A+(1:A)); y = I.Y(r); ok = ~isnan(y);
+            if ~any(ok), continue, end
+            u = exp(I.Xa(r(ok),:)*a); u = u./sum(u,1); y = y(ok); p = p.*u(y == 1,:);
+        end
+        P(c) = mean(p);
+    end
+    nll(n) = -log(P*share');
+end
 end

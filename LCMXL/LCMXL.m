@@ -475,8 +475,8 @@ elseif EstimOpt.Draws >= 3 % Quasi random Draws
             end
         end
     end
-    err_mtx(:,EstimOpt.Dist == -1) = 0;
 end
+err_mtx(:,EstimOpt.Dist == -1) = 0; % constant coefficients: no draws, whatever the type of draws
 
 
 %% Display Options
