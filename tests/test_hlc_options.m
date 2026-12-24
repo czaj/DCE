@@ -43,7 +43,9 @@ function test_hlc_options(parts)
 %          and the default path.
 % 'unused'  covariates of means (INPUT.Xm) and of scale (INPUT.Xs), which HLC does not have,
 %          were ignored without a word: now a warning.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused'}; end
+% 'labels'  Draws = 7 (MLHS) had no description in the output: the row "Simulation with" was
+%          empty; the heading of the measurement equations was misspelt, as in HMNL, HMXL, MIMIC.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -179,6 +181,19 @@ function part_unused()
 [r,text] = estimate(b,J,R,F,O,0);
 assert(contains(text,'INPUT.Xs') && numel(r.bhat) == numel(b),'HLC with INPUT.Xs: no warning that the covariates of scale are not used.');
 fprintf('HLC_UNUSED_INPUT_PASS\n');
+end
+
+%% Rows and headings of the output
+function part_labels()
+[I,E,b] = choices(); out = tempname; mkdir(out); tidy = onCleanup(@() rmdir(out,'s')); %#ok<NASGU>
+E.Draws = 7; E.Display = 1; E.OutputDir = out;
+[J,R,F,O] = prepare(I,E);
+[r,text] = estimate(b,J,R,F,O,0);
+first = r.R_out(:,1); first(~cellfun(@ischar,first)) = {''};
+label = r.R_out(strcmp(first,'Simulation with'),2);
+assert(isscalar(label) && ischar(label{1}) && contains(label{1},'MLHS'),'HLC, Draws = 7: the output does not describe the draws.');
+assert(numel(strfind(text,'Measurement equation for:')) == 2 && ~contains(text,'easurment'),'HLC: the headings of the two measurement equations.');
+fprintf('HLC_LABELS_PASS %s\n',label{1});
 end
 
 %% An MNL indicator that is not coded from 1, with missing choice tasks

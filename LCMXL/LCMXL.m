@@ -209,9 +209,9 @@ elseif length(EstimOpt.Dist) == EstimOpt.NVarA
 elseif length(EstimOpt.Dist) ~= EstimOpt.NClass*EstimOpt.NVarA
     EstimOpt.Dist = zeros(1,EstimOpt.NClass*EstimOpt.NVarA);
     if EstimOpt.WTP_space == 0
-        cprintf(rgb('DarkOrange'),'WARNING: incorrect number of distributions for random pararameters specified - overriding user setting and assuming normality \n')
+        cprintf(rgb('DarkOrange'),'WARNING: incorrect number of distributions for random parameters specified - overriding user setting and assuming normality \n')
     else
-        cprintf(rgb('DarkOrange'),'WARNING: incorrect number of distributions for random pararameters specified - overriding user setting and assuming normality (monetary parameters assumed log-normal) \n')
+        cprintf(rgb('DarkOrange'),'WARNING: incorrect number of distributions for random parameters specified - overriding user setting and assuming normality (monetary parameters assumed log-normal) \n')
         EstimOpt.Dist = reshape(EstimOpt.Dist,[EstimOpt.NVarA,EstimOpt.NClass]);
         EstimOpt.Dist(end-EstimOpt.WTP_space+1:end,:) = 1; % cost in WTP-space models log-normally distributed
         EstimOpt.Dist = reshape(EstimOpt.Dist,[1,EstimOpt.NVarA*EstimOpt.NClass]);
@@ -236,7 +236,7 @@ else
 end
 
 if det(INPUT.Xc'*INPUT.Xc) == 0
-    error('Xc matrix cointains collinear variables')
+    error('Xc matrix contains collinear variables')
 end
 
 EstimOpt.NVarC = size(INPUT.Xc,2); % no. of variables explaining class probabilities
@@ -532,10 +532,10 @@ end
 
 if EstimOpt.RobustStd == 1 && (EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2)
     EstimOpt.RobustStd = 0;
-    cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH aproximation of hessian \n')
+    cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH approximation of hessian \n')
 end
 
-cprintf('Opmization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
+cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
 
 if strcmp(OptimOpt.GradObj,'on')
     if EstimOpt.NumGrad == 0
@@ -568,7 +568,7 @@ else
         if EstimOpt.ApproxHess == 1
             cprintf('Hessian: '); cprintf('*Black','user-supplied, BHHH, ')
         else
-            cprintf('Hessian: '); cprintf('*Black','user-supplied, analytical, ')
+            cprintf('Hessian: '); cprintf('*Black','user-supplied, BHHH, ') % LL_lcmxl_MATlike supplies BHHH whatever ApproxHess says
         end
     else
         cprintf('Hessian: '); cprintf('*Black',['built-in, ' optimHessianApproximation(OptimOpt) ', '])
@@ -970,6 +970,8 @@ switch EstimOpt.Draws
     case 6
         Tail(14,2) = {[num2str(EstimOpt.NRep),' ','Sobol draws with random linear scramble and random digital shift (skip = ',num2str(EstimOpt.HaltonSkip),'; leap = ',num2str(EstimOpt.HaltonLeap),')']};
         Tail{14,2} = [Tail{14,2} '; layout = ' char(EstimOpt.SobolLayout)];
+    case 7
+        Tail(14,2) = {[num2str(EstimOpt.NRep),' ','modified Latin hypercube (MLHS) draws']};
 end
 
 Tail(15,2) = {OptimOpt.Algorithm;};
@@ -1006,7 +1008,7 @@ else
         if EstimOpt.ApproxHess == 1
             outHessian = 'user-supplied, BHHH, ';
         else
-            outHessian = 'user-supplied, analytical, ';
+            outHessian = 'user-supplied, BHHH, '; % LL_lcmxl_MATlike supplies BHHH whatever ApproxHess says
         end
     else
         outHessian = ['built-in, ',optimHessianApproximation(OptimOpt),', '];

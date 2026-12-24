@@ -354,7 +354,7 @@ end
 
 if EstimOpt.RobustStd == 1 && (EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2)
     EstimOpt.RobustStd = 0;
-    cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH aproximation of hessian \n')
+    cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH approximation of hessian \n')
 end
 
 if (isfield(EstimOpt, 'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) && isequal(OptimOpt.Algorithm,'quasi-newton') && isequal(OptimOpt.Hessian,'user-supplied')
@@ -362,7 +362,7 @@ if (isfield(EstimOpt, 'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) &&
     OptimOpt.Hessian = 'off';
 end
 
-cprintf('Opmization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
+cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
 
 if strcmp(OptimOpt.GradObj,'on')
     if EstimOpt.NumGrad == 0
@@ -395,7 +395,7 @@ else
         if EstimOpt.ApproxHess == 1
             cprintf('Hessian: '); cprintf('*Black','user-supplied, BHHH, ')
         else
-            cprintf('Hessian: '); cprintf('*Black','user-supplied, analytical, ')
+            cprintf('Hessian: '); cprintf('*Black','user-supplied, BHHH, ') % LL_lc_MATlike supplies BHHH whatever ApproxHess says
         end
     else
         cprintf('Hessian: '); cprintf('*Black',['built-in, ' optimHessianApproximation(OptimOpt) ', '])
@@ -794,7 +794,7 @@ else
         if EstimOpt.ApproxHess == 1
             outHessian = 'user-supplied, BHHH, ';
         else
-            outHessian = 'user-supplied, analytical, ';
+            outHessian = 'user-supplied, BHHH, '; % LL_lc_MATlike supplies BHHH whatever ApproxHess says
         end
     else
         outHessian = ['built-in, ',optimHessianApproximation(OptimOpt),', '];

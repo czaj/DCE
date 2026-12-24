@@ -40,7 +40,10 @@ function test_lcmxl_options(parts)
 %          ("Size arguments must be real integers"). It equals a direct computation.
 % 'unused'  covariates of means (INPUT.Xm) and EstimOpt.BActiveClass, which LCMXL does not have,
 %          were ignored without a word: now a warning for each.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused'}; end
+% 'labels'  Draws = 7 (MLHS) had no description in the output: the row "Simulation with" was
+%          empty. With a user-supplied Hessian and ApproxHess = 0 the output said "analytical",
+%          although the model always supplies BHHH.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -185,6 +188,18 @@ function part_unused()
 [r,text] = estimate(b,J,R,F,O,0);
 assert(contains(text,'INPUT.Xm') && contains(text,'BActiveClass') && numel(r.bhat) == numel(b),'LCMXL with INPUT.Xm and BActiveClass: no warning that they are not used.');
 fprintf('LCMXL_UNUSED_INPUT_PASS\n');
+end
+
+%% Rows of the output that describe the draws and the Hessian
+function part_labels()
+[I,E,b] = choices(); out = tempname; mkdir(out); tidy = onCleanup(@() rmdir(out,'s')); %#ok<NASGU>
+E.Draws = 7; E.Display = 1; E.OutputDir = out; E.ApproxHess = 0;
+[J,R,F,O] = prepare(I,E); O.Algorithm = 'trust-region'; O.Hessian = 'user-supplied';
+[r,text] = estimate(b,J,R,F,O,1);
+first = r.R_out(:,1); first(~cellfun(@ischar,first)) = {''}; row = @(name) char(r.R_out{strcmp(first,name),2});
+assert(contains(row('Simulation with'),'MLHS'),'LCMXL, Draws = 7: the output does not describe the draws ("%s").',row('Simulation with'));
+assert(contains(row('Hessian'),'user-supplied, BHHH') && ~contains(text,'user-supplied, analytical, '),'LCMXL, user-supplied Hessian with ApproxHess = 0: the output says "%s", the model supplies BHHH.',row('Hessian'));
+fprintf('LCMXL_LABELS_PASS %s; %s\n',row('Simulation with'),row('Hessian'));
 end
 
 %% Helpers

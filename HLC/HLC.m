@@ -211,7 +211,7 @@ if isfield(INPUT,'Xmea_exp') == 0 || numel(INPUT.Xmea_exp) == 0 % additional cov
 else
     if isfield(EstimOpt,'MeaExpMatrix') == 0 || length(EstimOpt.MeaExpMatrix) ~= size(INPUT.Xmea,2)
         EstimOpt.MeaExpMatrix = ones(1,size(INPUT.Xmea,2));
-        cprintf(rgb('DarkOrange'),'WARNING: MeaExpMatrix not defined - assuming that every measurment equation is explained with additional covariates /n')
+        cprintf(rgb('DarkOrange'),'WARNING: MeaExpMatrix not defined - assuming that every measurement equation is explained with additional covariates \n')
     else
         EstimOpt.MeaExpMatrix = EstimOpt.MeaExpMatrix(:)';
     end
@@ -219,32 +219,32 @@ end
 
 if isfield(EstimOpt,'MeaMatrix')
     if size(EstimOpt.MeaMatrix,2) ~= size(INPUT.Xmea,2) || size(EstimOpt.MeaMatrix,1) ~= EstimOpt.NLatent
-        error('Measurment equations erroneously defined (incorrect size of the MeaMatrix)')
+        error('Measurement equations erroneously defined (incorrect size of the MeaMatrix)')
     elseif ismember(0,(ismember(EstimOpt.MeaMatrix,[0,1])))
-        error('Measurment equations erroneously defined (incorrect values in the MeaMatrix)')
+        error('Measurement equations erroneously defined (incorrect values in the MeaMatrix)')
     elseif any(any(EstimOpt.MeaMatrix == 1,2) == 0)
         cprintf(rgb('DarkOrange'),'WARNING: Some of the LV not associated with any measurement equations.\n')
     elseif any(any(EstimOpt.MeaMatrix == 1) == 0)
-        error('Measurment equations erroneously defined (some measurement variables unused)')
+        error('Measurement equations erroneously defined (some measurement variables unused)')
     end
 elseif size(INPUT.Xmea,2) == 0
     EstimOpt.MeaMatrix = ones(EstimOpt.NLatent,size(INPUT.Xmea,2));
 else
     EstimOpt.MeaMatrix = ones(EstimOpt.NLatent,size(INPUT.Xmea,2));
-    disp('Assuming every Latent Variable in every measurment equation')
+    disp('Assuming every Latent Variable in every measurement equation')
 end
 
 if isfield(EstimOpt,'MeaSpecMatrix') == 0 || numel(EstimOpt.MeaSpecMatrix) == 0
     EstimOpt.MeaSpecMatrix = zeros(1,size(INPUT.Xmea,2));
     if size(INPUT.Xmea,2) > 0
-        disp('Using OLS for every measurment equation')
+        disp('Using OLS for every measurement equation')
     end
 end
 if numel(EstimOpt.MeaSpecMatrix) == 1 % if only one number provided - replicate it for all Measurement variables
     EstimOpt.MeaSpecMatrix = EstimOpt.MeaSpecMatrix*ones(1,size(INPUT.Xmea,2));
 end
 if size(EstimOpt.MeaSpecMatrix,2) ~= size(INPUT.Xmea,2)
-    error('Measurment specification (model) erroneously defined')
+    error('Measurement specification (model) erroneously defined')
 end
 
 EstimOpt.NVarStr = size(INPUT.Xstr,2);  % no. of variables in structural equation
@@ -277,15 +277,15 @@ end
 RowsP = 1:EstimOpt.NAlt*EstimOpt.NCT:size(INPUT.Xmea,1); % the rows the model uses: the first one of every respondent
 for i = 1:size(EstimOpt.MeaMatrix,2)
     if sum(isnan(INPUT.Xmea(INPUT.MissingInd==0 & (EstimOpt.MissingIndMea(:,i) == 0),i))) > 0
-        cprintf(rgb('DarkOrange'),'WARNING: Measurement variable %d contains NaN values - they will be treated as mising. \n', i)
+        cprintf(rgb('DarkOrange'),'WARNING: Measurement variable %d contains NaN values - they will be treated as missing. \n', i)
         EstimOpt.MissingIndMea(isnan(INPUT.Xmea(:,i)),i) = 1;
     end
     if sum(isinf(INPUT.Xmea(INPUT.MissingInd==0 & (EstimOpt.MissingIndMea(:,i) == 0),i))) > 0
-        cprintf(rgb('DarkOrange'),'WARNING: Measurement variable %d contains Inf values - they will be treated as mising. \n', i)
+        cprintf(rgb('DarkOrange'),'WARNING: Measurement variable %d contains Inf values - they will be treated as missing. \n', i)
         EstimOpt.MissingIndMea(isinf(INPUT.Xmea(:,i)),i) = 1;
     end
     if EstimOpt.MeaSpecMatrix(i) > 0 && numel(unique(INPUT.Xmea(INPUT.MissingInd == 0 & (EstimOpt.MissingIndMea(:,i) == 0),i))) > 10
-        cprintf(rgb('DarkOrange'),'WARNING: There are over 10 levels for measurement variable %d \\n',i)
+        cprintf(rgb('DarkOrange'),'WARNING: There are over 10 levels for measurement variable %d \n',i)
     end
     if EstimOpt.MeaSpecMatrix(i) == 1 % MNL
         INPUT.Xmea(:,i) = INPUT.Xmea(:,i) - min(INPUT.Xmea(RowsP(isfinite(INPUT.Xmea(RowsP,i))),i)) + 1; % make unique values positive (avoid problems with dummyvar), also in the rows of missing choice tasks
@@ -692,9 +692,9 @@ if (isfield(EstimOpt,'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) && 
 end
 if EstimOpt.RobustStd == 1 && (EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2)
     EstimOpt.RobustStd = 0;
-    cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH aproximation of hessian \n')
+    cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH approximation of hessian \n')
 end
-cprintf('Opmization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
+cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
 
 if strcmp(OptimOpt.GradObj,'on')
     if EstimOpt.NumGrad == 0
@@ -727,7 +727,7 @@ else
         if EstimOpt.ApproxHess == 1
             cprintf('Hessian: '); cprintf('*Black','user-supplied, BHHH, ')
         else
-            cprintf('Hessian: '); cprintf('*Black','user-supplied, analytical, ')
+            cprintf('Hessian: '); cprintf('*Black','user-supplied, BHHH, ') % LL_hlc_MATlike supplies BHHH whatever ApproxHess says
         end
     else
         cprintf('Hessian: '); cprintf('*Black',['built-in, ' hybrid_hessian_name(OptimOpt) ', '])
@@ -959,7 +959,7 @@ end
 for i = 1:size(INPUT.Xmea,2)
     tmp = EstimOpt.NVarMeaExp*(EstimOpt.MeaExpMatrix(i) ~= 0);
     model = model_name(EstimOpt.MeaSpecMatrix(i));
-    Heads.(strcat('Xmea',num2str(i)))(1:2,1) = [{['Measurment equation for:',' ',char(EstimOpt.NamesMea(i)),' (',model,')']};'lb'];
+    Heads.(strcat('Xmea',num2str(i)))(1:2,1) = [{['Measurement equation for:',' ',char(EstimOpt.NamesMea(i)),' (',model,')']};'lb'];
 
     if EstimOpt.MeaSpecMatrix(i) == 2
         ncut = numel(unique(INPUT.Xmea(isfinite(INPUT.Xmea(:,i)),i)))-1;
@@ -1034,6 +1034,8 @@ switch EstimOpt.Draws
     case 6
         Tail(14,2) = {[num2str(EstimOpt.NRep),' ','Sobol draws with random linear scramble and random digital shift (skip = ',num2str(EstimOpt.HaltonSkip),'; leap = ',num2str(EstimOpt.HaltonLeap),')']};
         Tail{14,2} = [Tail{14,2} '; layout = ' char(EstimOpt.SobolLayout)];
+    case 7
+        Tail(14,2) = {[num2str(EstimOpt.NRep),' ','modified Latin hypercube (MLHS) draws']};
 end
 
 Tail(15,2) = {OptimOpt.Algorithm};
@@ -1068,7 +1070,7 @@ else
         if EstimOpt.ApproxHess == 1
             outHessian = 'user-supplied, BHHH, ';
         else
-            outHessian = 'user-supplied, analytical, ';
+            outHessian = 'user-supplied, BHHH, '; % LL_hlc_MATlike supplies BHHH whatever ApproxHess says
         end
     else
         outHessian = ['built-in, ',hybrid_hessian_name(OptimOpt),', '];
