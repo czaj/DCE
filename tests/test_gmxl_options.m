@@ -35,11 +35,15 @@ function test_gmxl_options(parts)
 %          they differ between the choice tasks.
 % 'inputs' Without the constants-only MNL in Results_old the model stopped after the
 %          estimation; Gamma0 outside [0,1] is an error with an identifier.
+% 'hessian' HessEstFix = 0 with a numerical gradient, with L-BFGS or with ConstVarActive = 1:
+%          the optimizer returns no usable Hessian (no standard errors, inaccurate ones or an
+%          error after the estimation); it is replaced by the numerical one, or by
+%          differences of the analytical gradient.
 % 'held'   Parameters with BActive = 0 moved when fminunc builds the Hessian from
 %          differences of the gradient (trust-region algorithm, OptimOpt.Hessian 'off').
 % Part 'scale' also checks that the respondents do not share the draws of the scale
 % term (Draws = 5 with the layout 'respondent' removed the scale heterogeneity).
-if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths','count','uneven','respondent','inputs','held'}; end
+if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths','count','uneven','respondent','inputs','hessian','held'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -226,6 +230,21 @@ for gamma = {1.5,-.2,[]}
     assert(strcmp(id,'GMXL:Gamma0'),'GMXL with Gamma0 = %s must be the error GMXL:Gamma0.',mat2str(gamma{1}));
 end
 fprintf('GMXL_INPUTS_PASS no MNL0: LL %.4f, stats without LL0; Gamma0 outside [0,1] is refused\n',r.LL);
+end
+
+%% Hessian retained from the optimization
+function part_hessian()
+[I,R,E,O,b] = choices(struct); E.BActive = [1 1 1 0 0 0 0];
+E.Dist = [2 0 -1]; check('a numerical gradient',b.*[1;1;1;1;1;0;1],I,R,E,O,3); E.Dist = [0 0 0]; % the model takes a numerical gradient, and held parameters need GradObj 'on'
+P = O; P.HessianApproximation = 'lbfgs'; check('L-BFGS',b,I,R,E,P,5);
+[I,R,E,O,b] = choices(struct('constrained',1)); E.BActive = [1 1 1 0 0 0 0]; check('ConstVarActive = 1',b,I,R,E,O,5);
+end
+
+function check(name,b,I,R,E,O,other)
+E.HessEstFix = 0; [r,text] = estimate(b,I,R,E,O); E.HessEstFix = other; a = estimate(b,I,R,E,O);
+assert(r.EstimOpt.HessEstFix == other && contains(text,sprintf('HessEstFix from 0 to %d',other)) && isequal(r.bhat,a.bhat) && all(r.std(1:3) > 0) && isequaln(r.std,a.std), ...
+    'GMXL with %s and HessEstFix = 0: standard errors %s, with HessEstFix = %d %s.',name,mat2str(r.std(1:3)',3),other,mat2str(a.std(1:3)',3));
+fprintf('GMXL_HESSIAN_PASS %s: HessEstFix = 0 becomes %d\n',name,other);
 end
 
 %% Held parameters

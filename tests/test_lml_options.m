@@ -31,9 +31,12 @@ function test_lml_options(parts)
 %           when their average number is an integer, otherwise the model stopped.
 % 'mnl0'    Without the constants-only MNL in Results_old the model stopped after the
 %           estimation.
+% 'hessian' HessEstFix = 0 with a numerical gradient, with L-BFGS or with ConstVarActive = 1:
+%           the optimizer returns no usable Hessian (no standard errors, inaccurate ones or
+%           an error after the estimation).
 % 'region'  Parameters with BActive = 0 moved when fminunc builds the Hessian from
 %           differences of the gradient (trust-region algorithm, OptimOpt.Hessian 'off').
-if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','quick','uneven','mnl0','region'}; end
+if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','quick','uneven','mnl0','hessian','region'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -181,6 +184,17 @@ for quiet = 0:1
     assert(isequal(r.bhat,a.bhat) && all(isnan(r.stats(2:3))) && isequaln(r.stats([1 4:9]),a.stats([1 4:9])),'LML without MNL0 in Results_old, NoOutput %d: only its log-likelihood and the pseudo-R2 of McFadden are missing.',quiet);
 end
 fprintf('LML_MNL0_PASS no MNL0 in Results_old: LL %.4f, stats without LL0\n',r.LL);
+end
+
+%% Hessian retained from the optimization
+function part_hessian()
+for v = {{'a numerical gradient',0,1,'bfgs',3},{'L-BFGS',0,0,'lbfgs',5},{'ConstVarActive = 1',1,0,'',5}}
+    [name,constrained,numerical,update,other] = v{1}{:}; [I,R,E,O] = choices(struct('constrained',constrained)); E.NumGrad = numerical; E.BActive = [1 1 1 1 1 1-constrained]; if ~isempty(update), O.HessianApproximation = update; end, if strcmp(update,'lbfgs'), O.MaxIter = 4; end
+    k = E.BActive == 1; E.HessEstFix = 0; [r,text] = estimate(zeros(6,1),I,R,E,O); E.HessEstFix = other; a = estimate(zeros(6,1),I,R,E,O);
+    assert(r.EstimOpt.HessEstFix == other && contains(text,sprintf('HessEstFix from 0 to %d',other)) && isequal(r.bhat,a.bhat) && all(r.std(k) > 0) && isequaln(r.std,a.std), ...
+        'LML with %s and HessEstFix = 0: standard errors %s, with HessEstFix = %d %s.',name,mat2str(r.std(k)',3),other,mat2str(a.std(k)',3));
+    fprintf('LML_HESSIAN_PASS %s: HessEstFix = 0 becomes %d\n',name,other);
+end
 end
 
 %% Held parameters with the trust-region algorithm

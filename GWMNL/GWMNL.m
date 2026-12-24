@@ -261,6 +261,12 @@ if (isfield(EstimOpt, 'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) &&
     end
     OptimOpt.Hessian = 'off';
 end
+if EstimOpt.HessEstFix ~= 1 && ((EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)))
+    % The Hessian the optimizer returns is not the observed one here: fminunc differences a gradient
+    % that is itself a finite difference, and with L-BFGS it returns none.
+    cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from %d to 1 (Dekker (2014) formula) - the Hessian retained from the optimization gives no valid standard errors with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
+    EstimOpt.HessEstFix = 1;
+end
 
 cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
 

@@ -24,7 +24,9 @@ function test_gwmnl(parts)
 % 'missing' Alternatives that are missing in some choice tasks: estimates, standard errors
 %           and AIC against the weighted MNL (only the estimates were right, with
 %           NumGrad = 1; with the analytical gradient the model stopped).
-if nargin < 1, parts = {'local','pattern','search','options','wtp','missing'}; end
+% 'hessian' HessEstFix = 0 with a numerical gradient (standard errors were wrong) or with
+%           L-BFGS (the model stopped): replaced by HessEstFix = 1.
+if nargin < 1, parts = {'local','pattern','search','options','wtp','missing','hessian'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -136,6 +138,17 @@ for v = {{0,1,1},{0,0,0},{1,1,1}} % NumGrad, HessEstFix, Clustered
     N = E.NCT*E.NP; AIC = -2*LL/N+(2*K+1)/(N-K-2);
     assert(any(isnan(I.Y)) && gapB < 1e-4 && gapSE < 1e-3 && abs(r.AIC-AIC) < 1e-5,'GWMNL with missing alternatives, NumGrad %d, HessEstFix %d, Clustered %d: estimates differ by %.2g, standard errors by %.2g from the weighted MNL, AIC %.6f and %.6f.',E.NumGrad,E.HessEstFix,E.Clustered,gapB,gapSE,r.AIC,AIC);
     fprintf('GWMNL_MISSING_PASS NumGrad %d, HessEstFix %d, Clustered %d: estimates within %.1e, standard errors within %.1e, AIC %.6f\n',E.NumGrad,E.HessEstFix,E.Clustered,gapB,gapSE,AIC);
+end
+end
+
+%% Hessian retained from the optimization
+function part_hessian()
+[I,R,E,O] = choices(struct); E.BandVal = .25; E.HessEstFix = 1; a = estimate(I,R,E,O); E.HessEstFix = 0;
+for name = {'a numerical gradient','L-BFGS'}
+    F = E; P = O; if strcmp(name{1},'L-BFGS'), P.HessianApproximation = 'lbfgs'; else, F.NumGrad = 1; end
+    [r,text] = estimate(I,R,F,P); gap = max(abs(r.std(:)./a.std(:)-1));
+    assert(contains(text,'HessEstFix from 0 to 1') && gap < 1e-4 && abs(r.AIC-a.AIC) < 1e-6,'GWMNL with %s and HessEstFix = 0: standard errors differ by %.2g from those of HessEstFix = 1, AIC %.6f and %.6f.',name{1},gap,r.AIC,a.AIC);
+    fprintf('GWMNL_HESSIAN_PASS %s: HessEstFix = 0 becomes 1, standard errors within %.1e\n',name{1},gap);
 end
 end
 
