@@ -406,6 +406,22 @@ for i = 1:size(INPUT.Xmea,2)
         if EstimOpt.MeaExpMatrix(i) ~= 0
             EstimOpt.NamesLV = [EstimOpt.NamesLV;EstimOpt.NamesMeaExp];
         end
+    elseif EstimOpt.MeaSpecMatrix(i) == 6 % ZINB (as in HMNL: the two equations of ZIP and theta)
+        EstimOpt.NVarcut = EstimOpt.NVarcut + 3 + sum(EstimOpt.MeaMatrix(:,i)) + 2*EstimOpt.NVarMeaExp*(EstimOpt.MeaExpMatrix(i) ~= 0);
+        EstimOpt.CutMatrix(i) = 3 + 2*sum(EstimOpt.MeaMatrix(:,i)) + 2*EstimOpt.NVarMeaExp*(EstimOpt.MeaExpMatrix(i) ~= 0);
+        EstimOpt.NVarcut0 = EstimOpt.NVarcut0 + 3;
+        EstimOpt.Names = [EstimOpt.Names,'ZINB '];
+        k = find(EstimOpt.MeaMatrix(:,i) == 1);
+        for j = 1:2
+            EstimOpt.NamesLV = [EstimOpt.NamesLV;{'Cons.'}];
+            for n = 1:sum(EstimOpt.MeaMatrix(:,i),1)
+                EstimOpt.NamesLV = [EstimOpt.NamesLV;cellfun(@(x)[x num2str(k(n))],{'LV '},'UniformOutput',0)];
+            end
+            if EstimOpt.MeaExpMatrix(i) ~= 0
+                EstimOpt.NamesLV = [EstimOpt.NamesLV;EstimOpt.NamesMeaExp];
+            end
+        end
+        EstimOpt.NamesLV = [EstimOpt.NamesLV;{'Theta'}];
     end
 end
 

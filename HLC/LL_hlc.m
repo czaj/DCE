@@ -150,6 +150,26 @@ for i = 1:size(X_mea,2)
         L(~IndxZIP,:) = (1-pzip(~IndxZIP,:)).*exp(fit(~IndxZIP,:).*X_mea(~IndxZIP,i) - lam(~IndxZIP,:))./min(gamma(X_mea(~IndxZIP,i)+1),realmax);
         L_mea = L_mea.*L;
         l = l + 2*size(X,2);
+    elseif EstimOpt.MeaSpecMatrix(i) == 6 % ZINB
+        if EstimOpt.MeaExpMatrix(i) == 0
+            X = [ones(EstimOpt.NRep*EstimOpt.NP,1),LV(EstimOpt.MeaMatrix(:,i)' == 1,:)'];
+        else
+            X = [ones(EstimOpt.NRep*EstimOpt.NP,1),LV(EstimOpt.MeaMatrix(:,i)' == 1,:)',Xmea_exp];
+        end
+        bzip = bmea(l+1:l+size(X,2));
+        bnb = bmea(l+size(X,2)+1:l+2*size(X,2));
+        theta = exp(bmea(l+2*size(X,2)+1));
+        fit = reshape(X*bnb,[EstimOpt.NRep,EstimOpt.NP])';
+        pzip = reshape(exp(X*bzip),[EstimOpt.NRep,EstimOpt.NP])';
+        pzip = pzip./(1+pzip);
+        lam = exp(fit);
+        u = theta./(theta+lam);
+        L = min(gamma(theta+X_mea(:,i)),realmax)./(gamma(theta).*min(gamma(X_mea(:,i)+1),realmax));
+        L = (1-pzip).*L.*(u.^theta).*((1-u).^X_mea(:,i));
+        IndxZIP = X_mea(:,i) == 0;
+        L(IndxZIP,:) = L(IndxZIP,:) + pzip(IndxZIP,:);
+        L_mea = L_mea.*L;
+        l = l + 2*size(X,2) + 1;
     end
 end
 f = -log(max(realmin,mean(p.*L_mea,2)));

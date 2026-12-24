@@ -27,7 +27,11 @@ function test_hlc_options(parts)
 %          the data, which HLC does not have, the auxiliary models used them and HLC got too
 %          many starting values; with EstimOpt.ConstVarActive = 1 the auxiliary MNL stopped
 %          ("Constraints not provided"); Results.INPUT.Xc was overwritten.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary'}; end
+% 'zinb'  a zero-inflated negative binomial indicator (MeaSpecMatrix = 6), which the
+%          likelihood, the output and HMNL, HMXL and MIMIC have, stopped HLC ("Initial point
+%          must be non-empty"): its parameters were not counted. The log-likelihood equals
+%          a direct computation, also in the legacy path (EstimOpt.HybridBlockSize = 0).
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -107,6 +111,23 @@ E.ConstVarActive = 1; E.RealMin = 1; [J,R,F,O] = prepare(I,E); R.MIMIC.bhat = b(
 r = estimate([],J,R,F,O,2);
 assert(isfinite(r.LL) && abs(r.bhat(end)-b(end)) < 1e-8,'HLC, starting values from MIMIC with ConstVarActive = 1: held parameter %.6f, its starting value %.6f.',r.bhat(end),b(end));
 fprintf('HLC_AUXILIARY_MODELS_PASS files: %s\n',strjoin(names,', '));
+end
+
+%% Zero-inflated negative binomial indicator
+function part_zinb()
+[I,E,b] = choices(); rng(14,'twister'); x = I.Xstr(1:E.NAlt*E.NCT:end);
+counts = poissrnd(exp(.6+.4*x)).*(rand(E.NP,1) > .3);
+I.Xmea = repelem(counts,E.NAlt*E.NCT,1); E.MeaSpecMatrix = 6; E.MeaMatrix = 1;
+b = [b(1:9);-.8;-.4;.6;.4;log(2)]; % zero inflation (constant, LV), negative binomial (constant, LV), log theta
+for legacy = 0:1
+    F = E; if legacy, F.HybridBlockSize = 0; end
+    [J,R,F,O] = prepare(I,F);
+    r = estimate(b,J,R,F,O,0);
+    LL = -sum(directHLC(J,r.EstimOpt,b));
+    assert(numel(r.bhat) == numel(b) && size(r.DetailsM,1) == 5,'HLC with a ZINB indicator: %d parameters, %d of them in the measurement equation (14 and 5 expected).',numel(r.bhat),size(r.DetailsM,1));
+    assert(abs(r.LL-LL) < 1e-9*abs(LL),'HLC with a ZINB indicator (legacy path: %d): LL %.10f, direct %.10f.',legacy,r.LL,LL);
+end
+fprintf('HLC_ZINB_PASS LL %.6f\n',LL);
 end
 
 %% An MNL indicator that is not coded from 1, with missing choice tasks
