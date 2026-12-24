@@ -24,9 +24,11 @@ function test_gmxl_options(parts)
 %          or spike coefficients they were treated as normal without a message.
 % 'lengths' With gamma fixed (Gamma0 = 0 or 1) BActive may have one entry per element
 %          of Results.bhat, like the starting values in Results_old.GMXL_d.b0.
+% 'count'  A parameter without curvature has no standard error but was estimated: it is
+%          counted in k, AIC and BIC, as in MXL (it was left out).
 % Part 'scale' also checks that the respondents do not share the draws of the scale
 % term (Draws = 5 with the layout 'respondent' removed the scale heterogeneity).
-if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths'}; end
+if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths','count'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -161,6 +163,15 @@ for gamma = [0 1]
     R = rmfield(R,'GMXL_d');
     fprintf('GMXL_LENGTHS_PASS Gamma0 %d: BActive and b0 with one entry per element of bhat\n',gamma);
 end
+end
+
+%% Number of parameters
+function part_count()
+[I,R,E,O,b] = choices(struct('NS',1)); I.Xs(:) = 0; % a covariate of scale that is zero for everybody: its parameter cannot matter
+r = estimate(b,I,R,E,O,3); n = numel(b);
+assert(isnan(r.std(7)) && all(r.std([1:6 8]) > 0),'GMXL: only the parameter without curvature has no standard error.');
+assert(r.stats(9) == n && abs(r.stats(5)-(2*n-2*r.LL)/E.NObs) < 1e-12,'GMXL: k is %d with %d estimated parameters.',r.stats(9),n);
+fprintf('GMXL_COUNT_PASS %d parameters, one of them without curvature: k = %d\n',n,r.stats(9));
 end
 
 %% Common
