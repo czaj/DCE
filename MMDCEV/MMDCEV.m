@@ -409,7 +409,7 @@ if sum(EstimOpt.BActive == 0) > 0 % parameters are held by zeros in the gradient
     end
     if isequal(OptimOpt.Algorithm,'trust-region') && ~isequal(OptimOpt.Hessian,'user-supplied')
         if EstimOpt.Display ~= 0
-            cprintf(rgb('DarkOrange'), 'WARNING: Setting user-supplied (BHHH) Hessian on - with the finite-difference Hessian of fminunc parameters'' constraints (EstimOpt.BActive) will be ignored \n')
+            cprintf(rgb('DarkOrange'), 'WARNING: Setting user-supplied (BHHH) Hessian on - otherwise fminunc builds a finite-difference Hessian and parameters'' constraints (EstimOpt.BActive) will be ignored \n')
         end
         OptimOpt.Hessian = 'user-supplied';
     end
