@@ -460,7 +460,7 @@ if EstimOpt.BStrap == 0
             InvOmega = inv(Omega);
             J = J.*Weights_n(1:EstimOpt.NAlt-1:end,ones(EstimOpt.NVarA,1));
             J = reshape(J, EstimOpt.NCT, EstimOpt.NP, EstimOpt.NVarA);
-            J = squeeze(sum(J,1));
+            J = reshape(sum(J,1),[EstimOpt.NP,EstimOpt.NVarA]);
             U = J'*J;
             InvOmega = InvOmega*U*InvOmega;
         else
@@ -534,7 +534,7 @@ else
         end
         cprintf('\n')
         Results.bhat(:, FindIndx) =bhat(:, ones(LocNo,1));
-        stdx = squeeze(Results.bhatBS(:, FindIndx(1), :));
+        stdx = reshape(Results.bhatBS(:, FindIndx(1), :),[EstimOpt.NVarA,EstimOpt.NBStrap]);
         stdx = std(stdx,0,2);
         Results.std(:, FindIndx) =stdx(:, ones(LocNo,1));
         Results.LL(FindIndx) = -LL;

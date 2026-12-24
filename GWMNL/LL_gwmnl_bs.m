@@ -31,12 +31,12 @@ logprobs = log(max(probs,realmin)); %1 *N
 
 if EstimOpt.WTP_space == 0
     XXa = reshape(Xa, EstimOpt.NAlt, N, EstimOpt.NVarA);
-    Xhat = squeeze(sum(PX(:,:,ones(EstimOpt.NVarA,1)).*XXa,1)); % N x NVarA
+    Xhat = reshape(sum(PX(:,:,ones(EstimOpt.NVarA,1)).*XXa,1),[N,EstimOpt.NVarA]); % N x NVarA, also with one attribute
     J = Xa(y == 1, :) - Xhat;% N x NVarA
 else
     alphaX = Xa(:, 1:(EstimOpt.NVarA - EstimOpt.WTP_space)).*(B(EstimOpt.WTP_matrix,ones(EstimOpt.NAlt*N,1))');
     alphaXX = reshape(alphaX, EstimOpt.NAlt, N, EstimOpt.NVarA - EstimOpt.WTP_space);
-    Xhat1 = squeeze(sum(PX(:,:,ones(EstimOpt.NVarA- EstimOpt.WTP_space,1)).*alphaXX,1));
+    Xhat1 = reshape(sum(PX(:,:,ones(EstimOpt.NVarA- EstimOpt.WTP_space,1)).*alphaXX,1),[N,EstimOpt.NVarA - EstimOpt.WTP_space]);
     g1 = alphaX(y == 1, :) - Xhat1;
     % cost variables
     if EstimOpt.WTP_space == 1

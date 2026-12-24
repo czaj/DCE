@@ -32,13 +32,13 @@ f = sum(reshape(logprobs, EstimOpt.NCT, EstimOpt.NP),1)';
 if EstimOpt.NumGrad == 0 % with analitical gradient  
     if EstimOpt.WTP_space == 0
         XXa = reshape(Xa, EstimOpt.NAlt, N, EstimOpt.NVarA);
-        Xhat = squeeze(sum(P(:,:,ones(EstimOpt.NVarA,1)).*XXa,1)); % N x NVarA
+        Xhat = reshape(sum(P(:,:,ones(EstimOpt.NVarA,1)).*XXa,1),[N,EstimOpt.NVarA]); % N x NVarA, also with one attribute
         g = Xa(y == 1, :) - Xhat;% N x NVarA
        
     else
         alphaX = Xa(:, 1:(EstimOpt.NVarA - EstimOpt.WTP_space)).*(B(EstimOpt.WTP_matrix,ones(EstimOpt.NAlt*N,1))');
         alphaXX = reshape(alphaX, EstimOpt.NAlt, N, EstimOpt.NVarA - EstimOpt.WTP_space);
-        Xhat1 = squeeze(sum(P(:,:,ones(EstimOpt.NVarA- EstimOpt.WTP_space,1)).*alphaXX,1));
+        Xhat1 = reshape(sum(P(:,:,ones(EstimOpt.NVarA- EstimOpt.WTP_space,1)).*alphaXX,1),[N,EstimOpt.NVarA - EstimOpt.WTP_space]);
         g1 = alphaX(y == 1, :) - Xhat1;
         % cost variables
         if EstimOpt.WTP_space == 1
@@ -58,5 +58,5 @@ if EstimOpt.NumGrad == 0 % with analitical gradient
         g =[g1,g2];
     end
     g = sum(reshape(g, EstimOpt.NCT, EstimOpt.NP, EstimOpt.NVarA),1);
-    g = squeeze(g);
+    g = reshape(g,[EstimOpt.NP,EstimOpt.NVarA]);
 end
