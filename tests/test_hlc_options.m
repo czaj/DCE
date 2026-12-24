@@ -18,7 +18,16 @@ function test_hlc_options(parts)
 %          model: the means of all columns were subtracted from the selected ones. With a
 %          wrong number of entries a warning said "variables not normalized" and the model
 %          stopped all the same; it goes on, with the covariates as they are.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm'}; end
+% 'auxiliary'  starting values from MIMIC: HLC first estimates an MNL and an LC with the
+%          latent variable as a class covariate. They were to be silent (the field was
+%          spelt EstimOpt0.DISPLAY), but printed their tables and wrote their results
+%          files under the user's project name, replacing the user's own MNL results file
+%          and adding an LC one; without Results_old.MNL the auxiliary LC stopped ("run MNL
+%          first") although an MNL had just been estimated for it. With covariates of scale in
+%          the data, which HLC does not have, the auxiliary models used them and HLC got too
+%          many starting values; with EstimOpt.ConstVarActive = 1 the auxiliary MNL stopped
+%          ("Constraints not provided"); Results.INPUT.Xc was overwritten.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -70,6 +79,34 @@ E.StrNorm = [1 1 1]; E.MeaExpNorm = [1 1 1]; [J,R,F,O] = prepare(I,E);
 [r,text] = estimate(b,J,R,F,O,0);
 assert(contains(text,'variables not normalized') && isequal(r.INPUT.Xstr,[I.Xstr(1:rows:end,1),second]) && isequal(r.INPUT.Xmea_exp,extra),'HLC, three entries in StrNorm and MeaExpNorm for two covariates: expected a warning and the covariates as they are.');
 fprintf('HLC_STRNORM_PASS LL %.6f\n',r.LL);
+end
+
+%% Starting values from MIMIC: the auxiliary MNL and LC
+function part_auxiliary()
+[I,E,b] = choices(); out = tempname; mkdir(out); tidy = onCleanup(@() rmdir(out,'s')); %#ok<NASGU>
+E.OutputDir = out; E.Display = 1;
+[J,R,F,O] = prepare(I,E);
+[~,R.MNL] = evalc('MNL(J,R,F,O)'); % the user's own MNL, with its results file
+own = dir(fullfile(out,'MNL_results*.xlsx'));
+assert(isscalar(own),'The example needs the results file of the user''s MNL.');
+R.MIMIC.bhat = b(9:end); % structural and measurement parameters, as MIMIC returns them
+pause(1.1);
+[r,text] = estimate([],J,R,F,O,2);
+files = dir(fullfile(out,'*.xlsx')); names = {files.name}; mnl = files(strcmp(names,own.name));
+assert(isfinite(r.LL) && contains(text,'Estimating additional LC'),'HLC did not start from MIMIC.');
+assert(mnl.datenum == own.datenum && mnl.bytes == own.bytes,'HLC, starting values from MIMIC: the results file of the user''s MNL was written again.');
+assert(~any(startsWith(names,'LC_')) && any(startsWith(names,'HLC_')),'HLC, starting values from MIMIC: results files %s (an HLC file and no LC file expected).',strjoin(names,', '));
+assert(isempty(regexp(text,'(^|[^H])(LC|MNL)\s+in preference-space','once')),'HLC, starting values from MIMIC: the table of an auxiliary model was printed.');
+r = estimate([],J,rmfield(R,'MNL'),F,O,2);
+assert(isfinite(r.LL),'HLC, starting values from MIMIC without Results_old.MNL: no result.');
+assert(isequal(r.INPUT.Xc,ones(numel(I.Y),1)),'HLC, starting values from MIMIC: Results.INPUT.Xc is not the constant of the class membership.');
+I.Xs = repelem(double(rand(E.NP,1) > .5),E.NAlt*E.NCT,1); E.Display = 0; [J,R,F,O] = prepare(I,E); R.MIMIC.bhat = b(9:end);
+r = estimate([],J,R,F,O,2);
+assert(isfinite(r.LL) && numel(r.bhat) == numel(b),'HLC, starting values from MIMIC with INPUT.Xs: %d parameters, %d expected.',numel(r.bhat),numel(b));
+E.ConstVarActive = 1; E.RealMin = 1; [J,R,F,O] = prepare(I,E); R.MIMIC.bhat = b(9:end); F.BActive = ones(1,numel(b)); F.BActive(end) = 0;
+r = estimate([],J,R,F,O,2);
+assert(isfinite(r.LL) && abs(r.bhat(end)-b(end)) < 1e-8,'HLC, starting values from MIMIC with ConstVarActive = 1: held parameter %.6f, its starting value %.6f.',r.bhat(end),b(end));
+fprintf('HLC_AUXILIARY_MODELS_PASS files: %s\n',strjoin(names,', '));
 end
 
 %% An MNL indicator that is not coded from 1, with missing choice tasks

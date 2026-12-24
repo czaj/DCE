@@ -545,25 +545,37 @@ if ~exist('b0','var')
         LV = reshape(LV,[EstimOpt.NCT*EstimOpt.NAlt*EstimOpt.NP,EstimOpt.NLatent]);
         disp('Estimating additional MNL for starting values')
         EstimOpt0 = EstimOpt;
-        EstimOpt0.DISPLAY = 0;
+        EstimOpt0.Display = 0; % no tables and no results files of the two auxiliary models (the field was spelt DISPLAY and ignored)
         EstimOpt0.BActive = ones(1,EstimOpt.NVarA);
+        EstimOpt0.ConstVarActive = 0;
+        OptimOpt0 = OptimOpt;
+        if isa(OptimOpt,'optim.options.Fmincon') % EstimOpt.ConstVarActive = 1
+            OptimOpt0 = optimoptions('fminunc',OptimOpt);
+        end
+        INPUT0 = INPUT;
+        INPUT0.Xm = zeros(size(INPUT.Y,1),0); % HLC has no covariates of means and of scale
+        INPUT0.Xs = zeros(size(INPUT.Y,1),0);
         EstimOpt0.NClass = EstimOpt.NClass;
         EstimOpt0.WTP_space = EstimOpt.WTP_space;
         EstimOpt0.WTP_matrix = EstimOpt.WTP_matrix;
         EstimOpt0.NVarA = EstimOpt.NVarA;
-        Results.MNL = MNL(INPUT,[],EstimOpt0,OptimOpt);
+        Results.MNL = MNL(INPUT0,[],EstimOpt0,OptimOpt0);
         disp('Estimating additional LC for starting values')
         if size(INPUT.Xc,2) > 1
-            INPUT.Xc = [INPUT.Xc(:,2:end),LV];
+            INPUT0.Xc = [INPUT.Xc(:,2:end),LV];
         else
-            INPUT.Xc = LV;
+            INPUT0.Xc = LV;
         end
         if isfield(EstimOpt,'BActive') == 1 && numel(EstimOpt.BActive) ~= 0
             EstimOpt0.BActive = EstimOpt.BActive(1:EstimOpt.NVarA*EstimOpt.NClass+(EstimOpt.NClass-1)*(EstimOpt.NVarC+EstimOpt.NLatent));
         else
             EstimOpt0.BActive = ones(1,EstimOpt.NVarA*EstimOpt.NClass+(EstimOpt.NClass-1)*(EstimOpt.NVarC+EstimOpt.NLatent));
         end
-        Results.LC_LV = LC(INPUT,Results_old,EstimOpt0,OptimOpt);
+        Results0 = Results_old;
+        if ~isfield(Results0,'MNL') || ~isfield(Results0.MNL,'bhat') || numel(Results0.MNL.bhat) ~= EstimOpt.NVarA
+            Results0.MNL = Results.MNL; % the auxiliary LC starts from the MNL just estimated
+        end
+        Results.LC_LV = LC(INPUT0,Results0,EstimOpt0,OptimOpt0);
         b0 = [Results.LC_LV.bhat;Results_old.MIMIC.bhat];
     elseif isfield(Results_old,'HMNL') && isfield(Results_old.HMNL,'bhat')
         disp('Using HMNL results as starting values')
