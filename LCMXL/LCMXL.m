@@ -204,9 +204,9 @@ if isfield(EstimOpt,'Dist') == 0 || isempty(EstimOpt.Dist)
     end
 elseif numel(EstimOpt.Dist) == 1
     EstimOpt.Dist = EstimOpt.Dist*ones(1,EstimOpt.NClass*EstimOpt.NVarA);
-elseif length(EstimOpt.Dist) == EstimOpt.NVarA
+elseif numel(EstimOpt.Dist) == EstimOpt.NVarA
     EstimOpt.Dist = repmat(EstimOpt.Dist(:)',[1,EstimOpt.NClass]);
-elseif length(EstimOpt.Dist) ~= EstimOpt.NClass*EstimOpt.NVarA
+elseif numel(EstimOpt.Dist) ~= EstimOpt.NClass*EstimOpt.NVarA % NVarA x NClass, as in Results.EstimOpt, is right
     EstimOpt.Dist = zeros(1,EstimOpt.NClass*EstimOpt.NVarA);
     if EstimOpt.WTP_space == 0
         cprintf(rgb('DarkOrange'),'WARNING: incorrect number of distributions for random parameters specified - overriding user setting and assuming normality \n')

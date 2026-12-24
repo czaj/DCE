@@ -71,7 +71,9 @@ function test_lcmxl_options(parts)
 % 'skipped'  covariates of class membership that are empty (NaN) in the rows of skipped choice
 %          tasks: they were read from the first row of every respondent, so LCMXL stopped if a
 %          first choice task was skipped. The result is the one with values in every row.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream','skipped'}; end
+% 'dist'   EstimOpt.Dist as a matrix, coefficients by classes, the form in which LCMXL returns it in
+%          Results.EstimOpt: it was repeated for every class again and the model stopped.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream','skipped','dist'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -273,6 +275,14 @@ K = I; K.Xc(I.MissingInd == 1) = NaN;
 [J,R,F,O] = prepare(K,E); r = estimate(b,J,R,F,O,3);
 assert(all(isfinite(r.INPUT.XXc),'all') && isequal(r.bhat,full.bhat) && r.LL == full.LL,'LCMXL with empty covariates in the rows of skipped choice tasks: LL %.6f, with values in every row %.6f.',r.LL,full.LL);
 fprintf('LCMXL_SKIPPED_ROWS_PASS LL %.6f\n',r.LL);
+end
+
+%% The returned options used again
+function part_dist()
+[I,E,b] = choices(); E.Dist = [0 0 1 1 0 0]; [J,R,F,O] = prepare(I,E);
+r = estimate(b,J,R,F,O,0); F.Dist = r.EstimOpt.Dist; again = estimate(b,J,R,F,O,0);
+assert(isequal(size(F.Dist),[3 2]) && again.LL == r.LL && isequal(again.EstimOpt.Dist,r.EstimOpt.Dist),'LCMXL, Dist as a matrix: LL %.6f, as a vector %.6f.',again.LL,r.LL);
+fprintf('LCMXL_DIST_MATRIX_PASS LL %.6f\n',r.LL);
 end
 
 %% The analytical gradient where LCMXL used the numerical one
