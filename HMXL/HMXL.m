@@ -732,28 +732,22 @@ end
 %% Estimating MIMIC0
 
 if size(INPUT.Xmea,2) > 0
-    if isfield(Results_old,'HMNL') && isfield(Results_old.HMNL,'MIMIC0') && isfield(Results_old.HMNL.MIMIC0,'LL') && ~isempty(Results_old.HMNL.MIMIC0.LL)
-        Results.MIMIC0.LL = Results_old.HMNL.MIMIC0.LL;
-    elseif isfield(Results_old,'HMXL_d') && isfield(Results_old.HMXL_d,'MIMIC0') && isfield(Results_old.HMXL_d.MIMIC0,'LL') && ~isempty(Results_old.HMXL_d.MIMIC0.LL)
-        Results.MIMIC0.LL = Results_old.HMXL_d.MIMIC0.LL;
-    else
-        OptimOpt_0 = optimoptions('fminunc');
-        OptimOpt_0.Algorithm = 'quasi-newton';
-        OptimOpt_0.GradObj = 'off';
-        OptimOpt_0.Hessian = 'off';
-        OptimOpt_0.Display = 'off';
-        OptimOpt_0.FunValCheck = 'off';
-        OptimOpt_0.Diagnostics = 'off';
-        LLfun0 = @(B) LL_hmnl0(INPUT.Xmea,EstimOpt,B,INPUT.W);
-        b0_mimic0 = MIMIC0_starting_values(INPUT.Xmea,EstimOpt);
-        LL0_start = LLfun0(b0_mimic0);
-        if ~isfinite(LL0_start)
-            cprintf(rgb('DarkOrange'),'WARNING: MIMIC0 empirical starting values returned a non-finite objective; using small generic starts. \n')
-            b0_mimic0 = 0.001*ones(EstimOpt.NVarcut0,1);
-        end
-        [Results.MIMIC0.bhat,LL0] = fminunc(LLfun0,b0_mimic0,OptimOpt_0);
-        Results.MIMIC0.LL = -LL0;
+    OptimOpt_0 = optimoptions('fminunc');
+    OptimOpt_0.Algorithm = 'quasi-newton';
+    OptimOpt_0.GradObj = 'off';
+    OptimOpt_0.Hessian = 'off';
+    OptimOpt_0.Display = 'off';
+    OptimOpt_0.FunValCheck = 'off';
+    OptimOpt_0.Diagnostics = 'off';
+    LLfun0 = @(B) LL_hmnl0(INPUT.Xmea,EstimOpt,B,INPUT.W);
+    b0_mimic0 = MIMIC0_starting_values(INPUT.Xmea,EstimOpt);
+    LL0_start = LLfun0(b0_mimic0);
+    if ~isfinite(LL0_start)
+        cprintf(rgb('DarkOrange'),'WARNING: MIMIC0 empirical starting values returned a non-finite objective; using small generic starts. \n')
+        b0_mimic0 = 0.001*ones(EstimOpt.NVarcut0,1);
     end
+    [Results.MIMIC0.bhat,LL0] = fminunc(LLfun0,b0_mimic0,OptimOpt_0);
+    Results.MIMIC0.LL = -LL0;
 else
     Results.MIMIC0.bhat = [];
     Results.MIMIC0.LL = 0;

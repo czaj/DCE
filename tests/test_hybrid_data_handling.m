@@ -45,6 +45,9 @@ function test_hybrid_data_handling(parts)
 %               Before the fix some types stopped with "Arrays have incompatible sizes" (OLS
 %               and counts without covariates, ordered probit with one covariate), since
 %               the block likelihoods of October 2026.
+% 'ownnull'     HMXL computes the constants-only measurement model from its own indicators
+%               and weights. Before the fix it took the log-likelihood of the HMNL (or
+%               HMXL_d) found in Results, whatever its indicators were.
 % 'messages'    The output says for how many respondents an indicator is missing, and which
 %               structural covariate or covariate of the measurement equations has NaN
 %               or Inf (then the model stops). Before the fix nothing was said about the
@@ -53,7 +56,7 @@ function test_hybrid_data_handling(parts)
 %
 %   test_hybrid_data_handling          all parts
 %   test_hybrid_data_handling('null')  one part (or a cell array of parts)
-if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','normsize','count','nolatent','messages'}; end
+if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','normsize','count','nolatent','ownnull','messages'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 models = {'MIMIC','HMNL','HMXL'};
@@ -198,6 +201,13 @@ if ismember('nolatent',parts)
         end
         fprintf('HYBRID_INDICATOR_WITHOUT_LATENT_PASS %s\n',m{1});
     end
+end
+
+if ismember('ownnull',parts)
+    F = hybrid_public_fixture('HMXL');
+    a = run(F,0); b = run(F,0,'old',struct('HMNL',struct('MIMIC0',struct('LL',-1))));
+    assert(isequal(a.MIMIC0.LL,b.MIMIC0.LL),'HMXL took the log-likelihood of the measurement model from Results.HMNL (%g instead of %.4f).',b.MIMIC0.LL,a.MIMIC0.LL);
+    fprintf('HMXL_OWN_NULL_MEASUREMENT_PASS LL0 %.4f\n',a.MIMIC0.LL);
 end
 
 if ismember('messages',parts)
