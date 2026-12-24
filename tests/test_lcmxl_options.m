@@ -76,7 +76,9 @@ function test_lcmxl_options(parts)
 % 'checks'  EstimOpt.HessEstFix = 6 stopped LCMXL after the estimation; starting values made from
 %          results of a model with another number of classes gave a reshape error in the
 %          likelihood. Now the errors LCMXL:HessEstFix and LCMXL:StartingValues.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream','skipped','dist','checks'}; end
+% 'flat'   parameters without curvature (an attribute that never varies) were left out of the
+%          number of parameters, k, and so of AIC and BIC; LC and MXL count them.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream','skipped','dist','checks','flat'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -334,6 +336,14 @@ function part_robust()
 r = estimate(b,J,R,F,O,[]);
 assert(isequal(r.ihess,r.ihess') && all(isfinite(r.std)),'LCMXL, RobustStd = 1: the covariance matrix is not symmetric (largest difference %.1e).',max(abs(r.ihess-r.ihess'),[],'all'));
 fprintf('LCMXL_ROBUST_SYMMETRIC_PASS\n');
+end
+
+%% Number of parameters with an attribute that has no effect
+function part_flat()
+[I,E,b] = choices(); I.Xa(:,2) = 0; [J,R,F,O] = prepare(I,E);
+r = estimate(b,J,R,F,O,3); none = [2 5 8 11];
+assert(isequal(find(isnan(r.std))',none) && r.stats(9) == numel(b) && abs(r.stats(5)-(2*numel(b)-2*r.LL)/r.stats(7)) < 1e-12,'LCMXL with an attribute without effect: k = %d (%d expected), AIC/n %.6f.',r.stats(9),numel(b),r.stats(5));
+fprintf('LCMXL_FLAT_PARAMETERS_PASS k = %d\n',r.stats(9));
 end
 
 %% Helpers

@@ -900,7 +900,7 @@ if isfield(Results_old,'MNL0') && isfield(Results_old.MNL0,'LL')
 end
 EstimOpt.params = length(Results.bhat);
 if isfield(EstimOpt,'BActive')
-    EstimOpt.params = EstimOpt.params - sum(EstimOpt.BActive == 0);
+    EstimOpt.params = EstimOpt.params - sum(EstimOpt.BActive == 0) + sum(EstimOpt.BLimit == 1); % parameters without curvature were estimated: they count, as in LC and MXL
 end
 % Results.LL is the likelihood of the choices and the indicators, so the model with constants only is MNL0 with MIMIC0 (as in HMNL and HMXL)
 Results.stats = [Results.LL;Results.LL0;1 - Results.LL/Results.LL0;R2;((2*EstimOpt.params - 2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params - 2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];

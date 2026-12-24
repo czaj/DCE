@@ -70,7 +70,9 @@ function test_hlc_options(parts)
 % 'trustregion'  OptimOpt.Algorithm = 'trust-region': HLC switched the user-supplied gradient off
 %          and fminunc refused to start. It uses the numerical gradient with the BHHH Hessian; from
 %          the solution of the quasi-Newton algorithm it does not move.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion'}; end
+% 'flat'   parameters without curvature (an attribute that never varies) were left out of the
+%          number of parameters, k, and so of AIC and BIC; LC and MXL count them.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion','flat'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -319,6 +321,14 @@ function part_robust()
 r = estimate(b,J,R,F,O,60);
 assert(isequaln(r.ihess,r.ihess') && isequal(isfinite(r.std(:)'),active == 1),'HLC, RobustStd = 1: %d of %d standard errors, largest difference between the covariance matrix and its transpose %.1e.',sum(isfinite(r.std)),numel(b)-1,max(abs(r.ihess-r.ihess'),[],'all'));
 fprintf('HLC_ROBUST_SYMMETRIC_PASS\n');
+end
+
+%% Number of parameters with an attribute that has no effect
+function part_flat()
+[I,E,b] = choices(); I.Xa(:,2) = 0; [J,R,F,O] = prepare(I,E);
+r = estimate(b,J,R,F,O,3);
+assert(isequal(find(isnan(r.std))',[2 5]) && r.stats(9) == numel(b) && abs(r.stats(5)-(2*numel(b)-2*r.LL)/r.stats(7)) < 1e-12,'HLC with an attribute without effect: k = %d (%d expected), AIC/n %.6f.',r.stats(9),numel(b),r.stats(5));
+fprintf('HLC_FLAT_PARAMETERS_PASS k = %d\n',r.stats(9));
 end
 
 %% Helpers

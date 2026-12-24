@@ -871,7 +871,7 @@ Results.PClass(1,3:4:end) = Results.PClass_std*100; % as in LC and HLC: share (%
 Results.PClass(1,4:4:end) = pv(Results.PClass_mean,Results.PClass_std);
 EstimOpt.params = length(b0);
 if isfield(EstimOpt,'BActive')
-    EstimOpt.params = EstimOpt.params - sum(EstimOpt.BActive == 0);
+    EstimOpt.params = EstimOpt.params - sum(EstimOpt.BActive == 0) + sum(EstimOpt.BLimit == 1); % parameters without curvature were estimated: they count, as in LC and MXL
 end
 
 %Results.R = [Results.DetailsA; Results.DetailsV; Results.DetailsC; [Results.PClass',zeros(size(Results.PClass')),zeros(size(Results.PClass'))]];
