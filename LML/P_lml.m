@@ -115,8 +115,8 @@ function [P_t,Grid_t] = P_transform(P,Grid,NVarA, NGrid)
 %        end
        [U,~,c] = unique(Grid_i);
        P_i = accumarray(c,P);
-       P_t(i,:) = P_i';
-       Grid_t(i,:) = U;
+       P_t(i,1:numel(U)) = P_i'; % NaN at the end where grid points have no draw
+       Grid_t(i,1:numel(U)) = U;
     end
 end
 
