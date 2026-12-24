@@ -382,7 +382,7 @@ if NVarNLT > 0
         Xt(IndXtCase4) = -log(-Xt(IndXtCase4) + 1);
     end
     
-    if EstimOpt.NumGrad == 0 %
+    if EstimOpt.NumGrad == 0 || nargout > 1 % the derivatives of the transformed variables, for the gradient
         if NLTType == 1 % BC
             XXt = XXa(:,NLTVariables,:);
 %             XXt(:,IndTransNon0,:) = -(XXt(:,IndTransNon0,:).^bt_tmp(:,IndTransNon0,:).*(bt_tmp(:,IndTransNon0,:).*log(XXt(:,IndTransNon0,:))-1)+1)./(bt_tmp(:,IndTransNon0,:).^2);
@@ -531,7 +531,7 @@ end
 if NVarS > 0
     cs = reshape(exp(Xs*b0s),[NAlt*NCT,1,NP]);
     XXa = XXa .* cs;
-    if NVarNLT > 0 && EstimOpt.NumGrad == 0
+    if NVarNLT > 0 && (EstimOpt.NumGrad == 0 || nargout > 1)
         XXt = XXt .* cs; % derivatives of the transformed variables, for the gradient
     end
 end

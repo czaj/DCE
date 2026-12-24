@@ -13,7 +13,9 @@ function test_mxl_options(parts)
 %               weighted twice and differenced against unweighted values.
 % 'scores'      Results.jacobian and RobustStd = 1 where MXL has no analytical gradient (Dist 3 and
 %               6, ExpB). Before, wrong scores and standard errors, or an error after the estimation.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores'}; end
+% 'derivatives' HessEstFix = 4 and 5 with NumGrad = 1 and FullCov = 1, transformed variables or ExpB.
+%               Before, an error after the estimation, or half the standard errors with ExpB.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -71,6 +73,19 @@ if all(isfinite(r.std)) % not with Dist 6 and 7 in this sample
 end
 assert(gap < 1e-4 && (differ < 1e-2 || any(ismember(F.Dist,[6 7]))),'MXL, %s: scores differ by %.2g from finite differences, standard errors by %.2g.',name,gap,differ);
 fprintf('MXL_SCORES_PASS %s: scores %.1e, standard errors %.1e\n',name,gap,differ);
+end
+
+function part_derivatives()
+D = choices(2,100);
+for h = [4 5]
+    F = struct('Dist',[0 0 0],'FullCov',1,'HessEstFix',h); a = estimate(D,F); F.NumGrad = 1; c = estimate(D,F,a.bhat); gap = se(c,a);
+    assert(gap < 1e-3,'MXL, FullCov = 1, NumGrad = 1, HessEstFix = %d: SE differ by %.2g.',h,gap);
+end
+P = D; P.Xa(:,1) = abs(P.Xa(:,1))+.5; F = struct('Dist',[0 0 0],'HessEstFix',5,'NLTVariables',1,'NLTType',1); a = estimate(P,F); F.NumGrad = 1; c = estimate(P,F,a.bhat); gap(2) = se(c,a);
+assert(gap(2) < 1e-3,'MXL, transformed variable, NumGrad = 1, HessEstFix = 5: SE differ by %.2g.',gap(2));
+D = choices(4,200); F = struct('Dist',[0 0 0],'ExpB',[0 0 0 1 1 1],'HessEstFix',3); a = estimate(D,F,[.9;.7;-.8;-.3;-.4;-.5]); F.HessEstFix = 4; [c,text] = estimate(D,F,[.9;.7;-.8;-.3;-.4;-.5]); gap(3) = se(c,a);
+assert(gap(3) < .03 && contains(text,'HessEstFix from 4 to 0'),'MXL, ExpB with HessEstFix = 4: SE differ by %.2g from the numerical Hessian.',gap(3));
+fprintf('MXL_DERIVATIVES_PASS SE differ by %.1e (FullCov = 1), %.1e (transformed variable), %.1e (ExpB)\n',gap);
 end
 
 function gap = se(a,b)

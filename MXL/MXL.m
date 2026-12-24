@@ -906,6 +906,10 @@ if EstimOpt.NVarNLT > 0 && (EstimOpt.ApproxHess == 0 || EstimOpt.HessEstFix == 4
     EstimOpt = hessSettingsOff(EstimOpt,'exact Hessian not available for models with non-linear transformation(s) of variable(s)');
 end
 
+if ~isempty(EstimOpt.ExpB) && (EstimOpt.ApproxHess == 0 || EstimOpt.HessEstFix == 4)
+    EstimOpt = hessSettingsOff(EstimOpt,'exact Hessian not available for models with ExpB');
+end
+
 if NVarSpike > 0 && (EstimOpt.ApproxHess == 0 || EstimOpt.HessEstFix == 4)
     EstimOpt = hessSettingsOff(EstimOpt,'exact Hessian not available for models with estimated probability masses');
 end
@@ -1047,7 +1051,7 @@ EstimOpt.DiagIndex = diag(VC);
 
 EstimOpt.indx1 = [];
 EstimOpt.indx2 = [];
-if EstimOpt.NumGrad == 0 && EstimOpt.FullCov == 1
+if EstimOpt.FullCov == 1 % also with a numerical gradient: HessEstFix = 4 and 5 use the analytical one
     for i = 1:NVarA
         EstimOpt.indx1 = [EstimOpt.indx1,i:NVarA];
         EstimOpt.indx2 = [EstimOpt.indx2,i*ones(1,NVarA+1-i)];
