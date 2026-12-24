@@ -29,7 +29,9 @@ if isequal(OptimOpt.GradObj,'on')
 else % No gradient
     EstimOpt.NumGrad = 1;
     f = LLfun(b0);   
+    j = [];
+    g = [];
 end
 f = f.*W;
-LL = sum(f);
+LL = trial_points('check','MIMIC',sum(f),g,f,j); % NaN: the optimizer rejects the point
 

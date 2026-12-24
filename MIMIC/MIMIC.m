@@ -827,6 +827,10 @@ end
 
 if EstimOpt.HybridFitOnly, fprintf('Screening only: final Hessian and inference tables are omitted.\n'); end
 LLfun = @(B) LL_mimic_MATlike(INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,INPUT.W,EstimOpt,OptimOpt,B);
+if exist('trial_points','file') ~= 2
+    addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
+end
+OptimOpt = trial_points('begin','MIMIC',OptimOpt); % trial points without a finite likelihood are rejected, as in HMNL and HMXL
 if EstimOpt.HybridOptimize == 1
     if EstimOpt.HessEstFix == 0 && ~EstimOpt.HybridFitOnly
         [Results.bhat,LL,Results.exitf,Results.output,Results.g,Results.hess] = hybrid_optimize(LLfun,b0,OptimOpt,EstimOpt.BActive,EstimOpt.HybridStartHessian);
@@ -850,6 +854,7 @@ elseif EstimOpt.ConstVarActive == 1 % equality constraints
     end
 
 end
+Results = trial_points('finish','MIMIC',Results,LL);
 
 %% Output
 
