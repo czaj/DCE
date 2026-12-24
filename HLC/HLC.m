@@ -271,6 +271,7 @@ if isfield(INPUT,'Xs') == 0
 end
 EstimOpt.NVarS = size(INPUT.Xs,2); % Number of covariates of scale
 
+RowsP = 1:EstimOpt.NAlt*EstimOpt.NCT:size(INPUT.Xmea,1); % the rows the model uses: the first one of every respondent
 for i = 1:size(EstimOpt.MeaMatrix,2)
     if sum(isnan(INPUT.Xmea(INPUT.MissingInd==0 & (EstimOpt.MissingIndMea(:,i) == 0),i))) > 0
         cprintf(rgb('DarkOrange'),'WARNING: Measurement variable %d contains NaN values - they will be treated as mising. \n', i)
@@ -284,7 +285,7 @@ for i = 1:size(EstimOpt.MeaMatrix,2)
         cprintf(rgb('DarkOrange'),'WARNING: There are over 10 levels for measurement variable %d \\n',i)
     end
     if EstimOpt.MeaSpecMatrix(i) == 1 % MNL
-        INPUT.Xmea(INPUT.MissingInd == 0 & (EstimOpt.MissingIndMea(:,i) == 0),i) = INPUT.Xmea(INPUT.MissingInd == 0 & (EstimOpt.MissingIndMea(:,i) == 0),i) - min(unique(INPUT.Xmea(INPUT.MissingInd == 0 & (EstimOpt.MissingIndMea(:,i) == 0),i))) + 1; % make unique values positive (avoid problems with dummyvar)
+        INPUT.Xmea(:,i) = INPUT.Xmea(:,i) - min(INPUT.Xmea(RowsP(isfinite(INPUT.Xmea(RowsP,i))),i)) + 1; % make unique values positive (avoid problems with dummyvar), also in the rows of missing choice tasks
     end
 end
 
@@ -312,9 +313,10 @@ EstimOpt.NVarcut0 = 0; % no of cutoffs for HMNL0
 EstimOpt.CutMatrix = zeros(1,size(INPUT.Xmea,2));
 EstimOpt.NamesLV = {};
 for i = 1:size(INPUT.Xmea,2)
+    NLevels = numel(unique(INPUT.Xmea(RowsP(isfinite(INPUT.Xmea(RowsP,i))),i))); % observed levels, as in the likelihood (unique takes every NaN for a level of its own)
     if EstimOpt.MeaSpecMatrix(i) == 2 %Ordered probit: cutoffs
-        EstimOpt.NVarcut = EstimOpt.NVarcut + length(unique(INPUT.Xmea(:,i))) - 1 + EstimOpt.NVarMeaExp*(EstimOpt.MeaExpMatrix(i) ~= 0);
-        EstimOpt.CutMatrix(i) = length(unique(INPUT.Xmea(:,i))) - 1 + sum(EstimOpt.MeaMatrix(:,i))+ EstimOpt.NVarMeaExp*(EstimOpt.MeaExpMatrix(i) ~= 0);
+        EstimOpt.NVarcut = EstimOpt.NVarcut + NLevels - 1 + EstimOpt.NVarMeaExp*(EstimOpt.MeaExpMatrix(i) ~= 0);
+        EstimOpt.CutMatrix(i) = NLevels - 1 + sum(EstimOpt.MeaMatrix(:,i))+ EstimOpt.NVarMeaExp*(EstimOpt.MeaExpMatrix(i) ~= 0);
         k = find(EstimOpt.MeaMatrix(:,i) == 1);
         for n = 1:sum(EstimOpt.MeaMatrix(:,i),1)
             EstimOpt.NamesLV = [EstimOpt.NamesLV;cellfun(@(x)[x num2str(k(n))],{'LV '},'UniformOutput',0)];
@@ -322,10 +324,10 @@ for i = 1:size(INPUT.Xmea,2)
         if EstimOpt.MeaExpMatrix(i) ~=0
             EstimOpt.NamesLV = [EstimOpt.NamesLV;EstimOpt.NamesMeaExp];
         end
-        for n = 1:(length(unique(INPUT.Xmea(:,i))) - 1)
+        for n = 1:(NLevels - 1)
             EstimOpt.NamesLV = [EstimOpt.NamesLV; cellfun(@(x)[x num2str(n)],{'Cutoff '},'UniformOutput',0)];
         end
-        EstimOpt.NVarcut0 = EstimOpt.NVarcut0 + length(unique(INPUT.Xmea(:,i))) - 1;
+        EstimOpt.NVarcut0 = EstimOpt.NVarcut0 + NLevels - 1;
         EstimOpt.Names = [EstimOpt.Names,'OP '];
     elseif EstimOpt.MeaSpecMatrix(i) == 0
         EstimOpt.NVarcut = EstimOpt.NVarcut + 2 + EstimOpt.NVarMeaExp*(EstimOpt.MeaExpMatrix(i) ~= 0); %OLS: constant + sigma
@@ -342,12 +344,12 @@ for i = 1:size(INPUT.Xmea,2)
         end
         EstimOpt.NamesLV = [EstimOpt.NamesLV;{'Sigma'}];
     elseif EstimOpt.MeaSpecMatrix(i) == 1 % MNL
-        EstimOpt.NVarcut = EstimOpt.NVarcut + (length(unique(INPUT.Xmea(:,i))) - 2)*sum(EstimOpt.MeaMatrix(:,i)) + (length(unique(INPUT.Xmea(:,i))) - 1)*(1 + EstimOpt.NVarMeaExp*(EstimOpt.MeaExpMatrix(i) ~= 0)); % constants + additional coefficients
-        EstimOpt.NVarcut0 = EstimOpt.NVarcut0 + length(unique(INPUT.Xmea(:,i))) - 1;
+        EstimOpt.NVarcut = EstimOpt.NVarcut + (NLevels - 2)*sum(EstimOpt.MeaMatrix(:,i)) + (NLevels - 1)*(1 + EstimOpt.NVarMeaExp*(EstimOpt.MeaExpMatrix(i) ~= 0)); % constants + additional coefficients
+        EstimOpt.NVarcut0 = EstimOpt.NVarcut0 + NLevels - 1;
         EstimOpt.Names = [EstimOpt.Names,'MNL '];
-        EstimOpt.CutMatrix(i) = (1 + EstimOpt.NVarMeaExp*(EstimOpt.MeaExpMatrix(i) ~= 0) + sum(EstimOpt.MeaMatrix(:,i)))*(length(unique(INPUT.Xmea(:,i))) - 1);
+        EstimOpt.CutMatrix(i) = (1 + EstimOpt.NVarMeaExp*(EstimOpt.MeaExpMatrix(i) ~= 0) + sum(EstimOpt.MeaMatrix(:,i)))*(NLevels - 1);
         k = find(EstimOpt.MeaMatrix(:,i) == 1);
-        for j = 1:(length(unique(INPUT.Xmea(:,i))) - 1)
+        for j = 1:(NLevels - 1)
             EstimOpt.NamesLV = [EstimOpt.NamesLV;{'Cons.'}];
             for n = 1:sum(EstimOpt.MeaMatrix(:,i),1)
                 EstimOpt.NamesLV = [EstimOpt.NamesLV;cellfun(@(x)[x num2str(k(n))],{'LV '},'UniformOutput',0)];

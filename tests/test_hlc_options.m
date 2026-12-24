@@ -1,0 +1,123 @@
+function test_hlc_options(parts)
+% HLC: data and options that stopped the model (synthetic data, a few seconds each part).
+% 'missing'  missing values (NaN) of an ordered-probit or MNL indicator: every NaN was counted
+%          as a level of its own, so the model expected more parameters than it has and
+%          refused correct starting values ("No starting values available").
+%          The log-likelihood equals a direct computation in which a missing indicator
+%          drops out of the likelihood of its respondent.
+% 'recode'  an MNL indicator whose levels do not start at 1, with missing choices: HLC renumbers
+%          the levels from 1, but did so only on the rows of observed choices, so a respondent
+%          whose first choice task is missing kept the old code and the indicator seemed to
+%          have more levels ("No starting values available", or another model if the number
+%          of parameters happened to fit). The likelihood does not depend on the coding.
+if nargin < 1, parts = {'missing','recode'}; end
+state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
+for p = cellstr(parts)
+    feval(['part_' p{1}]);
+end
+end
+
+%% Missing values of the indicators
+function part_missing()
+[I,E,b] = choices();
+rows = reshape(1:numel(I.Y),E.NAlt*E.NCT,E.NP);
+I.Xmea(rows(:,3:7:end),2) = NaN; I.Xmea(rows(:,5:9:end),1) = NaN;
+[I,R,E,O] = prepare(I,E);
+r = estimate(b,I,R,E,O,0);
+LL = -sum(directHLC(I,r.EstimOpt,b));
+assert(numel(r.bhat) == numel(b) && size(r.DetailsM,1) == 7,'HLC with missing indicator values: %d parameters, %d of them in the measurement equations (16 and 7 expected).',numel(r.bhat),size(r.DetailsM,1));
+assert(abs(r.LL-LL) < 1e-9*abs(LL),'HLC with missing indicator values: LL %.10f, direct %.10f.',r.LL,LL);
+r = estimate(b,I,R,E,O,3);
+assert(isfinite(r.LL) && r.LL > LL && r.exitf >= 0,'HLC with missing indicator values does not improve on its starting values.');
+fprintf('HLC_MISSING_INDICATORS_PASS LL %.6f at the starting values\n',LL);
+end
+
+%% An MNL indicator that is not coded from 1, with missing choice tasks
+function part_recode()
+[I,E,b] = choices(); E.MeaSpecMatrix = [0 1]; b = [b(1:12);.2;.5;.1;.8;-.3;1.1]; % MNL: constant and LV for the levels 2, 3 and 4
+y = reshape(I.Y,E.NAlt,E.NCT,E.NP); M = zeros(size(y)); M(:,1,1:3:end) = 1; y(M == 1) = NaN; % every third respondent skipped the first choice task
+I.Y = y(:); I.MissingInd = M(:); LL = zeros(1,2);
+for shift = 0:1 % the indicator coded 1 to 4, then 0 to 3
+    J = I; J.Xmea(:,2) = J.Xmea(:,2)-shift;
+    [J,R,F,O] = prepare(J,E);
+    r = estimate(b,J,R,F,O,0);
+    assert(numel(r.bhat) == numel(b) && isequal(unique(r.INPUT.Xmea(:,2))',1:4),'HLC, MNL indicator coded from %d: %d parameters (%d expected), levels %s.',1-shift,numel(r.bhat),numel(b),mat2str(unique(r.INPUT.Xmea(:,2))'));
+    LL(shift+1) = r.LL;
+end
+assert(abs(LL(2)-LL(1)) < 1e-10*abs(LL(1)),'HLC: LL %.8f with an MNL indicator coded 1 to 4, %.8f with the same indicator coded 0 to 3.',LL(1),LL(2));
+fprintf('HLC_RECODE_PASS LL %.6f with both codings\n',LL(1));
+end
+
+%% Helpers
+function [I,E,b] = choices()
+% Two latent classes with three attributes; membership depends on a latent variable driven
+% by x and measured by a continuous indicator (OLS) and one with four ordered levels.
+% b: [attributes by class; class membership (constant, LV); structural; OLS (constant, LV,
+% log sigma); ordered probit (LV, first threshold, log increments)], used as starting values.
+rng(11,'twister'); N = 100; T = 5; A = 3; K = 3;
+X = zeros(A,T,N,K); X(1:2,:,:,1) = randi([0 1],2,T,N); X(1:2,:,:,2) = randn(2,T,N); X(:,:,:,3) = -abs(randn(A,T,N));
+B = [1.1 -.4;.7 .3;.6 1.3]; x = randn(N,1); LV = .6*x+randn(N,1); LV = (LV-mean(LV))/std(LV); Y = zeros(A,T,N);
+for n = 1:N
+    c = 1+(rand > 1/(1+exp(-.3-LV(n))));
+    u = reshape(reshape(X(:,:,n,:),A*T,K)*B(:,c),A,T)-log(-log(rand(A,T)));
+    [~,j] = max(u,[],1); Y(:,:,n) = double((1:A)' == j);
+end
+mea = [.5+.9*LV+.6*randn(N,1),1+sum(.7*LV+randn(N,1) > [-.8 .1 .9],2)];
+I = struct('Y',Y(:),'Xa',reshape(X,[],K),'Xstr',repelem(x,A*T,1),'Xmea',repelem(mea,A*T,1));
+E = struct('NP',N,'NCT',T,'NAlt',A,'NClass',2,'NLatent',1,'WTP_space',0,'MeaSpecMatrix',[0 2],'MeaMatrix',[1 1],'NRep',30);
+b = [B(:);.3;1;.6;.5;.9;log(.6);.7;-.8;log(.9);log(.8)];
+end
+
+function [I,R,E,O] = prepare(I,E)
+if ~isfield(E,'Display'), E.Display = 0; end
+if ~isfield(E,'OutputDir'), E.OutputDir = tempdir; end
+E.SaveTxtOutput = 0; E.ProjectName = 'test_hlc_options'; E.GPU = 'cpu'; %#ok<STRNU>
+[~,I,R,E,O] = evalc('DataCleanDCE(I,E)');
+O.Display = 'off'; E.HessEstFix = 1; E.RobustStd = 0;
+end
+
+function [r,text] = estimate(b,I,R,E,O,maxIter) %#ok<INUSL>
+% HLC from the starting values b ([] = the model's own); maxIter = 0 evaluates at the start.
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+B_backup = []; if ~isempty(b), R.HLC.b0 = b(:); end
+if ~isempty(maxIter), O.MaxIter = maxIter; end %#ok<NASGU>
+[text,r] = evalc('HLC(I,R,E,O)'); r.bhat = r.bhat(:);
+end
+
+function setBackup(b)
+global B_backup %#ok<GVMIS>
+B_backup = b;
+end
+
+function nll = directHLC(I,E,b)
+% Minus simulated log-likelihood of every respondent for the model of choices() (or with one
+% ZINB indicator, MeaSpecMatrix = 6): draws made here from the settings of the model, latent
+% variable standardised over respondents and draws, a missing indicator (NaN) or unavailable
+% alternative (NaN in Y) left out.
+N = E.NP; T = E.NCT; A = E.NAlt; R = E.NRep; K = size(I.Xa,2); m = 2*K+3; % b(m+1:end): measurement parameters
+F = dceSimulationDefaults(E); rng(F.Seed1); z = -sqrt(2)*erfcinv(2*dceQuasiDraws(F,1))';
+x = I.Xstr(1:A*T:end); x = (x-mean(x))/std(x); mea = I.Xmea(1:A*T:end,:);
+B = reshape(b(1:2*K),K,2); LV = repelem(x'*b(m),1,R)+z; LV = (LV-mean(LV))/std(LV); nll = zeros(N,1);
+zinb = isequal(E.MeaSpecMatrix,6);
+if ~zinb, threshold = [-Inf;cumsum([b(m+5);exp(b(m+6:m+7))]);Inf]; levels = unique(mea(isfinite(mea(:,2)),2)); end
+for n = 1:N
+    rows = (n-1)*A*T+(1:A*T); P = ones(1,2); lv = LV((n-1)*R+(1:R));
+    for c = 1:2
+        for t = 1:T
+            r = rows((t-1)*A+(1:A)); y = I.Y(r); ok = ~isnan(y);
+            if ~any(ok), continue, end
+            p = exp(I.Xa(r(ok),:)*B(:,c)); p = p/sum(p); y = y(ok); P(c) = P(c)*p(y == 1);
+        end
+    end
+    q = 1./(1+exp(-b(m-2)-b(m-1)*lv)); f = q*P(1)+(1-q)*P(2);
+    if zinb
+        y = mea(n,1); zero = 1./(1+exp(-b(m+1)-b(m+2)*lv)); theta = exp(b(m+5)); u = theta./(theta+exp(b(m+3)+b(m+4)*lv));
+        f = f.*((1-zero).*exp(gammaln(theta+y)-gammaln(theta)-gammaln(y+1)).*u.^theta.*(1-u).^y+zero*(y == 0));
+    else
+        if isfinite(mea(n,1)), f = f.*normpdf(mea(n,1),b(m+1)+b(m+2)*lv,exp(b(m+3))); end
+        if isfinite(mea(n,2)), j = find(levels == mea(n,2)); f = f.*(normcdf(threshold(j+1)-b(m+4)*lv)-normcdf(threshold(j)-b(m+4)*lv)); end
+    end
+    nll(n) = -log(mean(f));
+end
+end
