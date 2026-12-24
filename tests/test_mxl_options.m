@@ -30,7 +30,8 @@ function test_mxl_options(parts)
 % 'checks'      invalid Dist, Triang, NLTVariables, ExpB, HessEstFix and ConstVarActive stop with an
 %               error before the estimation; WTP_matrix as a column or empty.
 % 'undefined'   RealMin = 1 gives no value to an undefined probability.
-if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined'}; end
+% 'toolbox'     the likelihood without the Parallel Computing Toolbox on the path.
+if nargin < 1, parts = {'hessian','optimizer','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -205,6 +206,17 @@ D = choices(7,20); D.Xa(1:18,3) = -1; r = estimate(D,struct('Dist',[0 0 1],'MaxI
 E = r.EstimOpt; f = zeros(20,2); for k = 0:1, E.RealMin = k; f(:,k+1) = LL_mxl(r.INPUT.YY,r.INPUT.XXa,r.INPUT.XXm,r.INPUT.Xs,r.err,E,[1;.5;800;.5;.5;.5]); end
 assert(all(isnan(f(1,:))),'MXL, undefined probability: -log is %s with RealMin 0 and 1.',mat2str(f(1,:),6));
 fprintf('MXL_UNDEFINED_PROBABILITY_PASS\n');
+end
+
+function part_toolbox()
+r = estimate(choices(14,30),struct('Dist',[0 0 1],'MaxIter',0,'Drawskeep',1,'HessEstFix',1)); f = likelihood(r); want = f(r.bhat);
+old = path; putBack = onCleanup(@() path(old)); folders = strsplit(old,pathsep); parallel = folders(contains(folders,fullfile('toolbox','parallel')));
+if isempty(parallel), fprintf('MXL_WITHOUT_TOOLBOX_SKIPPED\n'); return, end
+rmpath(strjoin(parallel,pathsep)); clear mxl_worker_data mxl_gpu_auto
+assert(exist('getCurrentTask','file') == 0,'The Parallel Computing Toolbox is still on the path.');
+got = f(r.bhat); assert(isequal(got,want),'The likelihood without the Parallel Computing Toolbox differs.');
+clear putBack
+fprintf('MXL_WITHOUT_TOOLBOX_PASS\n');
 end
 
 function gap = se(a,b)
