@@ -5,7 +5,11 @@ function test_gmxl_options(parts)
 % 'scale'  The scale term is log-normal with every type of draws. With quasi-random
 %          draws (Draws = 3-7, the default included) its draws were left uniform on
 %          (0,1), so that the scale was log-uniform and tau about 3.5 times too large.
-if nargin < 1, parts = {'scale'}; end
+% 'constant' A constant coefficient (Dist = -1) has no random part: it kept one with
+%          Draws = 1 and 2 and, with FullCov = 1, through its loadings on the other
+%          coefficients, which stayed at their starting values and entered the
+%          reported standard deviations.
+if nargin < 1, parts = {'scale','constant'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -23,6 +27,24 @@ for d = 1:7
     LL = -sum(direct(I,E,b,standardNormals(E,4)));
     assert(abs(r.LL-LL) < 1e-9*abs(LL),'GMXL, Draws %d: LL %.10f, direct %.10f.',d,r.LL,LL);
     fprintf('GMXL_SCALE_DRAWS_PASS Draws %d: LL %.6f, interquartile range of the scale draws %.3f\n',d,LL,iqr(s));
+end
+end
+
+%% Constant coefficients
+function part_constant()
+[I,R,E,O,b] = choices(struct);
+for v = {{0,[-1 0 0],6},{0,[-1 0 0],1},{0,[0 -1 0],2},{1,[-1 0 0],6},{1,[0 -1 0],6},{1,[0 0 -1],1},{1,[-1 0 -1],2}}
+    [E.FullCov,E.Dist,E.Draws] = v{1}{:}; x = b; fixed = E.Dist == -1; L = diag(b(4:6));
+    if E.FullCov == 1, L = L+[0 0 0;.3 0 0;-.2 .25 0]; x = [b(1:3);L(tril(true(3)));b(7)]; end
+    r = estimate(x,I,R,E,O,0);
+    LL = -sum(direct(I,E,x,standardNormals(E,4)));
+    assert(abs(r.LL-LL) < 1e-9*abs(LL),'GMXL, FullCov %d, Dist %s, Draws %d: LL %.10f, direct %.10f.',E.FullCov,mat2str(E.Dist),E.Draws,r.LL,LL);
+    L(fixed,:) = 0; L(:,fixed) = 0; sd = sqrt(sum(L.^2,2));
+    assert(max(abs(r.DetailsV(:,1)-sd)) < 1e-12,'GMXL, FullCov %d, Dist %s: reported standard deviations %s, expected %s.',E.FullCov,mat2str(E.Dist),mat2str(r.DetailsV(:,1)',4),mat2str(sd',4));
+    r = estimate(x,I,R,E,O,3); n = numel(x); spread = r.bhat(4:n-1);
+    if E.FullCov == 1, M = zeros(3); M(tril(true(3))) = spread; spread = [M(fixed,:),M(:,fixed)']; else, spread = spread(fixed); end
+    assert(all(spread(:) == 0) && r.LL > LL,'GMXL, FullCov %d, Dist %s: the dispersion parameters of a constant coefficient must stay at zero.',E.FullCov,mat2str(E.Dist));
+    fprintf('GMXL_CONSTANT_PASS FullCov %d, Dist %s, Draws %d: LL %.6f\n',E.FullCov,mat2str(E.Dist),E.Draws,LL);
 end
 end
 

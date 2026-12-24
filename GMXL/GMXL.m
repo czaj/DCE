@@ -446,13 +446,20 @@ if sum(EstimOpt.Dist == -1) > 0
     if isfield(EstimOpt,'BActive') == 0 || isempty(EstimOpt.BActive)
         EstimOpt.BActive = ones(1,length(b0));
     end
+    % Constant parameters (Dist == -1) have no dispersion: their standard
+    % deviations (FullCov == 0) or all Cholesky loadings in their rows and
+    % columns (FullCov == 1) are zero and stay there, whatever the source of
+    % the starting values (as in MXL).
     if EstimOpt.FullCov == 0
         EstimOpt.BActive(EstimOpt.NVarA+find(EstimOpt.Dist == -1)) = 0;
+        b0(EstimOpt.NVarA+find(EstimOpt.Dist == -1)) = 0;
     elseif EstimOpt.FullCov == 1
         Vt = tril(ones(EstimOpt.NVarA));
         Vt(EstimOpt.Dist == -1,:) = 0;
+        Vt(:,EstimOpt.Dist == -1) = 0;
         %         EstimOpt.BActive(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA)) = EstimOpt.BActive(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA)) .* (Vt(find(tril(ones(size(Vt)))))');
         EstimOpt.BActive(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA)) = EstimOpt.BActive(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA)).*(Vt(tril(ones(size(Vt))) ~= 0)');
+        b0(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA)) = b0(EstimOpt.NVarA+1:EstimOpt.NVarA+sum(1:EstimOpt.NVarA)).*Vt(tril(ones(size(Vt))) ~= 0);
     end
 end
 
@@ -517,9 +524,9 @@ elseif EstimOpt.Draws >= 3 % Quasi random draws
     % indexing above never reaches this column.
     err_mtx(:,end) = icdf('Normal',err_mtx(:,end),0,1);
 
-    err_mtx(:,EstimOpt.Dist == -1) = 0;
-
 end
+
+err_mtx(:,EstimOpt.Dist == -1) = 0; % no draws for constant parameters, with every type of draws
 
 if isfield(EstimOpt,'Drawskeep') && ~isempty(EstimOpt.Drawskeep) && EstimOpt.Drawskeep == 1
     Results.err = err_mtx;
