@@ -14,6 +14,10 @@ function test_hmnl_auxiliary_mnl(outDir)
 % 3. With BActive and covariates of the means the auxiliary MNL gets the elements
 %    of BActive that belong to its own parameters. Before the fix it got the first
 %    NVarA*(1+NLatent) elements and stopped with "Check no. of constraints".
+% 4. With ConstVarActive = 1 the auxiliary MNL is estimated without fmincon: BActive alone
+%    holds its parameters, if any. Before the fix it inherited ConstVarActive and stopped
+%    ("Are there any constraints on model parameters") when the parameter held by BActive
+%    was one of the structural or measurement equations.
 %
 %   test_hmnl_auxiliary_mnl          files in a new folder below tempdir
 %   test_hmnl_auxiliary_mnl(outDir)
@@ -56,12 +60,22 @@ r = run(F,G,active);
 assert(r.exitf ~= -999 && isfinite(r.LL) && r.bhat(1) == r.b0_old(1) && isequal(find(r.EstimOpt.BActive == 0),1),...
     'BActive with covariates of the means: exit flag %g, first parameter %.4f (start %.4f).',r.exitf,r.bhat(1),r.b0_old(1));
 fprintf('HMNL_AUXILIARY_MNL_BACTIVE_PASS LL %.4f\n',r.LL);
+
+F = hybrid_public_fixture('HMNL'); G = hybrid_public_fixture('MIMIC');
+for held = [numel(F.b0) 1] % a measurement parameter, a coefficient of an attribute
+    active = ones(1,numel(F.b0)); active(held) = 0;
+    r = run(F,G,active,1);
+    assert(r.exitf ~= -999 && isfinite(r.LL) && r.bhat(held) == r.b0_old(held) && isequal(find(r.EstimOpt.BActive == 0),held),...
+        'ConstVarActive = 1, parameter %d held: exit flag %g, it moved from %.4f to %.4f.',held,r.exitf,r.b0_old(held),r.bhat(held));
+end
+fprintf('HMNL_AUXILIARY_MNL_CONSTRAINED_PASS LL %.4f\n',r.LL);
 end
 
-function r = run(F,G,active)
+function r = run(F,G,active,constrained)
 % HMNL without b0, with the data-generating MIMIC parameters as Results.MIMIC.bhat.
 global B_backup %#ok<GVMIS>
 E = F.EstimOpt; E.OutputDir = tempdir;
+if nargin > 3 && constrained, E.ConstVarActive = 1; end
 [~,I,R,E,O] = evalc('DataCleanDCE(F.INPUT,E)');
 O.MaxIterations = 2; O.Display = 'off'; O.OutputFcn = [];
 if ~isempty(active), E.BActive = active; end

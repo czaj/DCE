@@ -856,6 +856,14 @@ if ~exist('b0','var')
         EstimOpt0 = EstimOpt;
         EstimOpt0.Display = 0; % no table and no results file for this auxiliary model
         EstimOpt0.WTP_space = 0;
+        OptimOpt0 = OptimOpt;
+        if EstimOpt.ConstVarActive == 1 % OptimOpt holds options of fmincon; BActive alone holds the parameters of the auxiliary model
+            EstimOpt0.ConstVarActive = 0;
+            OptimOpt0 = optimoptions('fminunc');
+            OptimOpt0.Algorithm = 'quasi-newton';
+            OptimOpt0.GradObj = 'on';
+            OptimOpt0.OutputFcn = OptimOpt.OutputFcn;
+        end
         % Parameters of the auxiliary MNL among those of HMNL: attributes, covariates of the means,
         % the latent variables kept, scale (EstimOpt.NVarS already counts the latent variables in scale)
         idxLV = reshape(EstimOpt.NVarA*(1+EstimOpt.NVarM)+(1:EstimOpt.NVarA*EstimOpt.NLatent),[EstimOpt.NVarA,EstimOpt.NLatent]);
@@ -869,7 +877,7 @@ if ~exist('b0','var')
         else
             EstimOpt0.BActive = ones(1,numel(idx0));
         end
-        Results.MNL_LV = MNL(INPUT0,[],EstimOpt0,OptimOpt);
+        Results.MNL_LV = MNL(INPUT0,[],EstimOpt0,OptimOpt0);
         b0 = zeros(EstimOpt.NVarA*(1+EstimOpt.NVarM+EstimOpt.NLatent)+EstimOpt.NVarS,1); % zeros for the latent variables left out
         b0(idx0) = Results.MNL_LV.bhat;
         b0 = [b0;Results_old.MIMIC.bhat];
