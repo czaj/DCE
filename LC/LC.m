@@ -638,7 +638,8 @@ else
     catch % theErrorInfo
         bclass_sim = NaN(EstimOpt.NVarC,EstimOpt.NClass,NSdSim);
     end
-    Results.bhat = [Results.DetailsA(:,1);Results.DetailsV(:,1)];
+    % all classes, as in the vector of starting values (Results_old.LC.b0); std, hess and ihess keep the estimated parameters only
+    Results.bhat = [Bclass(:);Results.bhat(EstimOpt.NVarA+(EstimOpt.NClass-1)*sum(EstimOpt.BActiveClass,1)+1:end)];
 end
 
 V = INPUT.XXc*bclass;

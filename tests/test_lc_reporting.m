@@ -5,7 +5,10 @@ function test_lc_reporting(parts)
 %            respondent's choices was raised to 1/NCT instead of 1 over the number of tasks
 %            he or she completed; with an unavailable alternative in every task the model
 %            stopped after the estimation.
-if nargin < 1, parts = {'missing'}; end
+% 'bactiveclass'  Results.bhat with EstimOpt.BActiveClass: it held the coefficients of the
+%            first class and the class-membership parameters of the first class only. It is
+%            the vector of all classes, which the model takes back as starting values.
+if nargin < 1, parts = {'missing','bactiveclass'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -30,6 +33,21 @@ nll = directLC(I,r.EstimOpt,b);
 assert(abs(r.LL+sum(nll)) < 1e-9*abs(r.LL),'LC with an unavailable alternative in every task: LL %.10f, direct %.10f.',r.LL,-sum(nll));
 assert(abs(r.stats(4)-mean(exp(-nll/E.NCT))) < 1e-12,'LC with an unavailable alternative in every task: Ben-Akiva-Lerman pseudo-R2.');
 fprintf('LC_UNAVAILABLE_ALTERNATIVE_PASS LL %.6f\n',r.LL);
+end
+
+%% Results.bhat with coefficients constrained equal between the classes
+function part_bactiveclass()
+[I,E,b] = choices('none'); E.BActiveClass = [1 0 1]; b(5) = b(2);
+[I,R,E,O] = prepare(I,E);
+r = estimate(b,I,R,E,O,[]);
+full = [reshape(r.DetailsA(:,1:4:end),[],1);reshape(r.DetailsV(:,1:4:end-4),[],1)];
+assert(numel(r.std) == numel(b)-1 && r.DetailsA(2,1) == r.DetailsA(2,5),'LC, BActiveClass: one coefficient less is estimated and it is equal in both classes.');
+assert(isequal(r.bhat,full),'LC, BActiveClass: Results.bhat has %d elements and is not the vector of all classes shown in the table (%d).',numel(r.bhat),numel(full));
+nll = directLC(I,r.EstimOpt,r.bhat);
+assert(abs(r.LL+sum(nll)) < 1e-9*abs(r.LL),'LC, BActiveClass: LL %.10f, direct LL at Results.bhat %.10f.',r.LL,-sum(nll));
+again = estimate(r.bhat,I,R,E,O,0);
+assert(abs(again.LL-r.LL) < 1e-9*abs(r.LL),'LC, BActiveClass: Results.bhat as starting values gives LL %.10f, not %.10f.',again.LL,r.LL);
+fprintf('LC_BACTIVECLASS_BHAT_PASS %d estimated parameters, %d in Results.bhat\n',numel(r.std),numel(r.bhat));
 end
 
 %% Helpers
