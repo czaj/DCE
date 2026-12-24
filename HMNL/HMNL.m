@@ -948,6 +948,8 @@ if ~exist('b0','var')
     else
         error('No starting values available - run MNL or MIMIC first')
     end
+    idxLog = find(EstimOpt.Dist(:) == 1 & b0(1:EstimOpt.NVarA) ~= 0); % the means come from MNL, where the coefficient is not the exponent of its parameter
+    b0(idxLog) = log(abs(b0(idxLog)));
 end
 if ~b0User
     b0 = hybrid_excluded_start('HMNL',EstimOpt,b0);

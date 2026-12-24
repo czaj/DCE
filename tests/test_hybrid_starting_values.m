@@ -15,7 +15,12 @@ function test_hybrid_starting_values(parts)
 %              when HMNL had no lognormal coefficient (as in WTP-space with the default
 %              distributions, where HMNL takes the cost as it is), with FullCov = 1 always.
 %              With MXL_d normal and HMNL lognormal it was not taken at all.
-if nargin < 1 || isempty(parts), parts = {'sigma','lognormal'}; end
+% 'hmnl'       HMNL with a lognormal coefficient (Dist = 1) starts, from MNL or from the
+%              auxiliary MNL, at the logarithm of the MNL coefficient. Before the fix it
+%              started at the coefficient itself. With a cost in thousands (0.05 to 0.2)
+%              and an MNL coefficient of 10 the start was exp(10), two thousand times too
+%              large, and HMNL stopped with "HMNL:NonFiniteStart".
+if nargin < 1 || isempty(parts), parts = {'sigma','lognormal','hmnl'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 
@@ -57,6 +62,21 @@ if ismember('lognormal',parts)
             'HMXL FullCov 1, Dist(3) of HMNL %d: the mean starts at %.4f, expected %.4f.',d,r.b0_old(3),expected);
     end
     fprintf('HMXL_LOGNORMAL_START_PASS\n');
+end
+
+if ismember('hmnl',parts)
+    F = hybrid_public_fixture('HMNL'); G = hybrid_public_fixture('MIMIC');
+    E = F.EstimOpt; E.Dist = [0 0 1];
+    INPUT = F.INPUT; INPUT.Xa(:,3) = INPUT.Xa(:,3)/10; % cost from 0.05 to 0.2
+    r = run('HMNL',INPUT,E,struct('MNL',struct('bhat',[0.8;-0.6;10])),1);
+    assert(abs(r.b0_old(3)-log(10)) < 1e-12 && isequal(r.b0_old(1:2),[0.8;-0.6]) && isfinite(r.LL) && r.exitf ~= -999,...
+        'HMNL from MNL: the mean of the lognormal coefficient starts at %.4f, expected %.4f.',r.b0_old(3),log(10));
+    r = run('HMNL',INPUT,E,struct('MIMIC',struct('bhat',G.b0)),1);
+    assert(abs(r.b0_old(3)-log(abs(r.MNL_LV.bhat(3)))) < 1e-12 && isfinite(r.LL) && r.exitf ~= -999,...
+        'HMNL from MIMIC: the mean of the lognormal coefficient starts at %.4f, expected %.4f.',r.b0_old(3),log(abs(r.MNL_LV.bhat(3))));
+    s = run('HMNL',F.INPUT,E,struct('MNL',struct('bhat',[0.8;-0.6;0])),1);
+    assert(s.b0_old(3) == 0 && isfinite(s.LL) && s.exitf ~= -999,'HMNL from MNL: a lognormal coefficient that MNL has at zero starts at %.4f.',s.b0_old(3));
+    fprintf('HMNL_LOGNORMAL_START_PASS LL %.4f\n',r.LL);
 end
 end
 
