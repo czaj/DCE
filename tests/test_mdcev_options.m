@@ -1,7 +1,7 @@
-function test_mdcev_options(parts)
+function test_mdcev_options(parts,outDir)
 % Options of MDCEV and MMDCEV that stopped a run, were left out without a word, or gave
 % something other than the output says. Small fixed data (vce_fixture), a few optimizer
-% iterations, CPU; only the part 'labels' writes a results file (into tempdir).
+% iterations, CPU; only the part 'labels' writes results files, into outDir (default: tempdir).
 % 'constraints' EstimOpt.ConstVarActive = 1 ends with the error MDCEV:ConstraintsUnsupported or
 %               MMDCEV:ConstraintsUnsupported, also with Display = 1, where it stopped while
 %               printing the options ('HessUpdate' of fmincon options).
@@ -23,10 +23,11 @@ function test_mdcev_options(parts)
 % 'nocurvature' a good that nobody consumes: its gamma has no effect on the likelihood and gets no
 %               standard error; with HessEstFix = 3 the other parameters keep theirs (all were NaN,
 %               because differences of the likelihood leave rounding noise off the diagonal).
-if nargin < 1, parts = {'constraints','bactive','start','fixed','messages','labels','nocurvature'}; end
+if nargin < 1 || isempty(parts), parts = {'constraints','bactive','start','fixed','messages','labels','nocurvature'}; end
+if nargin < 2 || isempty(outDir), outDir = tempdir; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
-    feval(['part_' p{1}]);
+    if strcmp(p{1},'labels'), part_labels(outDir); else, feval(['part_' p{1}]); end
 end
 fprintf('test_mdcev_options passed\n');
 end
@@ -143,10 +144,10 @@ end
 end
 
 %% Printed labels
-function part_labels()
+function part_labels(outDir)
 for m = {'MDCEV','MMDCEV'}
     [I,E,R] = entry(m{1},3,0,0,0);
-    E.Display = 1; E.OutputDir = tempdir; E.SaveTxtOutput = 0; E.ProjectName = ['options_' m{1}];
+    E.Display = 1; E.OutputDir = outDir; E.SaveTxtOutput = 0; E.ProjectName = ['options_' m{1}];
     O = optimset('Algorithm','quasi-newton','GradObj','on','MaxIter',2,'Display','off');
     [r,text] = estimate(m{1},I,R,E,O);
     assert(contains(text,'Optimization algorithm') && ~contains(text,'Opmization'),'%s: the line naming the optimization algorithm.',m{1});
