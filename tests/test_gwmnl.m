@@ -1,0 +1,157 @@
+function test_gwmnl(parts)
+% GWMNL, the geographically weighted MNL: one MNL for each location, in which the
+% respondents are weighted by a kernel of their distance to that location.
+% Data: 40 locations on the unit square with 5 respondents each; the first coefficient
+% rises from west to east, the second falls from south to north, the third is constant.
+% 'local'   The local estimates and their standard errors equal an independent weighted
+%           MNL (wmnl, Newton-Raphson): the clustered sandwich with Clustered = 1, the
+%           inverse Hessian with Clustered = 0, for the three normalisations of the
+%           weights (WeightSum), which do not change the estimates.
+% 'pattern' The local estimates follow the true surface.
+% 'search'  BandSearch = 1 returns a bandwidth inside its bounds whose criterion is the
+%           AIC of the model estimated with it; bootstrap standard errors (BStrap = 1)
+%           repeat with the same state of rng and are close to the sandwich.
+% 'options' Cases that stopped the model: one attribute, WTP-space with one non-monetary
+%           attribute, the options of fmincon (EstimOpt.ConstVarActive = 1). With
+%           additional weights (INPUT.Crds2) the bootstrap estimated the local model of
+%           another respondent of the same place. Missing data and BandType 2 or 3 with
+%           Crds2 are errors with an identifier; INPUT.W is reported as not used.
+if nargin < 1, parts = {'local','pattern','search','options'}; end
+state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
+for p = cellstr(parts)
+    feval(['part_' p{1}]);
+end
+end
+
+%% Local estimates and standard errors
+function part_local()
+[I,R,E,O] = choices(struct); E.BandVal = .25; N = E.NP;
+W = exp(-.5*(squareform(pdist(I.Crds))/E.BandVal).^2); % Gaussian kernel, BandType = 1
+for clustered = [1 0]
+    for ws = 1:3
+        E.Clustered = clustered; E.WeightSum = ws; r = estimate(I,R,E,O); gapB = 0; gapSE = 0;
+        assert(isequal(r.Weights,W) && all(r.exitf > 0),'GWMNL: kernel weights or exit flags.');
+        for n = [1 36 111 196] % a respondent of four locations
+            w = W(:,n); if ws == 2, w = w/sum(w); elseif ws == 3, w = w/sum(w)*N; end
+            [b,H,S] = wmnl(I,E,w,R.MNL.bhat(:)); V = inv(H);
+            if clustered, G = S.*w; V = V*(G'*G)*V; end %#ok<MINV>
+            gapB = max(gapB,max(abs(r.bhat(:,n)-b))); gapSE = max(gapSE,max(abs(r.std(:,n)./sqrt(diag(V))-1)));
+        end
+        assert(gapB < 1e-4 && gapSE < 1e-3,'GWMNL, Clustered %d, WeightSum %d: estimates differ by %.2g, standard errors by %.2g from the weighted MNL.',clustered,ws,gapB,gapSE);
+        fprintf('GWMNL_LOCAL_PASS Clustered %d, WeightSum %d: estimates within %.1e, standard errors within %.1e\n',clustered,ws,gapB,gapSE);
+    end
+end
+end
+
+%% Recovery of the surface
+function part_pattern()
+[I,R,E,O,truth] = choices(struct); E.BandVal = .25;
+r = estimate(I,R,E,O); c = zeros(1,2);
+for k = 1:2, x = corrcoef(r.bhat(k,:)',truth(:,k)); c(k) = x(1,2); end
+flat = max(abs(r.bhat(3,:)-.6));
+assert(all(c > .85) && flat < .15,'GWMNL: correlation of the local estimates with the truth %s, largest error of the constant coefficient %.3f.',mat2str(c,3),flat);
+fprintf('GWMNL_PATTERN_PASS correlation with the true surface %s; constant coefficient within %.3f; MNL %s\n',mat2str(c,3),flat,mat2str(R.MNL.bhat(:)',3));
+end
+
+%% Bandwidth search and bootstrap
+function part_search()
+[I,R,E,O] = choices(struct); E.BandSearch = 1; E.BandLower = .05; E.BandUpper = 1.5;
+r = estimate(I,R,E,O);
+assert(r.BandVal > E.BandLower && r.BandVal < E.BandUpper && r.exitfCV == 1 && abs(r.CV-r.AIC) < 1e-8,'GWMNL: bandwidth %.4f, criterion %.8f, AIC %.8f.',r.BandVal,r.CV,r.AIC);
+E.BandSearch = 0; a = zeros(1,3); k = 0;
+for band = r.BandVal*[.6 1 1.6], k = k+1; E.BandVal = band; x = estimate(I,R,E,O); a(k) = x.AIC; end
+assert(abs(a(2)-r.AIC) < 1e-8 && a(2) < min(a([1 3])),'GWMNL: AIC %s at 0.6, 1 and 1.6 times the bandwidth found.',mat2str(a,7));
+fprintf('GWMNL_SEARCH_PASS bandwidth %.4f, AIC %.6f (%.6f and %.6f at 0.6 and 1.6 times that bandwidth)\n',r.BandVal,a(2),a(1),a(3));
+E.BandVal = .25; s = estimate(I,R,E,O); E.BStrap = 1; E.NBStrap = 25;
+rng(1); a = estimate(I,R,E,O); rng(1); b = estimate(I,R,E,O); ratio = median(a.std(:)./s.std(:));
+assert(isequal(a.std,b.std) && isequal(a.bhat,b.bhat) && max(abs(a.bhat-s.bhat),[],'all') < 1e-4 && ratio > .7 && ratio < 1.4,'GWMNL: bootstrap standard errors (median ratio to the sandwich %.3f).',ratio);
+fprintf('GWMNL_BOOTSTRAP_PASS 25 replications: median ratio to the clustered sandwich %.3f\n',ratio);
+end
+
+%% Options that stopped the model
+function part_options()
+[I,R,E,O] = choices(struct('K',1)); E.BandVal = .25; n = 36;
+r = estimate(I,R,E,O); w = r.Weights(:,n); [b,H,S] = wmnl(I,E,w,R.MNL.bhat(:)); G = S.*w; se = sqrt(G'*G)/H;
+assert(isequal(size(r.bhat),[1 E.NP]) && abs(r.bhat(n)-b) < 1e-4 && abs(r.std(n)/se-1) < 1e-3,'GWMNL with one attribute.');
+E.BStrap = 1; E.NBStrap = 5; rng(2); r = estimate(I,R,E,O);
+assert(all(r.std(:) > 0) && all(isfinite(r.std(:))),'GWMNL with one attribute: bootstrap standard errors.');
+fprintf('GWMNL_OPTIONS_PASS one attribute: %.4f (%.4f) at respondent %d\n',b,se,n);
+[I,R,E,O] = choices(struct('K',2)); E.BandVal = .25;
+p = estimate(I,R,E,O); E.WTP_space = 1; r = estimate(I,R,E,O);
+gap = max(abs(r.bhat(1,:)-p.bhat(1,:)./p.bhat(2,:)));
+assert(gap < 1e-3 && max(abs(r.bhat(2,:)-p.bhat(2,:))) < 1e-3,'GWMNL in WTP-space with one non-monetary attribute: WTP differs by %.2g from the ratio of the coefficients.',gap);
+fprintf('GWMNL_OPTIONS_PASS WTP-space with two attributes: within %.1e of the ratio of the coefficients\n',gap);
+[I,R,E,O] = choices(struct); E.BandVal = .25; s = estimate(I,R,E,O);
+[J,Rc,Ec,Oc] = choices(struct('constrained',1)); Ec.BandVal = .25; r = estimate(J,Rc,Ec,Oc);
+assert(isa(Oc,'optim.options.Fmincon') && max(abs(r.bhat-s.bhat),[],'all') < 1e-4,'GWMNL with the options of fmincon (ConstVarActive = 1).');
+fprintf('GWMNL_OPTIONS_PASS options of fmincon: the same local estimates\n');
+rng(3); I.Crds2 = rand(E.NP,1); E.BandVal2 = .5; % differs between the respondents of a location
+r = estimate(I,R,E,O); E.BStrap = 1; E.NBStrap = 2; b = estimate(I,R,E,O); gap = max(abs(r.bhat-b.bhat),[],'all');
+assert(r.NoReg == E.NP && gap < 1e-4,'GWMNL with Crds2: the estimates of the bootstrap branch differ by %.2g from those without bootstrap.',gap);
+E.BStrap = 0; E.BandType = 2;
+assert(strcmp(failure(I,R,E,O),'GWMNL:BandType'),'GWMNL: BandType 2 with Crds2 must be the error GWMNL:BandType.');
+fprintf('GWMNL_OPTIONS_PASS additional weights (Crds2): bootstrap branch within %.1e; BandType 2 refused\n',gap);
+[I,R,E,O] = choices(struct('missing',1)); E.BandVal = .25;
+assert(strcmp(failure(I,R,E,O),'GWMNL:MissingData'),'GWMNL: missing choice tasks must be the error GWMNL:MissingData.');
+[I,R,E,O] = choices(struct('weights',1)); E.BandVal = .25; [r,text] = estimate(I,R,E,O);
+assert(contains(text,'INPUT.W') && max(abs(r.bhat-s.bhat),[],'all') < 1e-4,'GWMNL: INPUT.W is not used and the output must say so.'); % only the MNL starting values differ
+fprintf('GWMNL_OPTIONS_PASS missing data refused; INPUT.W reported as not used\n');
+end
+
+%% Common
+function [b,H,S] = wmnl(I,E,w,b)
+% Weighted MNL by Newton-Raphson: maximises sum_n w(n)*logL_n(b). H is the Hessian of minus
+% that sum at the maximum, S the N x K scores of the respondents (not weighted).
+A = E.NAlt; T = E.NCT; N = E.NP; K = size(I.Xa,2); X = permute(reshape(I.Xa,A,T*N,K),[1 3 2]); y = reshape(I.Y,A,T*N); wt = kron(w(:),ones(T,1));
+for it = 1:50
+    g = zeros(K,1); H = zeros(K); s = zeros(T*N,K);
+    for t = 1:T*N
+        x = X(:,:,t); p = exp(x*b); p = p/sum(p); s(t,:) = (x'*(y(:,t)-p))';
+        g = g+wt(t)*s(t,:)'; H = H+wt(t)*(x'*(diag(p)-p*p')*x);
+    end
+    if max(abs(H\g)) < 1e-11, break, end
+    b = b+H\g;
+end
+S = reshape(sum(reshape(s,T,N,K),1),N,K);
+end
+
+function id = failure(I,R,E,O) %#ok<INUSD>
+try, evalc('GWMNL(I,R,E,O)'); id = ''; catch problem, id = problem.identifier; end
+end
+
+function [I,R,E,O,B] = choices(opt)
+% Simulated choices at 40 locations. Options: K attributes (3; the last is -cost),
+% constrained = 1 (EstimOpt.ConstVarActive = 1 before DataCleanDCE), missing = 1, weights = 1.
+d = struct('K',3,'constrained',0,'missing',0,'weights',0);
+for k = fieldnames(d)', if ~isfield(opt,k{1}), opt.(k{1}) = d.(k{1}); end, end
+rng(11,'twister'); L = 40; per = 5; N = L*per; T = 6; A = 3; K = 3;
+Crds = kron(rand(L,2),ones(per,1)); B = [.4+1.6*Crds(:,1),1-1.2*(Crds(:,2)-.5),.6*ones(N,1)];
+X = zeros(A,T,N,K); X(1:2,:,:,1:2) = randi([0 1],2,T,N,2); price = [1 2 4 6 8]/2; X(1:2,:,:,3) = -price(randi(5,2,T,N)); Y = zeros(A,T,N);
+for n = 1:N
+    v = reshape(X(:,:,n,:),A*T,K)*B(n,:)';
+    [~,c] = max(reshape(v,A,T)-log(-log(rand(A,T))),[],1); Y(:,:,n) = double((1:A)' == c);
+end
+keep = {1,[1 3],1:3}; keep = keep{opt.K}; names = {'x1';'x2';'-cost'};
+if opt.missing, Y(:,2,1:4:N) = NaN; end
+I = struct('Y',Y(:),'Xa',reshape(X(:,:,:,keep),[],opt.K),'Crds',Crds); E = struct('NP',N,'NCT',T,'NAlt',A,'NamesA',{names(keep)});
+if opt.missing, I.MissingInd = double(isnan(Y(:))); end
+if opt.weights, I.W = kron(.5+mod((1:N)',3)/2,ones(A*T,1)); end
+if opt.constrained, E.ConstVarActive = 1; end
+E.Display = 0; E.SaveTxtOutput = 0; E.OutputDir = tempdir; E.ProjectName = 'gwmnl'; %#ok<STRNU>
+[~,I,R,E,O] = evalc('DataCleanDCE(I,E)');
+O.Display = 'off'; E.HessEstFix = 1; E.RobustStd = 0; F = E; F.ConstVarActive = 0; P = optimoptions('fminunc','Algorithm','quasi-newton','GradObj','on','Display','off'); %#ok<NASGU>
+[~,R.MNL] = evalc('MNL(I,R,F,P)');
+B = B(:,keep);
+end
+
+function [r,text] = estimate(I,R,E,O) %#ok<INUSD>
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+B_backup = [];
+[text,r] = evalc('GWMNL(I,R,E,O)');
+end
+
+function setBackup(b)
+global B_backup %#ok<GVMIS>
+B_backup = b;
+end

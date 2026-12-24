@@ -175,6 +175,12 @@ end
 if isfield(INPUT, 'Crds') == 0 || size(INPUT.Crds,1) ~= EstimOpt.NP || size(INPUT.Crds,2) ~= 2
    error('Coordinates are misspecified - check INPUT.Crds')
 end
+if any(isnan(INPUT.Y)) || any(isnan(INPUT.Xa(:)))
+   error('GWMNL:MissingData','GWMNL does not handle missing choice tasks or alternatives - INPUT.Y and INPUT.Xa must be complete')
+end
+if isfield(INPUT,'W') && any(INPUT.W ~= 1)
+   cprintf(rgb('DarkOrange'), 'WARNING: INPUT.W (weights of the respondents) is not used by GWMNL - the local models are weighted by the kernel only \n')
+end
 
 if isfield(INPUT, 'Crds2') == 0 || size(INPUT.Crds2,1) ~= EstimOpt.NP
    disp('Only geographical weights included')
@@ -197,6 +203,9 @@ end
 
 if EstimOpt.BandSearch == 1 && EstimOpt.BandNo > 0
    error('BandSearch does not work with additional bandwidth parameters')
+end
+if EstimOpt.BandType ~= 1 && EstimOpt.BandNo > 0
+   error('GWMNL:BandType','EstimOpt.BandType = 2 and 3 (ranks of the locations) do not work with additional weights (INPUT.Crds2)')
 end
 if isfield(EstimOpt, 'BStrap') == 0
     EstimOpt.BStrap = 0; % No bootstraping
@@ -253,7 +262,7 @@ if (isfield(EstimOpt, 'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) &&
     OptimOpt.Hessian = 'off';
 end
 
-cprintf('Opmization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
+cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
 
 if strcmp(OptimOpt.GradObj,'on')
     if EstimOpt.NumGrad == 0
