@@ -81,7 +81,10 @@ function test_hlc_options(parts)
 % 'manyindicators'  21 indicators, the first one zero-inflated Poisson: the estimates of its count
 %          part were stored as Results.Xmea21 and replaced by those of indicator 21, in Results
 %          and in the table. They are in Results.Xmea2_1; with fewer indicators in Xmea21.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion','flat','syntax','backup','manyindicators'}; end
+% 'novariation'  a structural covariate and a covariate of the measurement equations that are the
+%          same for all respondents were divided by a standard deviation of zero and HLC stopped.
+%          It says which they are and leaves their coefficients without standard errors.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion','flat','syntax','backup','manyindicators','novariation'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -374,6 +377,14 @@ for M = [2 21]
         'HLC with %d indicators: Results or the table has no count part of the first one (Results.%s).',M,field);
 end
 fprintf('HLC_MANY_INDICATORS_PASS\n');
+end
+
+%% Covariates without variation
+function part_novariation()
+[I,E,b] = choices(); I.Xstr(:,2) = 1; I.Xmea_exp = repmat(2,size(I.Y)); E.MeaExpMatrix = [1 0]; [J,R,F,O] = prepare(I,E);
+[r,text] = estimate([b(1:9);0;b(10:11);0;b(12:end)],J,R,F,O,3);
+assert(contains(text,'Structural variable 2 is the same for all respondents') && contains(text,'Covariate 1 of the measurement equations is the same') && isequal(find(isnan(r.std))',[10 13]) && all(isfinite(r.PClass)),'HLC with covariates without variation: parameters %s have no standard error (10 and 13 expected).',mat2str(find(isnan(r.std))'));
+fprintf('HLC_NO_VARIATION_PASS LL %.6f\n',r.LL);
 end
 
 %% Helpers
