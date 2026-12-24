@@ -14,7 +14,11 @@ function test_lcmxl_options(parts)
 %          header and are not implemented: such a coefficient was normal with pseudo-random
 %          draws and mean + sd*u, u uniform on (0,1), with quasi-random draws, without a
 %          word. The model now stops with the error LCMXL:Dist; -1, 0, 1 and 2 still run.
-if nargin < 1, parts = {'constvaractive','constant','distributions'}; end
+% 'scores'  EstimOpt.Scores = 1 with unavailable alternatives: the model stopped after the
+%          estimation (BayesScoresLCMXL assumed NAlt alternatives in every completed task).
+%          Posterior class probabilities and posterior means of the coefficients equal a
+%          direct computation, with unavailable alternatives and skipped choice tasks.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -67,21 +71,36 @@ assert(abs(r.LL-LL) < 1e-9*abs(LL),'LCMXL, Dist = [-1 2 1; 0 0 1]: LL %.10f, dir
 fprintf('LCMXL_DISTRIBUTIONS_PASS Dist 3-7 stop with LCMXL:Dist; -1, 0, 1, 2 give LL %.6f\n',LL);
 end
 
+%% Individual scores with unavailable alternatives and skipped choice tasks
+function part_scores()
+[I,E,b] = choices(true); E.Scores = 1; Dist = repmat([0;0;1],1,2);
+[J,R,F,O] = prepare(I,E);
+r = estimate(b,J,R,F,O,5);
+[nll,posterior,scores] = directLCMXL(J,r.EstimOpt,r.bhat,r.err,Dist);
+assert(abs(r.LL+sum(nll)) < 1e-9*abs(r.LL),'LCMXL with unavailable alternatives: LL %.10f, direct %.10f.',r.LL,-sum(nll));
+gapP = max(abs(r.PScores-posterior),[],'all'); gapB = max(abs(r.BScores-scores),[],'all');
+assert(gapP < 1e-10 && gapB < 1e-10,'LCMXL, Scores with unavailable alternatives: posterior class probabilities differ by %.2g, posterior means of the coefficients by %.2g.',gapP,gapB);
+fprintf('LCMXL_SCORES_MISSING_PASS differences from the direct computation: %.1e (classes), %.1e (coefficients)\n',gapP,gapB);
+end
+
 %% Helpers
-function [I,E,b] = choices()
+function [I,E,b] = choices(missing)
 % Synthetic choices of two latent classes with three normally distributed coefficients in
 % each (the third one, of minus the cost, is lognormal in the model). b is the parameter
 % vector of the model without correlations: [means by class; st. deviations by class;
-% class membership], used as starting values.
+% class membership], used as starting values. missing = true: the last alternative is
+% unavailable in about a third of the choice tasks and every second respondent skips a task.
 rng(6,'twister'); N = 100; T = 5; A = 3; K = 3;
 X = zeros(A,T,N,K); X(1:2,:,:,1) = randi([0 1],2,T,N); X(1:2,:,:,2) = randn(2,T,N); X(:,:,:,3) = -abs(randn(A,T,N));
-B = [1.1 -.4;.7 .3;.6 1.3]; S = [.5 .4;.4 .5;.3 .3]; theta = .3; Y = zeros(A,T,N);
+B = [1.1 -.4;.7 .3;.6 1.3]; S = [.5 .4;.4 .5;.3 .3]; theta = .3; Y = zeros(A,T,N); M = false(A,T,N);
+if nargin > 0 && missing, M(A,rand(T,N) < 1/3) = true; for n = 1:2:N, M(:,2+mod(n,T-1),n) = true; end, end
 for n = 1:N
     c = 1+(rand > 1/(1+exp(-theta))); a = B(:,c)+S(:,c).*randn(K,1); a(3) = B(3,c)*exp(S(3,c)*randn);
-    u = reshape(reshape(X(:,:,n,:),A*T,K)*a,A,T)-log(-log(rand(A,T)));
+    u = reshape(reshape(X(:,:,n,:),A*T,K)*a,A,T)-log(-log(rand(A,T))); u(M(:,:,n)) = -Inf;
     [~,j] = max(u,[],1); Y(:,:,n) = double((1:A)' == j);
 end
-I = struct('Y',Y(:),'Xa',reshape(X,[],K));
+Y(M) = NaN;
+I = struct('Y',Y(:),'Xa',reshape(X,[],K)); if any(M(:)), I.MissingInd = double(M(:)); end
 E = struct('NP',N,'NCT',T,'NAlt',A,'NClass',2,'WTP_space',0,'FullCov',0,'Dist',[0 0 1],'NRep',20,'Drawskeep',1);
 M = B; M(3,:) = log(M(3,:));
 b = [M(:);S(:);theta];
@@ -109,15 +128,17 @@ global B_backup %#ok<GVMIS>
 B_backup = b;
 end
 
-function nll = directLCMXL(I,E,b,err,Dist)
+function [nll,posterior,scores] = directLCMXL(I,E,b,err,Dist)
 % Minus simulated log-likelihood of every respondent of the model without correlations,
-% from the draws of the model (rows: coefficients by class, columns: draws by respondent).
+% from the draws of the model (rows: coefficients by class, columns: draws by respondent);
+% posterior class probabilities and posterior means of the coefficients (N x K).
 % b = [means K x C; st. deviations K x C; class membership]; Dist: K x C, -1 constant,
 % 0 normal, 1 lognormal, 2 normal censored at zero.
 N = E.NP; T = E.NCT; A = E.NAlt; C = E.NClass; R = E.NRep; K = size(I.Xa,2);
-m = reshape(b(1:K*C),K,C); s = reshape(b(K*C+(1:K*C)),K,C); share = [1/(1+exp(-b(end))),1/(1+exp(b(end)))]; nll = zeros(N,1);
+m = reshape(b(1:K*C),K,C); s = reshape(b(K*C+(1:K*C)),K,C); share = [1/(1+exp(-b(end))),1/(1+exp(b(end)))];
+nll = zeros(N,1); posterior = zeros(N,C); scores = zeros(N,K);
 for n = 1:N
-    rows = (n-1)*A*T+(1:A*T); P = zeros(1,C);
+    rows = (n-1)*A*T+(1:A*T); P = zeros(1,C); means = zeros(K,C);
     for c = 1:C
         a = m(:,c)+s(:,c).*err((c-1)*K+(1:K),(n-1)*R+(1:R)); d = Dist(:,c);
         a(d == -1,:) = repmat(m(d == -1,c),1,R); a(d == 1,:) = exp(a(d == 1,:)); a(d == 2,:) = max(a(d == 2,:),0);
@@ -127,8 +148,8 @@ for n = 1:N
             if ~any(ok), continue, end
             u = exp(I.Xa(r(ok),:)*a); u = u./sum(u,1); y = y(ok); p = p.*u(y == 1,:);
         end
-        P(c) = mean(p);
+        P(c) = mean(p); means(:,c) = a*p'/sum(p);
     end
-    nll(n) = -log(P*share');
+    nll(n) = -log(P*share'); posterior(n,:) = P.*share/(P*share'); scores(n,:) = (means*posterior(n,:)')';
 end
 end

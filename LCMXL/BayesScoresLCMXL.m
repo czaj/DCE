@@ -95,23 +95,24 @@ if any(isnan(Xa(:))) == 0  % faster version for complete dataset
         p_tmp(n,:,:) = prod(U_selected./U_sum,1); % NP x NRep x NClass
         p(n,:) = mean(p_tmp(n,:,:),2); % likelihoods, NP x NClass
     end
-else 
+else % missing choice tasks and unavailable alternatives: NaN in YY
     for n = 1:NP
-        YYn = YY(:,n*ones(NRep,1),ones(1,1,NClass));  %it might be done once, not for every class    
-        U = reshape(Xa(~isnan(YY(:,n)),:,n)*reshape(b_mtx(:,((n-1)*NRep+1):n*NRep,:),[NVarA,NRep*NClass]),[NAlt,NCT-sum(isnan(YY(1:NAlt:end,n))),NRep,NClass]);
+        YYn = reshape(YY(:,n),[NAlt,NCT]);
+        ok = ~isnan(YYn); % available alternatives of the completed choice tasks
+        U = reshape(Xa(:,:,n)*reshape(b_mtx(:,((n-1)*NRep+1):n*NRep,:),[NVarA,NRep*NClass]),[NAlt,NCT,NRep,NClass]);
         if NVarS > 0
-            Scale_n = reshape(Scale(:,:,n,:),[NAlt*NCT,1,NClass]);
-            Scale_n = reshape(Scale_n(~isnan(YY(:,n)),:,:),[NAlt,NCT-sum(isnan(YY(1:NAlt:end,n))),1,NClass]);
-            U = U.*Scale_n;
+            U = U.*Scale(:,:,n,:);
         end
-        U = exp(U - max(U)); ... % NAlt x NCT - NaNs x NRep x NClass
-        U_sum = reshape(nansum(U,1),NCT-sum(isnan(YY(1:NAlt:end,n))),NRep,NClass);
-        U_selected = reshape(U(YYn(~isnan(YY(:,n)),:) == 1),[NCT-sum(isnan(YY(1:NAlt:end,n))),NRep,NClass]);
-%         p(n,:) = mean(prod(U_selected ./ U_sum,1),2); 
-        p_tmp(n,:,:) = prod(U_selected./U_sum,1);
-        p(n,:) = mean(p_tmp(n,:,:),2); 
+        U(repmat(~ok,[1,1,NRep,NClass])) = -Inf; % the number of available alternatives may differ between choice tasks
+        U_max = max(U,[],1);
+        U_max(~isfinite(U_max)) = 0; % choice tasks which were not completed
+        U = exp(U - U_max); % NAlt x NCT x NRep x NClass
+        P = sum(U.*(YYn == 1),1)./sum(U,1); % 1 x NCT x NRep x NClass
+        P(:,~any(ok,1),:,:) = 1; % do not include choice tasks which were not completed
+        p_tmp(n,:,:) = prod(P,2);
+        p(n,:) = mean(p_tmp(n,:,:),2);
     end
-end 
+end
 
 if FullCov == 0
     PClass = Xc*reshape([B(NClass*(2*NVarA+NVarS)+1:end);zeros(NVarC,1)],[NVarC,NClass]); 
