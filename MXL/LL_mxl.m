@@ -1257,21 +1257,13 @@ elseif nargout == 3 % function value + gradient + hessian
     
     if FullCov == 0
         g = zeros(NP,2*NVarA);
-        VC2 = reshape(2*diag(b0(NVarA+1:NVarA*2))*err,[NVarA,NRep,NP]);
+        VC2 = reshape(err,[NVarA,NRep,NP]); % the coefficients are b0a + b0v.*err: the second parameters are the standard deviations themselves
         VC2f = zeros(0,0,NP);
-        SIG = 4*b0(NVarA+1:NVarA*2)*b0(NVarA+1:NVarA*2)';
-        %         SIG = SIG(:,:,ones(NRep,1));
-        VC3 = reshape(2*err,[NVarA,NRep,NP]);
         NVarG = 2*NVarA; % general no. of parameters
-        VCxx0 = diag(ones(NVarA,1));
-        VCxx0 = VCxx0(:,:,ones(NRep,1));
     else
         g = zeros(NP,2*NVarA+NVarA*(NVarA-1)/2);
         VC2 = zeros(0,0,NP);
         VC2f = reshape(err,[NVarA,NRep,NP]);
-        VC3 = zeros(0,0,NP); % for parfor
-        SIG = []; % for parfor
-        VCxx0 = []; % for parfor
         NVarG = 2*NVarA+NVarA*(NVarA-1)/2;
     end
     hx1 = zeros(NVarG,NVarG,NP);
@@ -1338,11 +1330,9 @@ elseif nargout == 3 % function value + gradient + hessian
                 VC2_n_tmp = reshape(permute(VC2(:,:,n),[2 1]),[1,NRep,NVarA]); % 1 x NRep x NVC
                 X_hat_tmp_VC = reshape(X_hat.*VC2_n_tmp,[NCT*NRep,NVarA]);
                 hsb = (mean(hbbx.*(U_prod.*reshape(VC2(:,:,n),[1,NVarA,NRep])),3) + X_hat_U'*X_hat_tmp_VC./NRep)./p0(n);
-                VCxx = zeros(NVarA,NVarA,NRep);
-                VCxx(VCxx0 == 1) = sumFsqueezed.*VC3(:,:,n);
-                tmpV = reshape(VC3(:,:,n)/2,[NVarA,1,NRep]);
-                VCx_n = pagemtimes(tmpV,'none',tmpV,'transpose').*SIG;
-                hss = (mean(U_prod.*(hbbx.*VCx_n + VCxx),3) + ...
+                tmpV = reshape(VC2(:,:,n),[NVarA,1,NRep]);
+                VCx_n = pagemtimes(tmpV,'none',tmpV,'transpose');
+                hss = (mean(U_prod.*(hbbx.*VCx_n),3) + ...
                 reshape(reshape(X_hat_U,[NCT,NRep,NVarA]).*VC2_n_tmp,[NCT*NRep,NVarA])'*X_hat_tmp_VC./NRep)./p0(n);
             else
                 VC2_n_tmp = reshape(permute(VC2f(indx2,:,n),[2 1]),[1,NRep,NVarA*(NVarA-1)/2+NVarA]); % 1 x NRep x NVC

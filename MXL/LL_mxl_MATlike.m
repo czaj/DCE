@@ -68,6 +68,11 @@ try
         if isequal(OptimOpt.Hessian,'user-supplied') == 1
             if EstimOpt.ApproxHess == 1 || isempty(h) || any(~isfinite(h(:)))
                 h = jw'*jw;
+            elseif any(EstimOpt.BActive == 0) % as in the gradient, otherwise a Newton step moves the parameters held
+                held = EstimOpt.BActive == 0;
+                h(held,:) = 0;
+                h(:,held) = 0;
+                h(held,held) = eye(sum(held));
             end
         end
     else
