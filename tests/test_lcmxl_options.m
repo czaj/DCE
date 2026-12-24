@@ -55,7 +55,13 @@ function test_lcmxl_options(parts)
 %          supported by analytical gradient"), much slower and, with the default Hessian, without
 %          standard errors, although its likelihood has the analytical gradient. It equals
 %          central differences, is used, and there are standard errors.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient'}; end
+% 'dispersion'  Dist = -1 with correlations (FullCov = 1): only the row of the constant coefficient
+%          in the Cholesky factor was held, at its starting values: from LCMXL_d its column stayed
+%          free without any effect on the likelihood, the default Hessian gave no standard errors
+%          and k counted those loadings; with loadings in the given starting values the
+%          coefficient was random. The table showed the starting value (0.3) as the st. deviation
+%          of a constant coefficient. Rows and columns are zero and held, as in MXL.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -244,6 +250,19 @@ end
 [I,E,b] = choices(true); [J,R,F,O] = prepare(I,E); F.HessEstFix = 0; r = estimate(b,J,R,F,O,[]);
 assert(all(isfinite(r.std)) && r.EstimOpt.HessEstFix == 0,'LCMXL, unavailable alternatives with the default Hessian: %d of %d standard errors.',sum(isfinite(r.std)),numel(b));
 fprintf('LCMXL_GRADIENT_PASS largest difference from central differences %.1e\n',gap);
+end
+
+%% A coefficient without variation in the model with correlations
+function part_dispersion()
+[I,E,b] = choices(); K = 3; C = 2; E.Dist = [-1 0 1]; [J,R,F,O] = prepare(I,E);
+d = estimate(b,J,R,F,O,10); assert(isequal(d.DetailsV(1,[1 5]),[0 0]) && all(isnan(d.DetailsV(1,[3 7]))),'LCMXL_d, Dist = -1: st. deviation of the constant coefficient %s.',mat2str(d.DetailsV(1,[1 5]),3));
+R.LCMXL_d = d; F.FullCov = 1; F.HessEstFix = 0; r = estimate([],J,R,F,O,[]);
+held = [K*C+(1:3),K*C+6+(1:3)]; free = setdiff(1:numel(r.bhat),held); % the first column of the two factors holds the first row as well
+assert(all(r.bhat(held) == 0) && all(isfinite(r.std(free))) && r.stats(9) == numel(free),'LCMXL, Dist = -1 with correlations: loadings of the constant coefficient %s, %d of %d standard errors, k = %d.',mat2str(r.bhat(held)',3),sum(isfinite(r.std(free))),numel(free),r.stats(9));
+F.Dist = [0 -1 1]; L = [.5;.2;.1;.5;.1;.3]; zero = L; zero([2 4 5]) = 0; R = rmfield(R,'LCMXL_d'); % column-packed factor; row and column of the second coefficient
+a = estimate([b(1:K*C);L;L;b(end)],J,R,F,O,0); z = estimate([b(1:K*C);zero;zero;b(end)],J,R,F,O,0);
+assert(a.LL == z.LL && isequal(a.bhat,z.bhat),'LCMXL, Dist = -1 with loadings in the starting values: LL %.6f, without them %.6f.',a.LL,z.LL);
+fprintf('LCMXL_CONSTANT_CORRELATED_PASS LL %.6f, %d free parameters\n',r.LL,numel(free));
 end
 
 %% Helpers

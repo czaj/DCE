@@ -420,13 +420,18 @@ if sum(EstimOpt.Dist == -1) > 0
     if isfield(EstimOpt,'BActive') == 0 || isempty(EstimOpt.BActive)
         EstimOpt.BActive = ones(1,length(b0));
     end
+    % Constant coefficients (Dist = -1) have no dispersion: their st. deviations (FullCov = 0) or all loadings in their
+    % rows and columns of the Cholesky factor (FullCov = 1) are zero and held, whatever the starting values (as in MXL)
     if EstimOpt.FullCov == 0
         EstimOpt.BActive(EstimOpt.NVarA*EstimOpt.NClass+find(EstimOpt.Dist == -1)) = 0;
+        b0(EstimOpt.NVarA*EstimOpt.NClass+find(EstimOpt.Dist == -1)) = 0;
     elseif EstimOpt.FullCov == 1
         for i = 1:EstimOpt.NClass
             Vt = tril(ones(EstimOpt.NVarA));
             Vt(EstimOpt.Dist((i-1)*EstimOpt.NVarA+1:i*EstimOpt.NVarA) == -1,:) = 0;
+            Vt(:,EstimOpt.Dist((i-1)*EstimOpt.NVarA+1:i*EstimOpt.NVarA) == -1) = 0;
             EstimOpt.BActive(EstimOpt.NVarA*EstimOpt.NClass+(i-1)*sum(1:EstimOpt.NVarA)+1:EstimOpt.NVarA*EstimOpt.NClass+i*sum(1:EstimOpt.NVarA)) = EstimOpt.BActive(EstimOpt.NVarA*EstimOpt.NClass+(i-1)*sum(1:EstimOpt.NVarA)+1:EstimOpt.NVarA*EstimOpt.NClass+i*sum(1:EstimOpt.NVarA)).*Vt(tril(ones(size(Vt))) ~= 0)';
+            b0(EstimOpt.NVarA*EstimOpt.NClass+(i-1)*sum(1:EstimOpt.NVarA)+1:EstimOpt.NVarA*EstimOpt.NClass+i*sum(1:EstimOpt.NVarA)) = b0(EstimOpt.NVarA*EstimOpt.NClass+(i-1)*sum(1:EstimOpt.NVarA)+1:EstimOpt.NVarA*EstimOpt.NClass+i*sum(1:EstimOpt.NVarA)).*Vt(tril(ones(size(Vt))) ~= 0);
         end
     end
 end
