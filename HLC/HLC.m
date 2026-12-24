@@ -818,7 +818,10 @@ if sum(EstimOpt.CutMatrix) > 0
 end
 
 Results.DetailsV = [Results.DetailsV,zeros(EstimOpt.NVarC+EstimOpt.NLatent,1),NaN(EstimOpt.NVarC+EstimOpt.NLatent,3)];
-Results.LL0 = Results.MIMIC0.LL + Results_old.MNL0.LL;
+Results.LL0 = NaN; % without the constants-only model of DataCleanDCE (Results_old.MNL0) the two statistics that need it are NaN
+if isfield(Results_old,'MNL0') && isfield(Results_old.MNL0,'LL')
+    Results.LL0 = Results.MIMIC0.LL + Results_old.MNL0.LL;
+end
 EstimOpt.params = length(Results.bhat);
 if isfield(EstimOpt,'BActive')
     EstimOpt.params = EstimOpt.params - sum(EstimOpt.BActive == 0);

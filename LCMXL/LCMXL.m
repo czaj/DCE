@@ -827,7 +827,11 @@ if isfield(EstimOpt,'BActive')
 end
 
 %Results.R = [Results.DetailsA; Results.DetailsV; Results.DetailsC; [Results.PClass',zeros(size(Results.PClass')),zeros(size(Results.PClass'))]];
-Results.stats = [Results.LL;Results_old.MNL0.LL;1 - Results.LL/Results_old.MNL0.LL;R2;((2*EstimOpt.params - 2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];
+LL0 = NaN; % without the constants-only model of DataCleanDCE (Results_old.MNL0) the two statistics that need it are NaN
+if isfield(Results_old,'MNL0') && isfield(Results_old.MNL0,'LL')
+    LL0 = Results_old.MNL0.LL;
+end
+Results.stats = [Results.LL;LL0;1 - Results.LL/LL0;R2;((2*EstimOpt.params - 2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];
 
 
 %% Header

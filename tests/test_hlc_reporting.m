@@ -9,7 +9,9 @@ function test_hlc_reporting(parts)
 %          an indicator far from zero is flat (a mean of 100: LL -69078 for 100 respondents),
 %          it left out the weights, and it censored counts at 80, which the likelihood of HLC does
 %          not. It equals the closed form for weighted data.
-if nargin < 1, parts = {'stats','null'}; end
+% 'nomnl0'  Results_old without the constants-only model of DataCleanDCE (MNL0): HLC stopped
+%          after the estimation. The two statistics that need the model are NaN.
+if nargin < 1, parts = {'stats','null','nomnl0'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -47,6 +49,17 @@ for k = 1:2
     assert(abs(r.MIMIC0.LL-LL) < 1e-5*abs(LL),'HLC, %s: LL of the indicators with constants only %.4f, closed form with weights %.4f.',names{k},r.MIMIC0.LL,LL);
 end
 fprintf('HLC_NULL_MEASUREMENT_PASS LL %.6f\n',r.MIMIC0.LL);
+end
+
+%% Results_old without MNL0
+function part_nomnl0()
+[I,E,b] = choices();
+[I,R,E,O] = prepare(I,E);
+with = estimate(b,I,R,E,O,3);
+r = estimate(b,I,rmfield(R,'MNL0'),E,O,3);
+assert(isequal(r.bhat,with.bhat) && isequaln(r.std,with.std),'HLC without Results_old.MNL0: estimates or standard errors differ.');
+assert(all(isnan(r.stats(2:3))) && isequal(r.stats([1 4:9]),with.stats([1 4:9])),'HLC without Results_old.MNL0: LL at constants and McFadden''s pseudo-R2 should be NaN, the other statistics as with it.');
+fprintf('HLC_NO_MNL0_PASS LL %.6f\n',r.LL);
 end
 
 %% Helpers

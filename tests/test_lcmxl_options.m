@@ -27,7 +27,10 @@ function test_lcmxl_options(parts)
 %          negative cost coefficient was complex and the optimizer refused to start.
 % 'nsdsim'  EstimOpt.NSdSim (draws for the standard errors of the class shares) was ignored:
 %          10000 draws were used whatever its value.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim'}; end
+% 'nomnl0'  Results_old without the constants-only model of DataCleanDCE (MNL0), starting
+%          values given: LCMXL stopped after the estimation. The two statistics that need
+%          the model are NaN, everything else is there.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -126,6 +129,17 @@ assert(isequal(few.PClass_std,again.PClass_std),'LCMXL: the simulated standard e
 expected = [100*few.PClass_mean;0 0;100*few.PClass_std;2*normcdf(-few.PClass_mean./few.PClass_std)];
 assert(max(abs(few.PClass-expected(:)')) < 1e-10 && isequal(few.PClass(1:4),few.PClass1),'LCMXL: Results.PClass should hold share (%%), 0, st. error (%%) and p-value of every class, as in LC and HLC.');
 fprintf('LCMXL_NSDSIM_PASS SE of the share of class 1: %.5f with 50 draws, %.5f with 10000\n',few.PClass_std(1),many.PClass_std(1));
+end
+
+%% Results_old without MNL0
+function part_nomnl0()
+[I,E,b] = choices();
+[J,R,F,O] = prepare(I,E);
+with = estimate(b,J,R,F,O,5);
+r = estimate(b,J,rmfield(R,'MNL0'),F,O,5);
+assert(isequal(r.bhat,with.bhat) && isequaln(r.std,with.std),'LCMXL without Results_old.MNL0: estimates or standard errors differ.');
+assert(all(isnan(r.stats(2:3))) && isequal(r.stats([1 4:9]),with.stats([1 4:9])),'LCMXL without Results_old.MNL0: LL at constants and McFadden''s pseudo-R2 should be NaN, the other statistics as with it.');
+fprintf('LCMXL_NO_MNL0_PASS LL %.6f\n',r.LL);
 end
 
 %% Helpers

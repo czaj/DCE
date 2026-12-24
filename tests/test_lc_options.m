@@ -11,7 +11,10 @@ function test_lc_options(parts)
 %          before the estimation (the fmincon options have no HessUpdate property), and the
 %          constraints held the parameters with BActive = 0 at zero instead of their starting
 %          values. The result equals the one of fminunc with the same BActive.
-if nargin < 1, parts = {'start','bactive','constvaractive'}; end
+% 'nomnl0'  Results_old without the constants-only model of DataCleanDCE (MNL0), starting
+%          values given: LC stopped after the estimation. The two statistics that need the
+%          model (LL at constants, McFadden's pseudo-R2) are NaN, everything else is there.
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -60,6 +63,17 @@ assert(abs(r.bhat(1)-b(1)) < 1e-8 && isnan(r.std(1)),'LC, ConstVarActive = 1: th
 assert(abs(r.LL-held.LL) < 1e-4 && max(abs(r.bhat-held.bhat)) < 1e-2,'LC, ConstVarActive = 1: LL %.6f, with fminunc and the same BActive %.6f; estimates differ by %.2g.',r.LL,held.LL,max(abs(r.bhat-held.bhat)));
 assert(all(isfinite(r.std(2:end))) && r.stats(9) == numel(b)-1,'LC, ConstVarActive = 1: standard errors of the free parameters or the number of parameters.');
 fprintf('LC_CONSTVARACTIVE_PASS LL %.6f, held parameter %.6f\n',r.LL,r.bhat(1));
+end
+
+%% Results_old without MNL0
+function part_nomnl0()
+[I,E,b] = choices(0);
+[I,R,E,O] = prepare(I,E);
+with = estimate(b,I,R,E,O,[]);
+r = estimate(b,I,rmfield(R,'MNL0'),E,O,[]);
+assert(isequal(r.bhat,with.bhat) && isequaln(r.std,with.std),'LC without Results_old.MNL0: estimates or standard errors differ.');
+assert(all(isnan(r.stats(2:3))) && isequal(r.stats([1 4:9]),with.stats([1 4:9])),'LC without Results_old.MNL0: LL at constants and McFadden''s pseudo-R2 should be NaN, the other statistics as with it.');
+fprintf('LC_NO_MNL0_PASS LL %.6f\n',r.LL);
 end
 
 %% Helpers
