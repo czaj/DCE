@@ -75,7 +75,10 @@ function test_hlc_options(parts)
 % 'syntax'  the call without earlier results that the header documents, HLC(INPUT,EstimOpt,OptimOpt),
 %          stopped with an error about a property of the optimizer options. It works; the
 %          starting values then come from the backup, or the error says that there are none.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion','flat','syntax'}; end
+% 'backup'  GWMNL leaves a matrix in the global B_backup, one column per respondent. With as many
+%          rows as HLC has parameters it was taken for starting values and HLC stopped. It is not
+%          used; a vector of the right length is.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion','flat','syntax','backup'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -343,6 +346,17 @@ B_backup = b; [~,r] = evalc('HLC(J,F,O)');
 B_backup = []; try, evalc('HLC(J,F,O)'); catch problem, message = problem.message; end
 assert(isequal(r.bhat,full.bhat) && r.LL == full.LL && contains(message,'No starting values available'),'HLC(INPUT,EstimOpt,OptimOpt): LL %.6f, with Results_old %.6f; without starting values: "%s".',r.LL,full.LL,message);
 fprintf('HLC_SYNTAX_PASS LL %.6f\n',r.LL);
+end
+
+%% A matrix in the global backup of starting values
+function part_backup()
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+[I,E,b] = choices(); [J,R,F,O] = prepare(I,E); O.MaxIter = 1; message = ''; %#ok<ASGLU>
+B_backup = repmat(b,1,4); try, evalc('HLC(J,R,F,O)'); catch problem, message = problem.message; end
+B_backup = b; [~,s] = evalc('HLC(J,R,F,O)');
+assert(contains(message,'No starting values available') && isequal(s.b0_old(:),b),'HLC with a matrix in B_backup and no other starting values: "%s".',message);
+fprintf('HLC_BACKUP_PASS\n');
 end
 
 %% Helpers

@@ -51,7 +51,10 @@ function test_lc_options(parts)
 % 'syntax'  the call without earlier results that the header documents, LC(INPUT,EstimOpt,OptimOpt),
 %          stopped with an error about a property of the optimizer options. It works; the
 %          starting values then come from the backup, or the error says that there are none.
-if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped','checks','trustregion','syntax'}; end
+% 'backup'  GWMNL leaves a matrix in the global B_backup, one column per respondent. With as many
+%          rows as LC has parameters it was taken for starting values and LC stopped. It is not
+%          used; a vector of the right length is.
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped','checks','trustregion','syntax','backup'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -248,6 +251,17 @@ B_backup = b; [~,r] = evalc('LC(J,F,O)');
 B_backup = []; try, evalc('LC(J,F,O)'); catch problem, message = problem.message; end
 assert(isequal(r.bhat,full.bhat) && r.LL == full.LL && contains(message,'No starting values available'),'LC(INPUT,EstimOpt,OptimOpt): LL %.6f, with Results_old %.6f; without starting values: "%s".',r.LL,full.LL,message);
 fprintf('LC_SYNTAX_PASS LL %.6f\n',r.LL);
+end
+
+%% A matrix in the global backup of starting values
+function part_backup()
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+[I,E,b] = choices(0); [J,R,F,O] = prepare(I,E); O.MaxIter = 1; %#ok<ASGLU>
+B_backup = repmat(b,1,4); [~,r] = evalc('LC(J,R,F,O)');
+B_backup = b'; [~,s] = evalc('LC(J,R,F,O)');
+assert(numel(r.b0_old) == numel(b) && ~isequal(r.b0_old(:),b) && isequal(s.b0_old(:),b),'LC with a matrix in B_backup: %d starting values for %d parameters.',numel(r.b0_old),numel(b));
+fprintf('LC_BACKUP_PASS\n');
 end
 
 %% Helpers

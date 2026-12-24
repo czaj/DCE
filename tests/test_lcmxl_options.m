@@ -81,7 +81,10 @@ function test_lcmxl_options(parts)
 % 'syntax'  the call without earlier results that the header documents, LCMXL(INPUT,EstimOpt,
 %          OptimOpt), stopped with an error about a property of the optimizer options. It works;
 %          the starting values then come from the backup, or the error says there are none.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream','skipped','dist','checks','flat','syntax'}; end
+% 'backup'  GWMNL leaves a matrix in the global B_backup, one column per respondent. With as many
+%          rows as LCMXL has parameters it was taken for starting values and LCMXL stopped. It is
+%          not used; a vector of the right length is.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream','skipped','dist','checks','flat','syntax','backup'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -358,6 +361,20 @@ B_backup = b; [~,r] = evalc('LCMXL(J,F,O)');
 B_backup = []; try, evalc('LCMXL(J,F,O)'); catch problem, message = problem.message; end
 assert(isequal(r.bhat,full.bhat) && r.LL == full.LL && contains(message,'No starting values available'),'LCMXL(INPUT,EstimOpt,OptimOpt): LL %.6f, with Results_old %.6f; without starting values: "%s".',r.LL,full.LL,message);
 fprintf('LCMXL_SYNTAX_PASS LL %.6f\n',r.LL);
+end
+
+%% A matrix in the global backup of starting values
+function part_backup()
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+[I,E,b] = choices(); [J,R,F,O] = prepare(I,E); O.MaxIter = 1; L = [.5;.2;.1;.5;.1;.3]; %#ok<ASGLU>
+for full = [0 1]
+    F.FullCov = full; if full, b = [b(1:6);L;L;b(end)]; end
+    B_backup = repmat(b,1,4); [~,r] = evalc('LCMXL(J,R,F,O)');
+    B_backup = b; [~,s] = evalc('LCMXL(J,R,F,O)');
+    assert(numel(r.b0_old) == numel(b) && ~isequal(r.b0_old(:),b) && isequal(s.b0_old(:),b),'LCMXL, FullCov = %d, with a matrix in B_backup: %d starting values for %d parameters.',full,numel(r.b0_old),numel(b));
+end
+fprintf('LCMXL_BACKUP_PASS\n');
 end
 
 %% Helpers

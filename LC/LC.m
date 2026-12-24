@@ -263,7 +263,7 @@ if isfield(Results_old,'LC') && isfield(Results_old.LC,'b0') % starting values p
         end
     end
 end
-if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && size(B_backup,1) == (EstimOpt.NVarA+EstimOpt.NVarS)*EstimOpt.NClass + (EstimOpt.NClass-1)*EstimOpt.NVarC
+if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && numel(B_backup) == (EstimOpt.NVarA+EstimOpt.NVarS)*EstimOpt.NClass + (EstimOpt.NClass-1)*EstimOpt.NVarC
     b0 = B_backup(:);
     if EstimOpt.Display == 1
         disp('Using the starting values from Backup')
