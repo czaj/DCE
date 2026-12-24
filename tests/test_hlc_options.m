@@ -36,7 +36,12 @@ function test_hlc_options(parts)
 %          trial point without a finite likelihood. The optimizer now rejects such points;
 %          the held parameter keeps its starting value and the likelihood equals the one of
 %          fminunc with the same BActive.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive'}; end
+% 'legacy'  the legacy likelihood (EstimOpt.HybridBlockSize = 0) with missing data: every
+%          respondent with an unavailable alternative or a missing indicator value got
+%          -log(realmin) = 708.4 as his or her contribution, and missing values of an
+%          ordered or MNL indicator were counted as levels. It equals the direct computation
+%          and the default path.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -147,6 +152,22 @@ assert(abs(first.bhat(1)-b(1)) < 1e-8 && isnan(first.std(1)) && first.LL > held.
 r = estimate(held.bhat,J,R,F,O,60); % from the solution of fminunc: the two optimizers need not reach the same local maximum
 assert(abs(r.bhat(1)-b(1)) < 1e-8 && abs(r.LL-held.LL) < 1e-3,'HLC, ConstVarActive = 1: LL %.6f from the solution of fminunc with the same BActive (%.6f).',r.LL,held.LL);
 fprintf('HLC_CONSTVARACTIVE_PASS LL %.6f (fminunc %.6f), %d trial points rejected\n',first.LL,held.LL,first.RejectedEvaluations);
+end
+
+%% The legacy likelihood with unavailable alternatives and missing indicator values
+function part_legacy()
+[I,E,b] = choices(); A = E.NAlt; T = E.NCT;
+rows = reshape(1:numel(I.Y),A*T,E.NP);
+I.Xmea(rows(:,3:7:end),2) = NaN; I.Xmea(rows(:,5:9:end),1) = NaN;
+y = reshape(I.Y,A,T,E.NP); M = zeros(A,T,E.NP); M(A,2,1:3:end) = 1; % the last alternative of the second task is not available to every third respondent
+for n = 1:3:E.NP, if y(A,2,n) == 1, y(:,2,n) = [1;zeros(A-1,1)]; end, end
+y(M == 1) = NaN; I.Y = y(:); I.MissingInd = M(:);
+[J,R,F,O] = prepare(I,E);
+new = estimate(b,J,R,F,O,0); F.HybridBlockSize = 0; old = estimate(b,J,R,F,O,0);
+LL = -sum(directHLC(J,new.EstimOpt,b));
+assert(abs(new.LL-LL) < 1e-9*abs(LL),'HLC with missing data: LL %.10f, direct %.10f.',new.LL,LL);
+assert(abs(old.LL-LL) < 1e-9*abs(LL),'HLC with missing data, legacy path: LL %.10f, direct %.10f.',old.LL,LL);
+fprintf('HLC_LEGACY_MISSING_PASS LL %.6f in both paths\n',LL);
 end
 
 %% An MNL indicator that is not coded from 1, with missing choice tasks

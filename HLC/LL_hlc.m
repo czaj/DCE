@@ -20,7 +20,7 @@ U = reshape(Xa*beta,[EstimOpt.NAlt,EstimOpt.NCT*EstimOpt.NP*EstimOpt.NClass]);
 U = exp(U - max(U)); % NAlt*NCT*NP x NClass
 U(isnan(U)) = 0; % do not include alternatives which were not available
 U_sum = nansum(U,1);
-P = reshape(sum(YY.*U./U_sum(ones(EstimOpt.NAlt,1),:),1),[EstimOpt.NCT,EstimOpt.NP*EstimOpt.NClass]); % NCT x NP*NClass
+P = reshape(sum(YY.*U./U_sum(ones(EstimOpt.NAlt,1),:),1,'omitnan'),[EstimOpt.NCT,EstimOpt.NP*EstimOpt.NClass]); % NCT x NP*NClass; YY is NaN for alternatives which were not available
 P(isnan(reshape(YY(1,:),[EstimOpt.NCT,EstimOpt.NP*EstimOpt.NClass]))) = 1;
 
 probs = prod(P,1); % 1 x NP*NClass
@@ -58,6 +58,7 @@ if EstimOpt.NVarMeaExp > 0
 end
 
 for i = 1:size(X_mea,2)
+    L_mea_i = L_mea; % kept for the respondents without this indicator (NaN)
     if EstimOpt.MeaSpecMatrix(i) == 0 % OLS
         if EstimOpt.MeaExpMatrix(i) == 0
             X = [ones(EstimOpt.NRep*EstimOpt.NP,1),LV(EstimOpt.MeaMatrix(:,i)' == 1,:)'];
@@ -68,7 +69,7 @@ for i = 1:size(X_mea,2)
         L_mea = L_mea.*normpdf(X_mea(:,i),reshape(X*b(1:end-1),[EstimOpt.NRep,EstimOpt.NP])',exp(b(end)));
         l = l + size(X,2) + 1;
     elseif EstimOpt.MeaSpecMatrix(i) == 1 % MNL 
-        UniqueMea = unique(X_mea(:,i));
+        UniqueMea = unique(X_mea(~isnan(X_mea(:,i)),i));
         k = length(UniqueMea) - 1;
         if EstimOpt.MeaExpMatrix(i) == 0
             X = [ones(EstimOpt.NRep*EstimOpt.NP,1),LV(EstimOpt.MeaMatrix(:,i)' == 1,:)'];
@@ -86,7 +87,7 @@ for i = 1:size(X_mea,2)
         l = l + size(X,2)*k; 
         
 	elseif EstimOpt.MeaSpecMatrix(i) == 2 % Ordered Probit
-        UniqueMea = unique(X_mea(:,i));
+        UniqueMea = unique(X_mea(~isnan(X_mea(:,i)),i));
         k = length(UniqueMea) - 1;
         if EstimOpt.MeaExpMatrix(i) == 0
             X = LV(EstimOpt.MeaMatrix(:,i)' == 1,:)';
@@ -171,6 +172,7 @@ for i = 1:size(X_mea,2)
         L_mea = L_mea.*L;
         l = l + 2*size(X,2) + 1;
     end
+    L_mea(isnan(X_mea(:,i)),:) = L_mea_i(isnan(X_mea(:,i)),:); % a missing indicator does not enter the likelihood
 end
 f = -log(max(realmin,mean(p.*L_mea,2)));
 f(~isfinite(f)) = -log(realmin);
