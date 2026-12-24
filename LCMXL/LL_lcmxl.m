@@ -118,6 +118,21 @@ if nargout == 1 % function value only
         parfor n = 1:NP
             YnanInd = ~isnan(YY(:,n));
             XXa_n = XXa(:,:,n);
+            AltInd = reshape(YnanInd,[NAlt,NCT]); % available alternatives of the completed choice tasks
+            if any(sum(AltInd,1) ~= NAltMiss(n) & any(AltInd,1)) % their number differs between the choice tasks: the reshapes below do not apply
+                U = reshape(XXa_n*b_mtx(:,:,n),[NAlt,NCT,NRep,NClass]);
+                if NVarS > 0
+                    U = U.*Scale(:,:,n,:);
+                end
+                U(repmat(~AltInd,[1,1,NRep,NClass])) = -Inf;
+                U_max = max(U,[],1);
+                U_max(~isfinite(U_max)) = 0; % choice tasks which were not completed
+                U = exp(U-U_max);
+                U_prob = sum(U.*(reshape(YY(:,n),[NAlt,NCT]) == 1),1)./sum(U,1); % 1 x NCT x NRep x NClass
+                U_prob(:,~any(AltInd,1),:,:) = 1;
+                p(n,:) = reshape(mean(prod(U_prob,2),3),[1,NClass]);
+                continue
+            end
             %             U = reshape(XXa_n(YnanInd,:,:)*reshape(b_mtx(:,:,n,:),[NVarA,NRep*NClass]),[NAltMiss(n),NCTMiss(n),NRep,NClass]);
             U = reshape(XXa_n(YnanInd,:,:)*b_mtx(:,:,n),[NAltMiss(n),NCTMiss(n),NRep,NClass]);
             if NVarS > 0

@@ -32,7 +32,13 @@ function test_lcmxl_options(parts)
 %          the model are NaN, everything else is there.
 % 'oneclass'  EstimOpt.NClass = 1 stopped after the estimation with an unrelated message;
 %          it is refused at the start with the error LCMXL:NClass.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass'}; end
+% 'censored'  Dist = 2 with a number of available alternatives that differs between the
+%          choice tasks of a respondent: the utilities were arranged by the respondent's
+%          average number of available alternatives. With 2 or 4 of 4 available (3 on
+%          average) alternatives of different tasks were put together and the likelihood was
+%          wrong without a word; with an average that is not a whole number the model stopped
+%          ("Size arguments must be real integers"). It equals a direct computation.
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -155,6 +161,19 @@ catch problem
 end
 assert(strcmp(id,'LCMXL:NClass'),'LCMXL with NClass = 1: expected the error LCMXL:NClass, got "%s".',id);
 fprintf('LCMXL_ONE_CLASS_PASS\n');
+end
+
+%% Dist = 2 with unavailable alternatives
+function part_censored()
+Dist = repmat([0;2;1],1,2); examples = {'even',true}; LL = zeros(1,2);
+for k = 1:2 % 2 or 4 available alternatives, 3 on average; then 2 or 3, with skipped choice tasks
+    [I,E,b] = choices(examples{k}); E.Dist = [0 2 1];
+    [J,R,F,O] = prepare(I,E);
+    r = estimate(b,J,R,F,O,0);
+    LL(k) = -sum(directLCMXL(J,r.EstimOpt,b,r.err,Dist));
+    assert(abs(r.LL-LL(k)) < 1e-9*abs(LL(k)),'LCMXL, Dist = 2 with unavailable alternatives (example %d): LL %.10f, direct %.10f.',k,r.LL,LL(k));
+end
+fprintf('LCMXL_CENSORED_MISSING_PASS LL %.6f and %.6f\n',LL);
 end
 
 %% Helpers
