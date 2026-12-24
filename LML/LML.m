@@ -411,12 +411,12 @@ else
         VC(VC == 1) = Results_old.MXL.bhat(NVarA+1:NVarA+sum(1:NVarA));
         VC = VC*VC';
         EstimOpt.Bounds = [Results_old.MXL.bhat(1:NVarA) - 2*sqrt(diag(VC)),Results_old.MXL.bhat(1:NVarA) + 2*sqrt(diag(VC))];
-        EstimOpt.Bounds(Results_old.MXL.EstimOpt.Dist == 1) = exp(EstimOpt.Bounds(Results_old.MXL.EstimOpt.Dist == 1));
+        EstimOpt.Bounds(Results_old.MXL.EstimOpt.Dist == 1,:) = exp(EstimOpt.Bounds(Results_old.MXL.EstimOpt.Dist == 1,:));
     elseif isfield(Results_old,'MXL_d') && isfield(Results_old.MXL_d,'bhat') && ~isempty(Results_old.MXL_d.bhat) && ... % MXL exists
             (size(Results_old.MXL_d.bhat(:),1) == (NVarA*2 + Results_old.MXL_d.EstimOpt.NVarS)) && ... % MXL_d has correct no. of parameters
             all(Results_old.MXL_d.EstimOpt.Dist == 0 | Results_old.MXL_d.EstimOpt.Dist == 1) % all parameters were normally or log-normally distributed
         EstimOpt.Bounds = [Results_old.MXL_d.bhat(1:NVarA) - 2*abs(Results_old.MXL_d.bhat(NVarA+1:NVarA*2)),Results_old.MXL_d.bhat(1:NVarA) + 2*abs(Results_old.MXL_d.bhat(NVarA+1:NVarA*2))];
-        EstimOpt.Bounds(Results_old.MXL_d.EstimOpt.Dist == 1) = exp(EstimOpt.Bounds(Results_old.MXL_d.EstimOpt.Dist == 1)); %  median, not mean
+        EstimOpt.Bounds(Results_old.MXL_d.EstimOpt.Dist == 1,:) = exp(EstimOpt.Bounds(Results_old.MXL_d.EstimOpt.Dist == 1,:)); %  median, not mean
     else % run quick MXL_d and use mean +/- 2*s.d.
         disp('Bounds not provided - using a quick MXL_d model to generate')
         EstimOpt_tmp = EstimOpt;
@@ -436,6 +436,10 @@ else
         OptimOpt_tmp.StepTolerance = 1e-3;
         Results_old.MXL_d = MXL(INPUT,Results_old,EstimOpt_tmp,OptimOpt_tmp);
         EstimOpt.Bounds = [Results_old.MXL_d.bhat(1:NVarA) - 2*abs(Results_old.MXL_d.bhat(NVarA+1:NVarA*2)),Results_old.MXL_d.bhat(1:NVarA) + 2*abs(Results_old.MXL_d.bhat(NVarA+1:NVarA*2))];
+        if isfield(Results_old.MXL_d,'EstimOpt') && isfield(Results_old.MXL_d.EstimOpt,'Dist') && length(Results_old.MXL_d.EstimOpt.Dist) == NVarA
+            % in WTP-space MXL makes the monetary parameter(s) log-normal: their bounds are those of the parameter, not of its log
+            EstimOpt.Bounds(Results_old.MXL_d.EstimOpt.Dist == 1,:) = exp(EstimOpt.Bounds(Results_old.MXL_d.EstimOpt.Dist == 1,:));
+        end
         disp(' ');
         disp('__________________________________________________________________________________________________________________');
         disp(' ');
