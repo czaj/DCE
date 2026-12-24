@@ -693,6 +693,13 @@ elseif EstimOpt.ConstVarActive == 1 % equality constraints
 end
 
 
+if isfield(Results_old,'MNL0') && isfield(Results_old.MNL0,'LL')
+    LL0 = Results_old.MNL0.LL;
+else
+    LL0 = NaN; % no constants-only MNL in Results_old (DataCleanDCE returns it): the estimates are kept
+end
+
+
 %% Hessian calculations
 
 if EstimOpt.NoOutput == 0
@@ -777,7 +784,7 @@ if EstimOpt.NoOutput == 0
     [Results.P,Results.DistStats,Results.GridPlot] = P_lml(b_tmp,Results.bhat,err_tmp,Results.ihess,EstimOpt);
 
     EstimOpt.params = length(b0) - sum(EstimOpt.BActive == 0) + sum(EstimOpt.BLimit == 1);
-    Results.stats = [Results.LL;Results_old.MNL0.LL;1-Results.LL/Results_old.MNL0.LL;R2;((2*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];
+    Results.stats = [Results.LL;LL0;1-Results.LL/LL0;R2;((2*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];
 
     %File Output
     Results.EstimOpt = EstimOpt;
@@ -1030,7 +1037,7 @@ else
     Results.b_mtx = b_mtx;
     Results.GridMat = GridMat;
     EstimOpt.params = length(b0) - sum(EstimOpt.BActive == 0); % This may need a correction (Does not work when BLimit is ~= 0)
-    Results.stats = [Results.LL;Results_old.MNL0.LL;1-Results.LL/Results_old.MNL0.LL;NaN;((2*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];
+    Results.stats = [Results.LL;LL0;1-Results.LL/LL0;NaN;((2*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params-2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];
 
 end
 

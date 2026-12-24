@@ -30,9 +30,11 @@ function test_gmxl_options(parts)
 %          respondent: the alternatives of different tasks were mixed without a message
 %          when their average number is an integer, otherwise the model stopped ("Size
 %          arguments must be real integers").
+% 'inputs' Without the constants-only MNL in Results_old the model stopped after the
+%          estimation; Gamma0 outside [0,1] is an error with an identifier.
 % Part 'scale' also checks that the respondents do not share the draws of the scale
 % term (Draws = 5 with the layout 'respondent' removed the scale heterogeneity).
-if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths','count','uneven'}; end
+if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths','count','uneven','inputs'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -193,6 +195,17 @@ for v = {{struct('A',3,'uneven',1),0,0},{struct('A',4,'uneven',1),0,0},{struct('
     end
     fprintf('GMXL_UNEVEN_PASS %d alternatives, FullCov %d, Gamma0 %.1f: LL %.6f, gradient difference %.1e\n',opt.A,full,gamma,LL,gap);
 end
+end
+
+%% Inputs
+function part_inputs()
+[I,R,E,O,b] = choices(struct); a = estimate(b,I,R,E,O,2); r = estimate(b,I,rmfield(R,'MNL0'),E,O,2);
+assert(isequaln(r.bhat,a.bhat) && isequaln(r.std,a.std) && all(isnan(r.stats(2:3))) && isequal(r.stats([1 4:9]),a.stats([1 4:9])),'GMXL without MNL0 in Results_old: only its log-likelihood and the pseudo-R2 of McFadden are missing.');
+for gamma = {1.5,-.2,[]}
+    E.Gamma0 = gamma{1}; try, estimate(b,I,R,E,O,0); id = ''; catch problem, id = problem.identifier; end
+    assert(strcmp(id,'GMXL:Gamma0'),'GMXL with Gamma0 = %s must be the error GMXL:Gamma0.',mat2str(gamma{1}));
+end
+fprintf('GMXL_INPUTS_PASS no MNL0: LL %.4f, stats without LL0; Gamma0 outside [0,1] is refused\n',r.LL);
 end
 
 %% Common

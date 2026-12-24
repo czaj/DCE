@@ -29,7 +29,9 @@ function test_lml_options(parts)
 % 'uneven'  The number of available alternatives differs between the choice tasks of a
 %           respondent: the alternatives of different tasks were mixed without a message
 %           when their average number is an integer, otherwise the model stopped.
-if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','quick','uneven'}; end
+% 'mnl0'    Without the constants-only MNL in Results_old the model stopped after the
+%           estimation.
+if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','quick','uneven','mnl0'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -167,6 +169,16 @@ for A = [3 4]
     assert(~isempty(average) && any(average == round(average)) == (A == 4) && abs(r.LL-LL) < 1e-9*abs(LL),'LML, %d alternatives, some not available in some choice tasks: LL %.10f, direct %.10f.',A,r.LL,LL);
     fprintf('LML_UNEVEN_PASS %d alternatives, some not available in some choice tasks: LL %.6f\n',A,LL);
 end
+end
+
+%% No constants-only MNL
+function part_mnl0()
+[I,R,E,O] = choices(struct); b = [.3;-.2;.4;-.5;.2;.1];
+for quiet = 0:1
+    E.NoOutput = quiet; a = estimate(b,I,R,E,O,2); r = estimate(b,I,rmfield(R,'MNL0'),E,O,2);
+    assert(isequal(r.bhat,a.bhat) && all(isnan(r.stats(2:3))) && isequaln(r.stats([1 4:9]),a.stats([1 4:9])),'LML without MNL0 in Results_old, NoOutput %d: only its log-likelihood and the pseudo-R2 of McFadden are missing.',quiet);
+end
+fprintf('LML_MNL0_PASS no MNL0 in Results_old: LL %.4f, stats without LL0\n',r.LL);
 end
 
 %% Common

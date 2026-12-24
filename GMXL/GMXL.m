@@ -150,7 +150,7 @@ Results.stats = [];
 
 
 if nargin < 3 % check no. of inputs
-    error('Too few input arguments for MXL(INPUT,EstimOpt,OptimOpt)')
+    error('Too few input arguments for GMXL(INPUT,Results_old,EstimOpt,OptimOpt)')
 end
 
 disp(' ');
@@ -247,6 +247,9 @@ end
 
 if isfield(EstimOpt,'Gamma0') == 0
     EstimOpt.Gamma0 = 0;
+end
+if ~isscalar(EstimOpt.Gamma0) || ~(EstimOpt.Gamma0 >= 0 && EstimOpt.Gamma0 <= 1)
+    error('GMXL:Gamma0','EstimOpt.Gamma0 must be a number from 0 to 1: with 0 and 1 gamma is fixed, with a value in between it is estimated from that starting value')
 end
 
 % if EstimOpt.WTP_space > 0
@@ -934,7 +937,12 @@ if isfield(EstimOpt,'BActive')
     EstimOpt.params = EstimOpt.params - sum(EstimOpt.BActive == 0) + sum(EstimOpt.BLimit == 1); % parameters without curvature were estimated: they count, as in MXL
 end
 
-Results.stats = [Results.LL;Results_old.MNL0.LL;1 - Results.LL/Results_old.MNL0.LL;R2;((2*EstimOpt.params - 2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params - 2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];
+if isfield(Results_old,'MNL0') && isfield(Results_old.MNL0,'LL')
+    LL0 = Results_old.MNL0.LL;
+else
+    LL0 = NaN; % no constants-only MNL in Results_old (DataCleanDCE returns it): the estimates are kept
+end
+Results.stats = [Results.LL;LL0;1 - Results.LL/LL0;R2;((2*EstimOpt.params - 2*Results.LL))/EstimOpt.NObs;((log(EstimOpt.NObs)*EstimOpt.params - 2*Results.LL))/EstimOpt.NObs;EstimOpt.NObs;EstimOpt.NP;EstimOpt.params];
 
 Results.EstimOpt = EstimOpt;
 Results.OptimOpt = OptimOpt;
