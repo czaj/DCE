@@ -54,7 +54,10 @@ function test_lc_options(parts)
 % 'backup'  GWMNL leaves a matrix in the global B_backup, one column per respondent. With as many
 %          rows as LC has parameters it was taken for starting values and LC stopped. It is not
 %          used; a vector of the right length is.
-if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped','checks','trustregion','syntax','backup'}; end
+% 'held'   trust-region with the Hessian it builds itself did not hold a parameter with
+%          BActive = 0: it moved, and the table showed it as held. It stays at its starting
+%          value, and the solution is that of the quasi-Newton algorithm.
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped','checks','trustregion','syntax','backup','held'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -262,6 +265,15 @@ B_backup = repmat(b,1,4); [~,r] = evalc('LC(J,R,F,O)');
 B_backup = b'; [~,s] = evalc('LC(J,R,F,O)');
 assert(numel(r.b0_old) == numel(b) && ~isequal(r.b0_old(:),b) && isequal(s.b0_old(:),b),'LC with a matrix in B_backup: %d starting values for %d parameters.',numel(r.b0_old),numel(b));
 fprintf('LC_BACKUP_PASS\n');
+end
+
+%% Held parameters with the trust-region algorithm
+function part_held()
+[I,E,b] = choices(0); b(2) = b(2)+.3; [J,R,F,O] = prepare(I,E); F.BActive = ones(1,numel(b)); F.BActive(2) = 0;
+quasi = estimate(b,J,R,F,O,[]); O.Algorithm = 'trust-region'; O.Hessian = 'off';
+r = estimate(b,J,R,F,O,[]); stay = estimate(quasi.bhat,J,R,F,O,[]);
+assert(r.bhat(2) == b(2) && stay.bhat(2) == b(2) && r.exitf > 0 && abs(stay.LL-quasi.LL) < 1e-6,'LC, trust-region: a parameter held at %.4f ends at %.4f; LL from the quasi-Newton solution %.6f (%.6f).',b(2),r.bhat(2),stay.LL,quasi.LL);
+fprintf('LC_HELD_TRUST_REGION_PASS LL %.6f, quasi-Newton %.6f\n',r.LL,quasi.LL);
 end
 
 %% Helpers

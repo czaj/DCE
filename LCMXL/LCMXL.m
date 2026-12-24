@@ -670,6 +670,10 @@ end
 
 
 LLfun = @(B) LL_lcmxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.XXc,INPUT.Xs,err_sliced,INPUT.W,EstimOpt,OptimOpt,B);
+held = EstimOpt.BActive(:) == 0;
+if any(held) % the masked gradient alone does not hold them with trust-region and the built-in Hessian
+    LLfun = @(B) LL_lcmxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.XXc,INPUT.Xs,err_sliced,INPUT.W,EstimOpt,OptimOpt,B.*~held + b0(:).*held);
+end
 if exist('trial_points','file') ~= 2
     addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
 end

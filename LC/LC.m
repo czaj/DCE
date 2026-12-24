@@ -497,6 +497,10 @@ if EstimOpt.EM == 1 && isfield(EstimOpt,'EMPolishMaxIter') && ~isempty(EstimOpt.
 end
 
 LLfun = @(B) LL_lc_MATlike(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xs,INPUT.MissingInd,INPUT.W,EstimOpt,OptimOpt,B);
+held = EstimOpt.BActive(:) == 0;
+if any(held) % the masked gradient alone does not hold them with trust-region and the built-in Hessian
+    LLfun = @(B) LL_lc_MATlike(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xs,INPUT.MissingInd,INPUT.W,EstimOpt,OptimOpt,B.*~held + b0(:).*held);
+end
 if exist('trial_points','file') ~= 2
     addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
 end
