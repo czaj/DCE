@@ -454,7 +454,8 @@ if sum(EstimOpt.BActiveClass == 0,1) > 0
     bactive_2 = EstimOpt.BActive(EstimOpt.NClass*EstimOpt.NVarA+1:end);
     b0_2 = b0(EstimOpt.NClass*EstimOpt.NVarA+1:end);
     b0 = b0_1(1:EstimOpt.NVarA);
-    EstimOpt.BActive = bactive_1(1:EstimOpt.NVarA);
+    EstimOpt.BActive = min(reshape(bactive_1,[EstimOpt.NVarA,EstimOpt.NClass]),[],2)'; % a coefficient that is equal in all classes is held if BActive holds it in any of them
+    EstimOpt.BActive(EstimOpt.BActiveClass == 1) = bactive_1(EstimOpt.BActiveClass == 1);
 
     for i = 2:EstimOpt.NClass
         b0x = b0_1((i-1)*EstimOpt.NVarA+1:i*EstimOpt.NVarA);

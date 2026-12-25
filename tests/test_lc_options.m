@@ -6,7 +6,9 @@ function test_lc_options(parts)
 %          coefficients started from scale estimates and the other way round.
 % 'bactive'  EstimOpt.BActive together with EstimOpt.BActiveClass: the parameter that was to
 %          be held at its starting value was estimated, and reported without a standard
-%          error. It stays at its starting value; the likelihood equals a direct computation.
+%          error. It stays at its starting value; the likelihood equals a direct computation. A
+%          coefficient that is equal in all classes is held also if BActive has the zero in the
+%          place of the second class only (it was estimated).
 % 'constvaractive'  EstimOpt.ConstVarActive = 1 (fmincon with equality constraints): LC stopped
 %          before the estimation (the fmincon options have no HessUpdate property), and the
 %          constraints held the parameters with BActive = 0 at zero instead of their starting
@@ -94,6 +96,8 @@ full = [reshape(r.DetailsA(:,1:4:end),[],1);reshape(r.DetailsV(:,1:4:end-4),[],1
 LL = -sum(directLC(I,r.EstimOpt,full));
 assert(abs(r.LL-LL) < 1e-9*abs(LL) && r.LL < free.LL && r.LL > free.LL-5,'LC, BActive with BActiveClass: LL %.6f, direct %.6f, without BActive %.6f.',r.LL,LL,free.LL);
 assert(all(isfinite(r.std(2:end))) && r.stats(9) == numel(b)-2,'LC, BActive with BActiveClass: standard errors of the free parameters or the number of parameters (%d).',r.stats(9));
+E.BActive = ones(1,numel(b)); E.BActive(5) = 0; s = estimate(b,I,R,E,O,[]);
+assert(s.DetailsA(2,1) == b(2) && s.DetailsA(2,5) == b(2) && isnan(s.DetailsA(2,3)) && s.stats(9) == numel(b)-2,'LC, BActive with BActiveClass: a coefficient equal in both classes and held in the second one is %.6f (start %.6f).',s.DetailsA(2,1),b(2));
 fprintf('LC_BACTIVE_BACTIVECLASS_PASS LL %.6f (%.6f without BActive)\n',r.LL,free.LL);
 end
 
