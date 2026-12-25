@@ -178,6 +178,8 @@ else
         EstimOpt.Profile = 1; 
     elseif sum(EstimOpt.SpecProfile(2,:)) ~= 0 % Gamma
         EstimOpt.Profile = 2; 
+    elseif isfield(EstimOpt,'Profile') == 0 || isempty(EstimOpt.Profile) % no alphas and no gammas to estimate
+        EstimOpt.Profile = 1;
     end
 end
 
@@ -736,6 +738,9 @@ else
 %      ST = [ST,'DetailsProfile'];
 end
 ST = {'DetailsProfile'};
+if EstimOpt.NVarP == 0 % no alphas and no gammas to estimate (EstimOpt.SpecProfile of zeros): the table has no such block
+    Template1(end,:) = []; Template2(end,:) = []; ST = {};
+end
 
 Temp = cell(1,size(Template2,2));
 Temp(1,1) = {'DetailsScale'};

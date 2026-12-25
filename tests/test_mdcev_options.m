@@ -30,7 +30,9 @@ function test_mdcev_options(parts,outDir)
 % 'messages'    Display = 0 prints nothing; RobustStd = 1 is recorded as not applied; a SpecProfile
 %               of wrong size and covariates that vary where the models take one value give a
 %               warning; demand without INPUT.I gives MDCEV:Income / MMDCEV:Income.
-% 'labels'      Display = 1: 'Optimization algorithm', the heading of a profile with alphas and gammas.
+% 'labels'      Display = 1: 'Optimization algorithm', the heading of a profile with alphas and gammas;
+%               a model without profile parameters (SpecProfile of zeros) prints its table (it stopped
+%               in genOutput after the estimation).
 % 'nocurvature' a good that nobody consumes: its gamma has no effect on the likelihood and gets no
 %               standard error; with HessEstFix = 3 the other parameters keep theirs (all were NaN,
 %               because differences of the likelihood leave rounding noise off the diagonal).
@@ -217,6 +219,10 @@ for m = {'MDCEV','MMDCEV'}
     heads = r.R_out(cellfun(@ischar,r.R_out));
     assert(any(strcmp(heads,'Coefficients of Alpha- and Gamma-profile')) && ~any(strcmp(heads,'Coefficients of Gamma-profile')), ...
         '%s: a profile with alphas and gammas must not be headed as a gamma profile.',m{1});
+    E.SpecProfile = zeros(2,E.NAlt); E = rmfield(E,'Profile'); b = R.(m{1}).b0; b = [b(1:end-1-E.NVarP);b(end)]; R = struct(m{1},struct('b0',b)); R.([m{1} '_d']) = R.(m{1});
+    r = estimate(m{1},I,R,E,O); heads = r.R_out(cellfun(@ischar,r.R_out));
+    assert(numel(r.bhat) == numel(b) && r.EstimOpt.Params == numel(b) && any(strcmp(heads,'Coefficients of scale')) && ~any(contains(heads,'-profile')), ...
+        '%s: the table of a model without profile parameters.',m{1});
     fprintf('%s_LABELS_PASS\n',m{1});
 end
 end

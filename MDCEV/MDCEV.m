@@ -159,6 +159,8 @@ else
         EstimOpt.Profile = 1; 
     elseif sum(EstimOpt.SpecProfile(2,:)) ~= 0 % Gamma
         EstimOpt.Profile = 2; 
+    elseif isfield(EstimOpt,'Profile') == 0 || isempty(EstimOpt.Profile) % no alphas and no gammas to estimate
+        EstimOpt.Profile = 1;
     end
 end
 
@@ -576,6 +578,9 @@ else
     Heads.DetailsProfile(1:2,1) = {'Alpha/Gamma profile coef.';'lc'};
     Names.DetailsProfile = [{'Const.'}; EstimOpt.NamesU];
     ST = [ST,'DetailsProfile'];
+end
+if EstimOpt.NVarP == 0 % no alphas and no gammas to estimate (EstimOpt.SpecProfile of zeros): the table has no such block
+    Template1(end,:) = []; Template2(end,:) = []; ST(end) = [];
 end
 
 
