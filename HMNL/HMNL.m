@@ -952,9 +952,7 @@ if ~exist('b0','var')
     idxLog = find(EstimOpt.Dist(:) == 1 & b0(1:EstimOpt.NVarA) ~= 0); % the means come from MNL, where the coefficient is not the exponent of its parameter
     b0(idxLog) = log(abs(b0(idxLog)));
 end
-if ~b0User
-    b0 = hybrid_excluded_start('HMNL',EstimOpt,b0);
-end
+b0 = hybrid_excluded_start('HMNL',EstimOpt,b0,b0User);
 
 % It must be after starting values. Keep task-specific Xm when it changes
 % within a respondent; otherwise keep the historical respondent-level shape.

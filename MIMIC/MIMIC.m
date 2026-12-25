@@ -695,9 +695,7 @@ if isfield(EstimOpt,'StrMatrix') && ~isempty(EstimOpt.StrMatrix) % as in HMNL an
         error('Structural variables matrix (EstimOpt.StrMatrix) erroneously defined')
     end
 end
-if ~b0User
-    b0 = hybrid_excluded_start('MIMIC',EstimOpt,b0);
-end
+b0 = hybrid_excluded_start('MIMIC',EstimOpt,b0,b0User);
 
 if EstimOpt.ConstVarActive == 1
     if ~isfield(EstimOpt,'BActive') || isempty(EstimOpt.BActive) || sum(EstimOpt.BActive == 0) == 0

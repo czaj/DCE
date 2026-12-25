@@ -42,6 +42,8 @@ function test_hybrid_constraints(parts)
 % 8. EstimOpt.BActive together with LVMatrix: a zero in either of them holds the parameter,
 %    as with StrMatrix. Before the fix LVMatrix replaced what BActive said about the
 %    interactions with the latent variables: a zero there was ignored without a message.
+%    Starting values given by the user that are not zero where LVMatrix or StrMatrix leave
+%    a parameter out are held, and the output says so.
 %
 %   test_hybrid_constraints            all parts
 %   test_hybrid_constraints('shapes')  one part: 'offsets' (1-3), 'shapes' (4), 'start' (5),
@@ -149,16 +151,20 @@ if ismember('together',parts)
         F = hybrid_public_fixture(cases{k}{:}); label = strjoin(cellfun(@num2str,cases{k},'UniformOutput',false),' ');
         expected = [F.index.bl(1:2),F.index.bstr,F.index.bmea(1)]; % by LVMatrix, by BActive, by StrMatrix and by BActive, by BActive
         active = ones(1,numel(F.b0)); active([F.index.bl(2),F.index.bstr(1),F.index.bmea(1)]) = 0;
-        r = run(F,1,'LVMatrix',[0;1;1],'StrMatrix',[1 0],'BActive',active);
+        [r,text] = run(F,1,'LVMatrix',[0;1;1],'StrMatrix',[1 0],'BActive',active);
         held = find(r.EstimOpt.BActive == 0);
         assert(isequal(held(:)',expected) && isequal(r.bhat(expected),F.b0(expected)),'%s: BActive, LVMatrix and StrMatrix together hold parameter(s) %s, expected %s.',label,mat2str(held(:)'),mat2str(expected));
+        assert(contains(text,'2 of the 2 parameters'),'%s: no message about starting values that are not zero.',label);
+        F.b0([F.index.bl(1),F.index.bstr(2)]) = 0;
+        [r,text] = run(F,1,'LVMatrix',[0;1;1],'StrMatrix',[1 0]);
+        assert(~contains(text,'leave out are not zero') && all(r.bhat([F.index.bl(1),F.index.bstr(2)]) == 0),'%s: a message about starting values that are zero.',label);
         fprintf('HYBRID_RESTRICTIONS_TOGETHER_PASS %s\n',label);
     end
 end
 end
 
-function r = run(F,iterations,varargin)
-% DataCleanDCE and the entry function, quietly, from the data-generating values given as
+function [r,text] = run(F,iterations,varargin)
+% DataCleanDCE and the entry function, quietly (text is the output), from the data-generating values given as
 % Results.<model>.b0. 'start','backup': these values in the global B_backup instead, as an
 % earlier estimation leaves them; 'start',R: the fields of the struct R instead. 'optim',S:
 % the properties of the struct S set in OptimOpt.
@@ -182,6 +188,6 @@ elseif strcmp(start,'backup')
 else
     R.(F.field).b0 = F.b0;
 end
-[~,r] = evalc('feval(F.model,I,R,E,O)');
+[text,r] = evalc('feval(F.model,I,R,E,O)');
 B_backup = [];
 end
