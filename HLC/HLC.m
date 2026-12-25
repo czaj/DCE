@@ -592,6 +592,8 @@ if ~exist('b0','var')
         EstimOpt0.Display = 0; % no tables and no results files of the two auxiliary models (the field was spelt DISPLAY and ignored)
         EstimOpt0.BActive = ones(1,EstimOpt.NVarA);
         EstimOpt0.ConstVarActive = 0;
+        EstimOpt0.NLTVariables = []; % options of MNL that HLC does not have and LC cannot start from
+        EstimOpt0.ExpB = [];
         OptimOpt0 = OptimOpt;
         if isa(OptimOpt,'optim.options.Fmincon') % EstimOpt.ConstVarActive = 1
             OptimOpt0 = optimoptions('fminunc',OptimOpt);

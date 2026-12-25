@@ -26,7 +26,8 @@ function test_hlc_options(parts)
 %          first") although an MNL had just been estimated for it. With covariates of scale in
 %          the data, which HLC does not have, the auxiliary models used them and HLC got too
 %          many starting values; with EstimOpt.ConstVarActive = 1 the auxiliary MNL stopped
-%          ("Constraints not provided"); Results.INPUT.Xc was overwritten.
+%          ("Constraints not provided"); with EstimOpt.NLTVariables, an option of MNL and MXL, the
+%          auxiliary MNL had more parameters than LC could start from; Results.INPUT.Xc was overwritten.
 % 'zinb'  a zero-inflated negative binomial indicator (MeaSpecMatrix = 6), which the
 %          likelihood, the output and HMNL, HMXL and MIMIC have, stopped HLC ("Initial point
 %          must be non-empty"): its parameters were not counted. The log-likelihood equals
@@ -165,6 +166,8 @@ assert(isequal(r.INPUT.Xc,ones(numel(I.Y),1)),'HLC, starting values from MIMIC: 
 I.Xs = repelem(double(rand(E.NP,1) > .5),E.NAlt*E.NCT,1); E.Display = 0; [J,R,F,O] = prepare(I,E); R.MIMIC.bhat = b(9:end);
 r = estimate([],J,R,F,O,2);
 assert(isfinite(r.LL) && numel(r.bhat) == numel(b),'HLC, starting values from MIMIC with INPUT.Xs: %d parameters, %d expected.',numel(r.bhat),numel(b));
+F.NLTVariables = 2; F.NLTType = 2; s = estimate([],J,R,F,O,0);
+assert(numel(s.bhat) == numel(b) && numel(s.MNL.bhat) == 3,'HLC, starting values from MIMIC with EstimOpt.NLTVariables of an earlier MNL: %d parameters, %d expected.',numel(s.bhat),numel(b));
 E.ConstVarActive = 1; E.RealMin = 1; [J,R,F,O] = prepare(I,E); R.MIMIC.bhat = b(9:end); F.BActive = ones(1,numel(b)); F.BActive(end) = 0;
 r = estimate([],J,R,F,O,2);
 assert(isfinite(r.LL) && abs(r.bhat(end)-b(end)) < 1e-8,'HLC, starting values from MIMIC with ConstVarActive = 1: held parameter %.6f, its starting value %.6f.',r.bhat(end),b(end));
