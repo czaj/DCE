@@ -76,6 +76,16 @@ if ismember('lognormal',parts)
         assert(abs(r.b0_old(3)-expected) < 1e-12 && isequal(r.b0_old(1:2),hmnl(1:2)) && abs(r.b0_old(12)-effect) < 1e-12,...
             'HMXL FullCov 1, Dist(3) of HMNL %d: the mean starts at %.4f, expected %.4f, the effect of the latent variable at %.4f, expected %.4f.',d,r.b0_old(3),expected,r.b0_old(12),effect);
     end
+    for mCT = [0 1] % a covariate of the means, the same in all choice tasks or not: value and slope of the coefficient at its mean are kept
+        F = hybrid_public_fixture('HMXL','M',1,'mCT',mCT); value = 0.9+0.2*mean(F.INPUT.Xm);
+        R = struct('HMNL',struct('bhat',[0.6;-0.4;0.9;0.1;-0.1;0.2;0.2;-0.2;0.3;F.b0(13:end)],'EstimOpt',struct('Dist',[0 0 0])));
+        E = F.EstimOpt; E.Dist = [0 0 1]; E.FullCov = 1;
+        r = run('HMXL',F.INPUT,E,R,0); b = r.b0_old([3 12 15])';
+        assert(max(abs(b-[log(value)-0.2/value*mean(F.INPUT.Xm),0.2/value,0.3/value])) < 1e-12,'HMXL FullCov 1, covariate of the means (varies between tasks: %d): start %s.',mCT,mat2str(b,4));
+        R.MXL_d = struct('bhat',[mxl;0.1;-0.1;0.2],'EstimOpt',struct('Dist',[0 0 1])); E.FullCov = 0;
+        r = run('HMXL',F.INPUT,E,R,0); b = r.b0_old([3 6 9 12])';
+        assert(max(abs(b-[mxl([3 6])',0.2/value,0.3/value])) < 1e-12,'HMXL FullCov 0, covariate of the means (varies between tasks: %d): start %s.',mCT,mat2str(b,4));
+    end
     fprintf('HMXL_LOGNORMAL_START_PASS\n');
 end
 
