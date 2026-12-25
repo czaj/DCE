@@ -173,8 +173,13 @@ else
     disp('Multiple models will be estimated to find optimal bandwidth value')
 end
 
-if isfield(INPUT, 'Crds') == 0 || size(INPUT.Crds,1) ~= EstimOpt.NP || size(INPUT.Crds,2) ~= 2
-   error('Coordinates are misspecified - check INPUT.Crds')
+if isfield(INPUT, 'Crds') == 0
+   error('GWMNL:Crds','Coordinates are misspecified - INPUT.Crds is missing (%d x 2, one row for each respondent)',EstimOpt.NP)
+elseif size(INPUT.Crds,1) ~= EstimOpt.NP || size(INPUT.Crds,2) ~= 2
+   error('GWMNL:Crds','Coordinates are misspecified - INPUT.Crds must be %d x 2 (one row for each respondent), it is %d x %d',EstimOpt.NP,size(INPUT.Crds,1),size(INPUT.Crds,2))
+end
+if isfield(INPUT, 'Crds2') && ~isempty(INPUT.Crds2) && size(INPUT.Crds2,1) ~= EstimOpt.NP
+   error('GWMNL:Crds2','INPUT.Crds2 (variables of the additional weights) must have %d rows (one for each respondent), it is %d x %d',EstimOpt.NP,size(INPUT.Crds2,1),size(INPUT.Crds2,2))
 end
 if any(all(isnan(reshape(INPUT.Y,EstimOpt.NAlt,[])),1))
    error('GWMNL:MissingData','GWMNL does not handle missing choice tasks - every respondent must have answered all of them')

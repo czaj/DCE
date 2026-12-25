@@ -15,7 +15,8 @@ function test_gwmnl(parts)
 %           attribute, the options of fmincon (EstimOpt.ConstVarActive = 1). With
 %           additional weights (INPUT.Crds2) the bootstrap estimated the local model of
 %           another respondent of the same place. Missing choice tasks and BandType 2 or 3
-%           with Crds2 are errors with an identifier; INPUT.W is reported as not used.
+%           with Crds2 are errors with an identifier; INPUT.W is reported as not used. INPUT.Crds2
+%           with a wrong number of rows was left out, now it is an error as for INPUT.Crds.
 % 'wtp'     WTP-space is the same model with other parameters: the standard errors are those
 %           of the delta method and AIC, effective number of parameters and bandwidth are
 %           those of preference space. With HessEstFix = 1 the information matrix of
@@ -114,6 +115,10 @@ r = estimate(I,R,E,O); E.BStrap = 1; E.NBStrap = 2; b = estimate(I,R,E,O); gap =
 assert(r.NoReg == E.NP && gap < 1e-4,'GWMNL with Crds2: the estimates of the bootstrap branch differ by %.2g from those without bootstrap.',gap);
 E.BStrap = 0; E.BandType = 2;
 assert(strcmp(failure(I,R,E,O),'GWMNL:BandType'),'GWMNL: BandType 2 with Crds2 must be the error GWMNL:BandType.');
+E.BandType = 1; J = I; J.Crds2 = kron(I.Crds2,ones(E.NCT*E.NAlt,1)); [id,text] = failure(J,R,E,O);
+assert(strcmp(id,'GWMNL:Crds2') && contains(text,'200 rows') && contains(text,'3600 x 1'),'GWMNL: Crds2 with a row for each alternative must be the error GWMNL:Crds2, it was "%s".',text);
+J = I; J.Crds = I.Crds'; [id,text] = failure(J,R,E,O);
+assert(strcmp(id,'GWMNL:Crds') && contains(text,'200 x 2') && contains(text,'2 x 200'),'GWMNL: transposed Crds must be the error GWMNL:Crds, it was "%s".',text);
 fprintf('GWMNL_OPTIONS_PASS additional weights (Crds2): bootstrap branch within %.1e; BandType 2 refused\n',gap);
 [I,R,E,O] = choices(struct('missing',1)); E.BandVal = .25;
 assert(strcmp(failure(I,R,E,O),'GWMNL:MissingData'),'GWMNL: missing choice tasks must be the error GWMNL:MissingData.');
@@ -226,8 +231,8 @@ end
 S = reshape(sum(reshape(s,T,N,K),1),N,K);
 end
 
-function id = failure(I,R,E,O) %#ok<INUSD>
-try, evalc('GWMNL(I,R,E,O)'); id = ''; catch problem, id = problem.identifier; end
+function [id,text] = failure(I,R,E,O) %#ok<INUSD>
+try, evalc('GWMNL(I,R,E,O)'); id = ''; text = 'no error'; catch problem, id = problem.identifier; text = problem.message; end
 end
 
 function [I,R,E,O,B] = choices(opt)
