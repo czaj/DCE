@@ -21,7 +21,8 @@ function test_mnl_options(parts)
 % 'labels'      the output names the Hessian the standard errors come from.
 % 'backup'      a matrix in the global B_backup, as GWMNL leaves it, is not taken for starting values.
 % 'arguments'   the call with three arguments, MNL(INPUT,EstimOpt,OptimOpt).
-if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup','arguments'}; end
+% 'monetary'    WTP_space = 2 with a single non-monetary attribute (the gradient stopped).
+if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup','arguments','monetary'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -128,6 +129,15 @@ function part_arguments()
 D = choices(62,60); a = estimate(D,struct()); b = estimate(D,struct('Arguments',3));
 assert(isequal(a.bhat,b.bhat) && isequal(a.LL,b.LL),'MNL(INPUT,EstimOpt,OptimOpt): LL %.6f, with Results_old %.6f.',b.LL,a.LL);
 fprintf('MNL_THREE_ARGUMENTS_PASS\n');
+end
+
+function part_monetary()
+D = choices(5,200); D.Xa = D.Xa(:,[1 3 4]); a = estimate(D,struct('HessEstFix',5));
+for m = 2:3 % the attribute in which the WTP is expressed
+    c = estimate(D,struct('WTP_space',2,'WTP_matrix',m,'HessEstFix',5));
+    assert(abs(c.LL-a.LL) < 1e-6 && abs(c.bhat(1)-a.bhat(1)/a.bhat(m)) < 1e-3,'MNL, WTP_space = 2, WTP_matrix = %d: LL %.6f instead of %.6f, WTP %.4f instead of %.4f.',m,c.LL,a.LL,c.bhat(1),a.bhat(1)/a.bhat(m));
+end
+fprintf('MNL_TWO_MONETARY_PASS LL %.4f\n',c.LL);
 end
 
 function text = estimateText(D,F)

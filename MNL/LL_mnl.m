@@ -270,7 +270,7 @@ if nargout == 2 % function value + gradient
             pX = zeros(NAlt*N,WTP_space);
             for i = 1:WTP_space
                 if NVarM == 0
-                    pX(:,i) = Xa(:,NVarA - WTP_space + i) + Xa(:,WTP_matrix == NVarA - WTP_space + i)*b0(WTP_matrix == NVarA - WTP_space + i);
+                    pX(:,i) = Xa(:,NVarA - WTP_space + i) + Xa(:,WTP_matrix == NVarA - WTP_space + i)*b0(WTP_matrix == NVarA - WTP_space + i,1); % with one non-monetary attribute b0(false) would be 0 x 0, not 0 x 1
                 elseif mCT
                     pX(:,i) = Xa(:,NVarA - WTP_space + i) + sum(Xa(:, WTP_matrix == NVarA - WTP_space + i).*ba_grad(WTP_matrix == NVarA - WTP_space + i,:)',2);
                 else
