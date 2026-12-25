@@ -563,11 +563,18 @@ if EstimOpt.RobustStd == 1 && (EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix =
     cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH approximation of hessian \n')
 end
 
-if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)))
+% With Dist = 2, max(b,0), the simulated likelihood has a kink wherever a draw crosses zero: its numerical Hessian is
+% usually not positive definite, so the BHHH matrix is kept where the optimizer has it
+Kinks = any(EstimOpt.Dist == 2);
+KeepBHHH = Kinks && isequal(OptimOpt.Algorithm,'trust-region') && isequal(OptimOpt.Hessian,'user-supplied');
+if EstimOpt.HessEstFix == 0 && ~KeepBHHH && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)))
     % The Hessian the optimizer returns is not the observed one here: fmincon gives its quasi-Newton
     % approximation, fminunc differences a gradient that is itself a finite difference, and with L-BFGS it returns none.
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
+end
+if Kinks && EstimOpt.HessEstFix >= 3
+    cprintf(rgb('DarkOrange'),'WARNING: With Dist = 2 the numerical Hessian is usually not positive definite and there are no standard errors - EstimOpt.HessEstFix = 1 (BHHH) gives them \n')
 end
 
 cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])

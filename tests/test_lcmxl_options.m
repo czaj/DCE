@@ -50,6 +50,10 @@ function test_lcmxl_options(parts)
 %          quasi-Newton approximation; with L-BFGS, or when an output function of the user stops
 %          it, fminunc returns none and LCMXL stopped after the estimation. They equal those of
 %          the analytical gradient under fminunc with the same BActive.
+% 'kinks'  Dist = 2 with trust-region and the user-supplied (BHHH) Hessian: the standard errors come
+%          from that matrix, also with the default Hessian. The numerical Hessian, which replaces
+%          it where the gradient is numerical, is not positive definite because max(b,0) has a kink
+%          wherever a draw crosses zero, and there were no standard errors.
 % 'gradient'  unavailable alternatives, two monetary attributes in WTP-space, a coefficient that
 %          is lognormal in one class only: LCMXL switched to the numerical gradient ("not
 %          supported by analytical gradient"), much slower and, with the default Hessian, without
@@ -91,7 +95,7 @@ function test_lcmxl_options(parts)
 %          parameters keep theirs with the default Hessian also if the model has a constant
 %          coefficient (its st. deviation is held at 0) or if coefficients without effect start at
 %          0: fminunc differences with a step of 0 for a parameter that is exactly 0 (NaN).
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream','skipped','dist','checks','flat','syntax','backup','held','zero'}; end
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','kinks','gradient','dispersion','robust','stream','skipped','dist','checks','flat','syntax','backup','held','zero'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -266,6 +270,14 @@ assert(l.EstimOpt.HessEstFix == 5 && all(isfinite(p)) && max(abs(p-1)) < .02,'LC
 [J,R,F,O] = prepare(I,E); F.HessEstFix = 0; O.OutputFcn = @(x,values,state) strcmp(state,'iter') && values.iteration >= 3; s = estimate(b,J,R,F,O,[]);
 assert(s.exitf == -1 && s.EstimOpt.HessEstFix == 5,'LCMXL, stopped by an output function: exit flag %d, HessEstFix used %d (5 expected).',s.exitf,s.EstimOpt.HessEstFix);
 fprintf('LCMXL_OPTIMIZER_HESSIAN_PASS relative standard errors: ConstVarActive = 1 %.4f to %.4f, NumGrad = 1 %.4f to %.4f, L-BFGS %.4f to %.4f\n',min(ratio),max(ratio),min(q),max(q),min(p),max(p));
+end
+
+%% Dist = 2 with the BHHH Hessian of the trust-region algorithm
+function part_kinks()
+[I,E,b] = choices(); E.Dist = [0 2 1]; [J,R,F,O] = prepare(I,E); O.Algorithm = 'trust-region'; O.Hessian = 'user-supplied';
+one = estimate(b,J,R,F,O,2); F.HessEstFix = 0; r = estimate(b,J,R,F,O,2);
+assert(r.EstimOpt.HessEstFix == 0 && all(isfinite(r.std)) && max(abs(r.std./one.std-1)) < 1e-4,'LCMXL, Dist = 2 with trust-region: HessEstFix used %d (0 expected), %d of %d standard errors.',r.EstimOpt.HessEstFix,sum(isfinite(r.std)),numel(b));
+fprintf('LCMXL_KINKS_PASS\n');
 end
 
 %% The caller's random stream
