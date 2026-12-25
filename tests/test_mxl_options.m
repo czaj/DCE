@@ -24,6 +24,10 @@ function test_mxl_options(parts)
 % 'limit'       EstimOpt.MaxAbsB: an error if a starting value exceeds it and a warning if the
 %               optimizer stops there. Before, a log-likelihood of -1e50 was returned as a result.
 % 'positive'    starting values of Dist 3, 4 and 9-17 from negative MNL coefficients (were complex).
+% 'lognormal'   starting values of a lognormal coefficient that is large in the MNL (a cost in small units): its
+%               standard deviation starts at 1, the effects of Xm are divided by it. Before, both started in the
+%               units of the coefficient (a standard deviation of 30 for the logarithm), and MXL ended 85 to 123
+%               log-likelihood points below the maximum.
 % 'fullcov'     FullCov = 1 with Dist = 4 starts from the solution of MXL_d (its standard deviations
 %               were squared).
 % 'noresults'   MXL without earlier results, also with BActive, ConstVarActive and ExpB.
@@ -40,7 +44,7 @@ function test_mxl_options(parts)
 % 'arguments'   the call with three arguments, MXL(INPUT,EstimOpt,OptimOpt).
 % 'zero'        an attribute that is 0 everywhere has no standard errors, the others keep theirs, also with
 %               another parameter held at 0 (none had).
-if nargin < 1, parts = {'hessian','optimizer','trust','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit','expb','backup','arguments','zero'}; end
+if nargin < 1, parts = {'hessian','optimizer','trust','weights','scores','derivatives','moments','scale','limit','positive','lognormal','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit','expb','backup','arguments','zero'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -182,6 +186,19 @@ for full = 0:1, for d = [3 4 9 12]
     assert(isreal(r.b0_old) && all(isfinite(r.b0_old)) && contains(text,'arbitrary starting values'),'MXL, Dist %d with a negative MNL coefficient, FullCov %d: starting values %s.',d,full,mat2str(r.b0_old',3));
 end, end
 fprintf('MXL_POSITIVE_START_PASS\n');
+end
+
+function part_lognormal()
+D = choices(2,100); s = RandStream('mt19937ar','Seed',4); x = repelem(40+15*(rand(s,100,1) > .5),18); LL = zeros(2);
+for space = 0:1, for j = 1:2
+    I = D; I.Xa(:,3) = I.Xa(:,3)/30^(j-1); r = estimate(I,struct('Dist',[0 0 1],'WTP_space',space,'HessEstFix',1)); LL(space+1,j) = r.LL; I.Xm = x; % j = 2: the coefficient of the cost is 30 times as large
+    for full = 0:1
+        [r,~,R] = estimate(I,struct('Dist',[0 0 1],'FullCov',full,'WTP_space',space,'HessEstFix',1,'MaxIter',0)); a = r.b0_old; b = R.MNL.bhat; v = b(3)+b(6)*mean(x); want = [log(b(3));b(6)]; big = v > 1 && abs(b(6))*std(x) > 1; if big, want = [log(v)-b(6)/v*mean(x);b(6)/v]; end
+        assert(big == (j == 2) && max(abs(a([3 end])-want)) < 1e-10 && (full || a(6) == 1),'MXL, lognormal cost with an MNL coefficient of %.3g, FullCov %d, WTP_space %d: starting values %s.',v,full,space,mat2str(a',3));
+    end
+end, end
+assert(max(abs(LL(:,1)-LL(:,2))) < .5,'MXL with a lognormal cost: LL %s (rows: preference and WTP-space; columns: two units of the cost).',mat2str(LL,7));
+fprintf('MXL_LOGNORMAL_START_PASS LL %s\n',mat2str(LL,7));
 end
 
 function part_fullcov()
