@@ -193,13 +193,14 @@ E.Dist = [-1 -1 1]; E.Gamma0 = 0; a = estimate(b,I,R,E,O,0); E.Gamma0 = 1; r = e
 E.Gamma0 = .5; try, estimate([b;0],I,R,E,O,0); id = ''; catch problem, id = problem.identifier; end
 assert(abs(a.LL-r.LL) < 1e-8 && strcmp(id,'GMXL:Gamma0'),'GMXL with constants and a log-normal cost: type II %.10f, type I %.10f; a free gamma must be the error GMXL:Gamma0 (%s).',a.LL,r.LL,id);
 fprintf('GMXL_GAMMA_PASS gamma = 0 is type II, LL %.6f, also with the cost in other units; without normal coefficients type I is type II\n',LL(1,1));
-E.Gamma0 = 0; E.Dist = [1 1 1]; b(1:2) = log(b(1:2)); L = diag(b(4:6)); told = false(1,3); % only log-normal coefficients: tau is identified with FullCov = 0, or with a normal one
-for k = 1:3
-    E.FullCov = double(k > 1); x = b; if k > 1, x = [b(1:3);L(tril(true(3)));b(7)]; end, if k == 3, E.Dist = [0 1 1]; end
+E.Gamma0 = 0; E.Dist = [1 1 1]; b(1:2) = log(b(1:2)); L = diag(b(4:6)); told = false(1,5); % only log-normal coefficients: tau is identified with FullCov = 0, or with a normal one, but not from a single coefficient
+for k = 1:5
+    E.FullCov = double(k > 1 && k < 5); x = b; if E.FullCov, x = [b(1:3);L(tril(true(3)));b(7)]; end, if k == 3, E.Dist = [0 1 1]; end
+    if k > 3, E.Dist = 1; E.NVarA = 1; E.NamesA = E.NamesA(1); I.Xa = I.Xa(:,1); x = b([1 4 7]); end
     [~,text] = estimate(x,I,R,E,O,0); told(k) = contains(text,'tau is not identified');
 end
-assert(isequal(told,[false true false]),'GMXL: the warning that tau is not identified, with FullCov 0, 1 and with a normal coefficient: %s.',mat2str(told));
-fprintf('GMXL_GAMMA_PASS log-normal coefficients only: a warning that tau is not identified with FullCov = 1\n');
+assert(isequal(told,[false true false true true]),'GMXL: the warning that tau is not identified, with FullCov 0, 1, with a normal coefficient, and one log-normal coefficient with FullCov 1, 0: %s.',mat2str(told));
+fprintf('GMXL_GAMMA_PASS log-normal coefficients only: a warning that tau is not identified with FullCov = 1 or with a single coefficient\n');
 end
 
 %% Weibull coefficients

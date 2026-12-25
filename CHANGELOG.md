@@ -864,7 +864,7 @@ Programs can test the identifiers. What stops now used to give a wrong or meanin
 | `MNL:Xm` (warning) | `INPUT.Xm` with a wrong number of rows is left out |
 
 Printed without `WARNING`: where the starting values come from, or that values in `B_backup` were left aside; the results file that was kept or
-replaced. Printed as `WARNING:` lines: the change of `HessEstFix`; `tau` of GMXL that is not identified (all coefficients lognormal, `FullCov = 1`); `Xm`, `Xs` or `BActiveClass` in latent class models that do not use them; indicators
+replaced. Printed as `WARNING:` lines: the change of `HessEstFix`; `tau` of GMXL that is not identified (all coefficients lognormal and `FullCov = 1`, or a single lognormal coefficient); `Xm`, `Xs` or `BActiveClass` in latent class models that do not use them; indicators
 with missing values. Spelling was corrected in printed text ("Optimization algorithm", "Measurement equation for:"): scripts that search the
 output for the old words need a change.
 
