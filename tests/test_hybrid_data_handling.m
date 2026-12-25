@@ -70,10 +70,14 @@ function test_hybrid_data_handling(parts)
 %               stored as Results.Xmea21 and overwritten by those of indicator 21, and the
 %               table showed indicator 21 in their place. With fewer indicators the field
 %               is Xmea21 as before.
+% 'labels'      the table shows the names of the latent variables (EstimOpt.NamesLV) in every
+%               equation and says which draws were used, also with Draws = 7 (MLHS). Before
+%               the fixes the measurement equations of MIMIC and the scale covariates of HMNL
+%               and HMXL said "LV 1", and the row "Simulation with" was empty for MLHS.
 %
 %   test_hybrid_data_handling          all parts
 %   test_hybrid_data_handling('null')  one part (or a cell array of parts)
-if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','normsize','count','nolatent','ownnull','messages','novariation','manyindicators'}; end
+if nargin < 1 || isempty(parts), parts = {'categories','null','weights','norm','mnl0','unused','normsize','count','nolatent','ownnull','messages','novariation','manyindicators','labels'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 models = {'MIMIC','HMNL','HMXL'};
@@ -283,6 +287,20 @@ if ismember('manyindicators',parts)
             assert(sum(strcmp(r.R_out(:),'Poisson model')) == 1,'%s with %d indicators: the count part of the first one is not in the table.',m{1},I);
         end
         fprintf('HYBRID_MANY_INDICATORS_PASS %s\n',m{1});
+    end
+end
+
+if ismember('labels',parts)
+    folder = tempname; mkdir(folder); removeFolder = onCleanup(@() rmdir(folder,'s')); %#ok<NASGU>
+    for m = models
+        F = hybrid_public_fixture(m{1},'mea',[0 1 2 3 4],'ScaleLV',double(~strcmp(m{1},'MIMIC')));
+        r = run(F,0,'HessEstFix',5,'Display',1,'OutputDir',folder,'NamesLV',{'Attitude'},'Draws',7);
+        text = r.R_out(cellfun(@ischar,r.R_out));
+        expected = 1+6+2*~strcmp(m{1},'MIMIC'); % structural equation; five indicators, the MNL one with two equations; interactions and scale
+        assert(~any(contains(text,'LV 1')) && sum(strcmp(text,'Attitude')) == expected,'%s: the latent variable has its name %d times in the table, expected %d.',...
+            m{1},sum(strcmp(text,'Attitude')),expected);
+        assert(any(contains(text,'20 modified Latin hypercube (MLHS) draws')),'%s: the table does not name the MLHS draws.',m{1});
+        fprintf('HYBRID_LABELS_PASS %s\n',m{1});
     end
 end
 end
