@@ -111,6 +111,7 @@ the other columns are those of table A.
 | **HLC** | **the average class probabilities**, their standard errors, p-values and interval | shares: first version; the rest: 1 July 2017 | 5 to 33 percentage points too high for the larger class; in the demo 67.9 (s.e. 25.2) instead of 60.5 (1.8) |
 | HLC | "LL at constant(s) only" and McFadden's pseudo-R2 | 1 July 2017 | often negative. From saved results: `1 - Results.LL/Results.LL0` |
 | **HMNL, HMXL, MIMIC** | "LL at constant(s) only" and McFadden's pseudo-R2: with weights; (HMNL, HMXL) with an unanswered first choice task; (HMXL) with an HMNL or HMXL_d of other indicators in `Results` | first version; 26 June 2026; May 2016 | pseudo-R2 -0.08 instead of 0.09 in the last case |
+| HMNL, HMXL | the same two statistics in results of versions between these dates (HMXL when it took them from an HMNL in `Results`) | 7 August 2021 to 27 June 2026 | the constants-only model of the indicators was left out: pseudo-R2 0.198 instead of 0.277 for the HMNL of the demo |
 | HMXL | `Results.Scores` when the number of available alternatives differs between tasks | December 2018 | off by up to 51%, or a stop |
 | HMXL | `FullCov = 2`: `Results.chol`, `DetailsVcov`, `DetailsVcor`, Ben-Akiva-Lerman's pseudo-R2 | not dated | mixed elements; 0.406 instead of 0.424 |
 | HMNL, HMXL, MIMIC, HLC | the count part of a zero-inflated indicator, with 21 or more indicators | not dated | replaced by the results of another indicator |
