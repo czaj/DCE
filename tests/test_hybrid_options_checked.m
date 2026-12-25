@@ -14,7 +14,11 @@ function test_hybrid_options_checked(parts)
 %              they printed a warning and returned the starting values as bhat with
 %              exitf = -999, so a batch script went on. With EstimOpt.RealMin = 2
 %              the error became a likelihood of 1e50 at the starting values, which was
-%              returned as the solution of a converged estimation.
+%              returned as the solution of a converged estimation. Starting values that are
+%              not finite or, in HMNL and HMXL, above EstimOpt.MaxAbsB are an error with every
+%              RealMin. Before the fix they gave the same 1e50 (MIMIC: the floor of the
+%              likelihood of every respondent) with exitf = 1, or stopped with "Arrays have
+%              incompatible sizes".
 % 'approxhess' EstimOpt.ApproxHess = 0 with a trust-region algorithm and the user-supplied
 %              Hessian: it is BHHH in these models, whatever ApproxHess is. The output
 %              says so. Before the fix it said "user-supplied, analytical".
@@ -76,6 +80,23 @@ if ismember('firsteval',parts)
                 m{1},realMin,id,~isempty(r));
         end
         fprintf('HYBRID_FIRST_EVALUATION_ERROR_PASS %s\n',m{1});
+    end
+    for m = {'MIMIC','HMNL','HMXL'}
+        for realMin = [0 2 3]
+            for bad = [NaN 2000]
+                if strcmp(m{1},'MIMIC') && bad == 2000, continue, end % MIMIC has no MaxAbsB
+                F = hybrid_public_fixture(m{1}); F.b0(F.index.bmea(1)) = bad;
+                id = ''; r = [];
+                try
+                    r = run(F,1,'RealMin',realMin);
+                catch ex
+                    id = ex.identifier;
+                end
+                assert(isempty(r) && strcmp(id,[m{1} ':NonFiniteStart']),'%s, a starting value of %g, RealMin = %d: expected the error %s:NonFiniteStart, got "%s" (returned: %d).',...
+                    m{1},bad,realMin,m{1},id,~isempty(r));
+            end
+        end
+        fprintf('HYBRID_NONFINITE_START_PASS %s\n',m{1});
     end
 end
 

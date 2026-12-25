@@ -41,7 +41,7 @@ end
 if any(~isfinite(b0)) || maxAbsB > EstimOpt.MaxAbsB
     [LL,g,h] = local_parameter_penalty(b0,EstimOpt,OptimOpt);
     action = 'penalty';
-    if EstimOpt.RealMin < 2 % the optimizer rejects the point, there is no substitute value
+    if EstimOpt.RealMin < 2 || ~isfield(HMXL_OPT_STATE,'best_B') % the optimizer rejects the point, there is no substitute value; at the starting values an error with every RealMin
         LL = NaN;
         action = 'point rejected';
     end
