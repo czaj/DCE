@@ -33,17 +33,20 @@ measured performance from recommended practice.
 - `EstimOpt.HybridBlockSize`: optional positive integer overriding automatic
   block sizing. `0` selects the old implementation for diagnostic comparisons,
   including its known numerical defects; it is not the recommended default.
-- `EstimOpt.HessEstFix = 5`: HMXL, HMNL and MIMIC now support central differences
+- `EstimOpt.HessEstFix = 5`, the default: HMXL, HMNL and MIMIC use central differences
   of their analytical gradients through Tools' `hessianFromGradient`, with
-  observation weights and inactive-parameter handling. The usual robust
-  covariance option remains applicable. The default, `HessEstFix = 0`, is
-  changed to it (to 3 with a numerical gradient), with a message, where the matrix
+  observation weights and inactive-parameter handling. In HLC, which has no
+  analytical gradient, these are differences of the log-likelihood
+  (`hessianFromValues`); `HessEstFix = 3` is slower and more exact there. The usual robust
+  covariance option remains applicable. `HessEstFix = 0`, the default until December
+  2026, is changed to 5 or 3, with a message, where the matrix
   the optimizer returns gives no valid standard errors: with `ConstVarActive = 1`,
-  `NumGrad = 1` and L-BFGS, and when an `OutputFcn` stops the optimization. It is not
-  changed with a trust-region algorithm and `OptimOpt.Hessian = 'user-supplied'`: the
-  models supply BHHH, so the standard errors are BHHH, too, as the output says. Set
-  `HessEstFix = 5` for those of the observed Hessian. With `Dist = 2` the simulated
-  likelihood has a kink wherever a draw crosses zero: `HessEstFix` 3 and 5 often give no
+  `NumGrad = 1` and L-BFGS, with weights and a user-supplied Hessian, and when an
+  `OutputFcn` stops the optimization. It is not
+  changed with a trust-region algorithm and `OptimOpt.Hessian = 'user-supplied'` without
+  weights: the models supply BHHH, so the standard errors are BHHH, too, as the output
+  says. With `Dist = 2` the simulated
+  likelihood has a kink wherever a draw crosses zero: `HessEstFix` 3 and 5 can give no
   standard errors then (NaN), only BHHH (`HessEstFix = 1`) does not depend on second
   differences.
 

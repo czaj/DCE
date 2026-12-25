@@ -54,14 +54,15 @@ function Results = HLC(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	ApproxHess = 1; no other value has an effect: a Hessian supplied to the optimizer (OptimOpt.Hessian = 'user-supplied') is always BHHH
 % •	RobustStd = 0; by default not using robust standard errors, set to 1 to use them
 % •	NumGrad = 0; HLC has no analytical gradient: the optimizer differences the likelihood; 1 - it gets a numerical gradient
-% •	HessEstFix = 0; Options:
-% o	0 - use the Hessian of the optimizer (with fminunc finite differences at the solution). It is changed to 3, with a message,
-%   where the optimizer keeps none that gives valid standard errors: BActive with zeros, NumGrad = 1, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0.
-%   With trust-region and a user-supplied Hessian it is the BHHH matrix: use 3 for the observed Hessian,
-% o	1 - use jacobian-based (BHHH) Hessian,
+% •	HessEstFix = 5: how the Hessian for the standard errors is calculated. Options:
+% o	0 - use the Hessian of the optimizer (the default until December 2026; with fminunc finite differences at the solution). It is changed to 3, with a message,
+%   where the optimizer keeps none that gives valid standard errors: BActive with zeros, NumGrad = 1, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0,
+%   weights with a user-supplied Hessian. With trust-region and a user-supplied Hessian it is the BHHH matrix,
+% o	1 - use jacobian-based (BHHH) Hessian, in which weights enter once,
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
-% o	3 - use numerical Hessian,
-% o	4, 5 - analytical Hessian, central differences of the analytical gradient: not available for HLC, changed to 3
+% o	3 - use numerical Hessian: many evaluations of the log-likelihood with extrapolation, slow,
+% o	4 - use analytical Hessian (not available for HLC: changed to 3),
+% o	5 - use central differences of the log-likelihood at the solution (HLC has no analytical gradient)
 %
 % After estimation Results.diagnostics holds the quality checks of the
 % covariance matrix: the median SE(BHHH)/SE(H), the smallest eigenvalue of

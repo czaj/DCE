@@ -34,11 +34,11 @@ function Results = MMDCEV(INPUT,Results_old, EstimOpt,OptimOpt)
 % •	ApproxHess = 1; no other value has an effect: a Hessian supplied to the optimizer (OptimOpt.Hessian = 'user-supplied') is always BHHH
 % •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical
 %    gradient
-% •	HessEstFix = 0; Options: 
-% o	0 - use the Hessian of the optimizer (with fminunc finite differences at the solution). It is changed, with a message, to 3 with
-%   NumGrad = 1 and to 5 (3 without an analytical gradient) with L-BFGS, after a stop by OutputFcn, when a free parameter is exactly 0 and when a failed
-%   line search left the Hessian of another point. With trust-region and a user-supplied Hessian it is the BHHH matrix,
-% o	1 - use jacobian-based (BHHH) Hessian, 
+% •	HessEstFix = 5: how the Hessian for the standard errors is calculated. Options: 
+% o	0 - use the Hessian of the optimizer (the default until December 2026; with fminunc finite differences at the solution). It is changed, with a message, to 3 with
+%   NumGrad = 1 and to 5 (3 without an analytical gradient) with L-BFGS, after a stop by OutputFcn, when a free parameter is exactly 0, when a failed
+%   line search left the Hessian of another point, and with weights and a user-supplied Hessian. With trust-region and a user-supplied Hessian it is the BHHH matrix,
+% o	1 - use jacobian-based (BHHH) Hessian, in which weights enter once, 
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian, 
 % o	4 - use analytical Hessian (not available for MMDCEV: changed to 3),

@@ -94,9 +94,12 @@ Tools checks the data, sets the defaults and returns `OptimOpt`.
   `MMDCEV:NonFiniteStart`.
 - `NamesA`, `NamesAlt` (names of the profile parameters), `NamesU`, `NamesM`,
   `HessEstFix`, `NumGrad`, `Display`: see the headers of the two functions.
-  With `NumGrad = 1` the default `HessEstFix = 0` is changed to 3 and with
-  L-BFGS (`OptimOpt.HessianApproximation = 'lbfgs'`) to 5, with a message: the
-  optimizer then keeps no Hessian that standard errors could be taken from.
+  The default `HessEstFix` is 5, central differences of the analytical
+  gradient at the solution. `HessEstFix = 0`, the Hessian of the
+  optimizer, is changed to 3 with `NumGrad = 1`, and to 5 with L-BFGS
+  (`OptimOpt.HessianApproximation = 'lbfgs'`) and with weights and a
+  user-supplied Hessian, with a message: the optimizer then keeps no Hessian
+  that standard errors could be taken from.
 
 ### Parameters and results
 
@@ -121,10 +124,13 @@ log-likelihood by task (MDCEV) or by respondent (MMDCEV), times the weight.
     EstimOpt.FullCov = 1; Results.MMDCEV = MMDCEV(INPUT,Results,EstimOpt,OptimOpt);
     D = MMDCEV_demand(Results.MMDCEV,[]);                  % expected quantities, NAlt x NCT*NP
 
-As in the other models of the toolbox, a global `B_backup` left by an earlier
-estimation with the same number of parameters is taken as the starting vector
-when none is given. In a script that estimates several such models, clear it
-before each call (`global B_backup; B_backup = [];`).
+Starting values are, in this order: `Results.MDCEV.b0` (`MMDCEV_d`, `MMDCEV`);
+values that you have put into the global `B_backup`; when the same model is
+estimated again with the same data and specification and its results are
+passed on, the estimates of the first run; the starting values of that run
+(`b0_old`). What an earlier estimation has left in `B_backup` is otherwise used
+only with `EstimOpt.UseBackup = 1`, as in all models (README of DCE,
+"Interrupted estimations and second runs").
 
 ## What changed
 
@@ -157,7 +163,7 @@ must contain at least one consumed good.
 ```matlab
 EstimOpt.NumGrad = 0;
 EstimOpt.GPU = 'auto'; % default: measure and compare CPU/GPU
-EstimOpt.HessEstFix = 5; % optional Hessian after optimization
+EstimOpt.HessEstFix = 5; % the default: Hessian after optimization
 ```
 
 `GPU='auto'` uses a GPU only after warmed measurements show at least a 10%

@@ -15,7 +15,7 @@
 clear all
 clc
 
-global B_backup; % this is for storing B (parameters) vector in case iterations are interrupted with ctrl-c
+global B_backup; % this is for storing B (parameters) vector in case iterations are interrupted with ctrl-c; EstimOpt.UseBackup = 1 makes a model start from what is in it
 
 
 %% ****************************  loading data  ****************************
@@ -34,6 +34,7 @@ tableDCE = array2table(tableDCE, 'VariableNames', {'Id', 'Alt', 'CS', 'Choice', 
 
 EstimOpt.ProjectName = 'demo'; % name of the project, used in the names of the .xlsx results files
 % EstimOpt.OutputDir = fullfile(pwd,'output'); % folder for the results files and the log of the screen output (default: a folder 'output' next to this script)
+% EstimOpt.xlsOverwrite = 1; % replace the results files of an earlier run (default 0: they are kept, and the new names get (1), (2), ...)
 
 DATA.Y = DATA.Choice; % explained variable (choice indicator)
 
@@ -102,7 +103,7 @@ EstimOpt.NP = length(INPUT.Y)/EstimOpt.NCT/EstimOpt.NAlt; % 789; % Number of res
 % OptimOpt.GradObj = 'off'; % 'off'
 % OptimOpt.FinDiffType = 'central'; % 'forward'
 % OptimOpt.Hessian = 'user-supplied'; % 'off'
-% EstimOpt.HessEstFix = 1; % 0 = use optimization Hessian, 1 = use jacobian-based (BHHH) Hessian, 2 - use high-precision jacobian-based (BHHH) Hessian, 3 - use numerical Hessian, 4 - use analytical Hessian, 5 - use central differences of the analytical gradient (the header of each model says which of these it has)
+% EstimOpt.HessEstFix = 1; % 0 = use optimization Hessian, 1 = use jacobian-based (BHHH) Hessian, 2 - use high-precision jacobian-based (BHHH) Hessian, 3 - use numerical Hessian, 4 - use analytical Hessian, 5 - use central differences of the analytical gradient (default: 5, or 3 without an analytical gradient; the header of each model says which of these it has)
 % EstimOpt.ApproxHess = 0;
 
 % EstimOpt.RealMin = 1; % use in the case of numerical errors (possibly for a few iterations only)
@@ -116,7 +117,7 @@ EstimOpt.NP = length(INPUT.Y)/EstimOpt.NCT/EstimOpt.NAlt; % 789; % Number of res
 % EstimOpt.NLTType = 1; % 1 = Box-Cox transformations; 2 = Yeo-Johnson transformations (MNL and MXL only)
 % EstimOpt.NLTVariables = []; % choose Xa to be non-linearly transformed (MNL and MXL only)
 
-% Optional: pass starting values either using B_backup (global variable automatically saved at each iteration) or Results.MNL.b0
+% Optional: pass starting values either using B_backup (global variable; values that you put into it are used by the next model with as many parameters) or Results.MNL.b0
 B_backup = [0.15995426181761282503;0.48658845316475168863;0.60908549594851302267;0.18827611825172022031;0.068210544286035651451;0.56989320442201241157];
 
 Results.MNL = MNL(INPUT,Results,EstimOpt,OptimOpt);

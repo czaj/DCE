@@ -47,9 +47,10 @@ function Results = GWMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % Modelling options from DataCleanDCE:
 % •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
-% •	HessEstFix = 0; Options:
+% •	HessEstFix = 5: how the Hessian for the standard errors is calculated. Options:
+% o	5 - use central differences of the analytical gradient at the estimates of each local model; changed to 1 with a numerical gradient,
 % o	1 - use the analytical Hessian (formula of Dekker, 2014),
-% o	any other value - use the Hessian of the optimizer; changed to 1, with a message, with a numerical gradient, with L-BFGS, with a user-supplied Hessian and
+% o	any other value - use the Hessian of the optimizer (0, the default until December 2026); changed to 1, with a message, with a numerical gradient, with L-BFGS, with a user-supplied Hessian and
 %   when a parameter is exactly 0. If a failed line search left the Hessian of another point, it is calculated again for that location
 %
 % Example:

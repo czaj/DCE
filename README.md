@@ -47,7 +47,7 @@ and more.
 - MATLAB R2022a or newer: the code uses `pagemtimes` (R2020b) and `anynan` (R2022a). The current version is developed and tested on R2026b.
 - Optimization Toolbox and Statistics and Machine Learning Toolbox.
 - Parallel Computing Toolbox for parallel pools and GPU computing; the tests need it.
-- The Tools library, <https://github.com/czaj/Tools>. Update **both DCE and Tools** together.
+- The Tools library, <https://github.com/czaj/Tools>. Update **both DCE and Tools** together: a model that stops at once with `Unrecognized function or variable 'startFromBackup'` has an older Tools.
 - Excel is not needed: the results file is written directly.
 
 ## Installation
@@ -83,7 +83,6 @@ EstimOpt.OutputDir   = fullfile(pwd,'output');       % where the result files an
 Results.MNL = MNL(INPUT,Results,EstimOpt,OptimOpt);
 
 EstimOpt.Dist = [0;0;0;0;0;1];                       % normal coefficients, lognormal cost
-EstimOpt.HessEstFix = 5;                             % standard errors from a newly computed Hessian
 Results.MXL_d = MXL(INPUT,Results,EstimOpt,OptimOpt);
 ```
 
@@ -161,23 +160,24 @@ Options are fields of `EstimOpt`; `help MXL` (or another model) lists those of a
 | `Draws` | 6 | 1 pseudo-random, 2 Latin hypercube, 3 Halton, 4 Halton with reverse-radix scrambling, 5 Sobol, 6 scrambled Sobol, 7 modified Latin hypercube (MLHS) |
 | `Seed1` | 179424673 | seed of the draws (`Seed2`: of the errors in the demand functions of MDCEV and MMDCEV) |
 | `NumGrad` | 0 | 1 = numerical instead of analytical gradient |
-| `HessEstFix` | 0 | Hessian for the standard errors: 0 as returned by the optimizer, 1 BHHH, 2 high-precision BHHH, 3 numerical, 4 analytical (MNL and MXL, some specifications), 5 central differences of the analytical gradient. A model that does not have 4 or 5 changes it and says so; see also the [rules](#rules-common-to-all-models) |
+| `HessEstFix` | 5 | Hessian for the standard errors: 5 central differences at the solution, of the analytical gradient or, where a model has none, of the log-likelihood; 3 numerical, with extrapolation (slow); 4 analytical (MNL and MXL, some specifications); 0 as returned by the optimizer (the default until December 2026); 1 BHHH, 2 high-precision BHHH. A model that does not have 4 changes it and says so; see also the [rules](#rules-common-to-all-models) |
 | `RobustStd` | 0 | 1 = robust (sandwich) standard errors |
 | `BActive` | 1 for every parameter | one entry per parameter, in the order of `Results.bhat`; 0 holds that parameter at its starting value |
 | `Display` | 1 | 0 = no results table **and no results file**; the iterations of the optimizer are still printed (see below). MNL, LC, MDCEV and MMDCEV then do not print their settings either; the other models still do (HMXL about 30 lines) |
 | `ProjectName` | | used in the name of the results file |
 | `OutputDir` | folder `output` next to the calling script | folder for the results files and the log; it is created if necessary |
 | `OutputFilePrefix` | | when set, it is the whole name of the results file (without `.xlsx`), for every model called with it |
-| `xlsOverwrite` | 1 | 1 = replace a results file with the same name; 0 = keep it and add `(1)`, `(2)`, ... to the new name |
+| `xlsOverwrite` | 0 | 0 = keep a results file with the same name and add `(1)`, `(2)`, ... to the new name; 1 = replace it (the default until December 2026) |
 | `SaveTxtOutput` | 1 | 0 = do not save the screen output to a text file |
 | `XlsxEngine` | `'native'` | `'excel'` writes the file through Excel (Windows with Excel only) |
+| `UseBackup` | | 1 = start from the parameters that an estimation has left in the global `B_backup`, for example an interrupted one; 0 = never (see "Starting values" below) |
 | `eps` | | one value for the three optimizer tolerances; or `FunctionTolerance`, `StepTolerance`, `OptimalityTolerance` separately |
 
 `eps` and the three tolerances, `OutputDir`, `SaveTxtOutput` and `NoScalingW` are read by `DataCleanDCE`: set them before that call. So are `ConstVarActive = 1` and `Draws`: the defaults of `NRep` and `HaltonSkip` depend on the type of draws. The model options (`Dist`, `FullCov`, `NRep`, `NumGrad`, `HessEstFix`, `BActive`, ...) and `ProjectName` can be set or changed after it, between the models.
 
 `OptimOpt`, returned by `DataCleanDCE`, holds the options of the optimizer (`fminunc`, quasi-newton, at most 10000 iterations) and can be changed in the usual way, for example `OptimOpt.MaxIter = 500`. For a quiet run set `EstimOpt.Display = 0`, `OptimOpt.Display = 'off'` and `OptimOpt.OutputFcn = []`: MNL then prints nothing but warnings, the other models a few lines on their settings. (The output function is also what keeps `B_backup`, described below, up to date.)
 
-**Starting values.** Give them as `Results.NAME.b0 = [...]` before calling the model stored as `NAME` (as in `DCE_demo/DCE_DEMO.m`); `NAME` is `MXL_d`, `GMXL_d`, `LCMXL_d`, `LML_d`, `HMXL_d` or `MMDCEV_d` with `FullCov = 0`, the name of the model otherwise (`HMXL_e` for HMXL with `FullCov = 2`). Without them a model takes the global variable `B_backup` when it is a vector of the right length, and otherwise the results of simpler models that it finds in `Results` under these names:
+**Starting values.** Give them as `Results.NAME.b0 = [...]` before calling the model stored as `NAME` (as in `DCE_demo/DCE_DEMO.m`); `NAME` is `MXL_d`, `GMXL_d`, `LCMXL_d`, `LML_d`, `HMXL_d` or `MMDCEV_d` with `FullCov = 0`, the name of the model otherwise (`HMXL_e` for HMXL with `FullCov = 2`). Without them a model takes the values that you have put into the global variable `B_backup`, if there are as many as it has parameters (`global B_backup; B_backup = [...];`), and otherwise the results of simpler models that it finds in `Results` under these names:
 
 | Model | takes starting values from the first of these that exists |
 |---|---|
@@ -193,19 +193,34 @@ Options are fields of `EstimOpt`; `help MXL` (or another model) lists those of a
 | `GWMNL` | `MNL` |
 | `MMDCEV_d`; `MMDCEV` | `MDCEV`; `MMDCEV_d` |
 
-The output says which were used, and most models return them as `Results.NAME.b0_old` (GMXL as `b0`). Two traps. `B_backup` is updated at every iteration of every estimation, so that an interrupted estimation can be continued; clear it (`global B_backup; B_backup = [];`) before a model that should not start from the previous one. And the names in `Results` do not say how a model was estimated: keep the models in WTP space in a structure of their own (with its `MNL0`), or a model in WTP space starts from the preference-space `MXL_d`.
+The output says which were used, and most models return them as `Results.NAME.b0_old`. The names in `Results` do not say how a model was estimated: keep the models in WTP space in a structure of their own (with its `MNL0`), or a model in WTP space starts from the preference-space `MXL_d`.
+
+**Interrupted estimations and second runs.** Every iteration of every estimation is kept in `B_backup`. What an estimation has left there is not used by the next model, unless
+
+- you ask for it with `EstimOpt.UseBackup = 1`. This is how to go on after an interruption (ctrl-c, an error): call the same model again with this option. A script that catches an error and tries again from the last iteration needs it, too;
+- or the same model is estimated again on the same data with the same specification, and `Results` with the first run is passed on. The second run then continues from the first one, and the output says so. This is the usual way to combine two algorithms:
+
+```matlab
+OptimOpt.Algorithm = 'trust-region'; OptimOpt.Hessian = 'user-supplied';
+Results.MXL_d = MXL(INPUT,Results,EstimOpt,OptimOpt);
+OptimOpt.Algorithm = 'quasi-newton'; OptimOpt.Hessian = 'off';
+Results.MXL_d = MXL(INPUT,Results,EstimOpt,OptimOpt);     % continues from the first run
+```
+
+In all other cases a line says that the values in `B_backup` would fit and are not used. Until December 2026 every model with the same number of parameters started from them, so that its starting values, and sometimes its solution, depended on what had been estimated before. `help startFromBackup` has the details.
 
 The number and type of draws matter for the estimates, the standard errors and the tests: read [DRAWS.md](DRAWS.md) before choosing them.
 
 ## Rules common to all models
 
-- **Standard errors** come from the inverse of the observed Hessian. The default `HessEstFix = 0` takes the Hessian that the optimizer returns; with `fminunc` these are finite differences at the solution, and the standard errors are those of `HessEstFix = 5`. When the optimizer keeps no Hessian that gives valid standard errors, the models change the option to 5 or, without an analytical gradient, to 3 (GWMNL to 1), and print `WARNING: Changing EstimOpt.HessEstFix from 0 to 5 - ...`. That is the case with a numerical gradient (`NumGrad = 1`), with `ConstVarActive = 1`, with L-BFGS, when an `OutputFcn` stops the optimization, when a free parameter is exactly 0 at the solution, and when the last line search failed (exit flag 5) and the optimizer returned the Hessian of another point. With a trust-region algorithm and `OptimOpt.Hessian = 'user-supplied'` the Hessian is the BHHH matrix, as the output says: set `HessEstFix = 5` there.
+- **Standard errors** come from the inverse of the observed Hessian, which is calculated at the solution (`HessEstFix = 5`): from central differences of the analytical gradient, two evaluations for each parameter, or, where there is none, of the log-likelihood, about K²+4K evaluations for K parameters. The second is the case in HLC, for `Dist` 3, 5 to 7 and `ExpB` in MXL, and with `NumGrad = 1` in MNL, GMXL, LC, LCMXL and LML; the output says so (`central differences of the log-likelihood (hessianFromValues)`; the function is in Tools). When they have a negative curvature, the model changes the option to 3 with a message. `HessEstFix = 3`, the numerical Hessian with extrapolation, is the slow and more exact alternative in these models: it takes ten to twenty times as many evaluations. GWMNL takes the formula of Dekker (1) with a numerical gradient. A value that you give is kept. With `HessEstFix = 0` the models take the Hessian that the optimizer returns; when it gives no valid standard errors, they change the option to 5 or 3 (GWMNL to 1) and print `WARNING: Changing EstimOpt.HessEstFix from 0 to 5 - ...`. That is the case with a numerical gradient (`NumGrad = 1`), with `ConstVarActive = 1`, with L-BFGS, when an `OutputFcn` stops the optimization, when a free parameter is exactly 0 at the solution, when the last line search failed (exit flag 5) and the optimizer returned the Hessian of another point, and with weights and `OptimOpt.Hessian = 'user-supplied'`. Without weights the user-supplied Hessian is the BHHH matrix, and with `HessEstFix = 0` so are the standard errors, as the output says.
+- **Weights** enter the log-likelihood and the BHHH matrix (`HessEstFix` 1 and 2) once: a respondent with the weight 2 counts as two respondents. The middle of the robust covariance matrix (`RobustStd = 1`) has them squared.
 - **A parameter without effect on the likelihood**, for example that of an attribute that is 0 for everybody in a subsample, is reported without a standard error (`NaN`); the others keep theirs. It counts in k, AIC and BIC, and in the row "Parameters without SE". Take the variable out, or hold the parameter with `BActive = 0`.
 - **A model that is not identified** has no standard errors at all, and a warning names the parameters: a constant for every alternative, dummies for all levels or categories, the same variable in two units. `Results.diagnostics.Identified` is `false` when the scores show it. Without an analytical gradient (`NumGrad = 1`, HLC) there are no scores and only a singular Hessian is recognised; GWMNL does not check it. Leave out one category.
 - **`BActive = 0` holds a parameter at its starting value** with every algorithm of the optimizer. Give the starting values yourself: otherwise the parameter is held at whatever value the model starts from.
 - **Random numbers.** The draws depend only on `Seed1`. The models put MATLAB's global random stream back after drawing, so data that you simulate in a loop around a model differ between the replications. LC, LCMXL and HLC multiply starting values that they take from simpler models by random numbers from that stream, and LC uses it for the standard errors of the average class probabilities: call `rng` before them for identical results.
 - **Starting values** that contain `NaN` or `Inf`, or at which the likelihood is not finite, are the error `<MODEL>:NonFiniteStart`. During the search such points are rejected and counted in `Results.RejectedEvaluations`; a warning says when the optimizer stopped at them.
-- **Censored coefficients** (`Dist = 2`, `max(b,0)`): the simulated likelihood has a kink wherever a draw crosses zero, so the observed Hessian usually gives no standard errors. Use `HessEstFix = 1` for them.
+- **Censored coefficients** (`Dist = 2`, `max(b,0)`): the simulated likelihood has a kink wherever a draw crosses zero, so the observed Hessian usually gives no standard errors (all models change 5 to 3 and say so). Use `HessEstFix = 1` for them.
 
 ## What an estimation produces
 
@@ -228,9 +243,9 @@ The number and type of draws matter for the estimates, the standard errors and t
 
 For a lognormal coefficient `bhat` and the table hold the mean and the standard deviation of its logarithm: a p-value of the mean tests whether the median coefficient is 1, not whether the attribute matters. In the hybrid models the rows `Sigma` and `Theta` are logarithms as well ([Hybrid/README.md](Hybrid/README.md)). "LL at constant(s) only" is `Results.MNL0.LL`, a model with one constant for each alternative; HMNL, HMXL and HLC add the constants-only model of the indicators.
 
-**The results file** (`.xlsx`, written without Excel) is `OutputDir\<Model>_results_<ProjectName>.xlsx`, for example `MNL_results_demo.xlsx`, `GMXL_d_results_demo.xlsx` (uncorrelated coefficients) and `GMXL_results_demo.xlsx` (correlated); for MXL the names are `MXL (no correlations)_results_demo.xlsx` and `MXL (with correlations)_results_demo.xlsx`. Its sheets: `Results` (the table, the fit statistics and the description of the estimation), `Script` (the text of the calling script), `Log` (the screen output so far), `Word 2dp` and `Word 4dp` (each estimate with its stars and standard error in one cell, for pasting into a document). MMDCEV writes `Mixed MDCEV_d_results_demo.xlsx` and `Mixed MDCEV_results_demo.xlsx`. GWMNL does not write a results file. With `Display = 0` no table and no file are produced; the struct is returned as usual.
+**The results file** (`.xlsx`, written without Excel) is `OutputDir\<Model>_results_<ProjectName>.xlsx`, for example `MNL_results_demo.xlsx`, `GMXL_d_results_demo.xlsx` (uncorrelated coefficients) and `GMXL_results_demo.xlsx` (correlated); `MXL_d_results_demo.xlsx` and `MXL_results_demo.xlsx` are those of MXL, with `_spike` after the model for estimated probability masses and `_IS` for the refit of `ImportanceSampling` (between 26 June and December 2026 the names were `MXL (no correlations)_results_demo.xlsx`, `MXL (with correlations)_results_demo.xlsx`). Its sheets: `Results` (the table, the fit statistics and the description of the estimation), `Script` (the text of the calling script), `Log` (the screen output so far), `Word 2dp` and `Word 4dp` (each estimate with its stars and standard error in one cell, for pasting into a document). MMDCEV writes `Mixed MDCEV_d_results_demo.xlsx` and `Mixed MDCEV_results_demo.xlsx`. GWMNL does not write a results file. With `Display = 0` no table and no file are produced; the struct is returned as usual.
 
-**Several models in one project.** The name of the results file has only the model and `ProjectName`: the same model in WTP space, with other covariates, another number of classes or `FullCov = 2` instead of 1 (HMXL) **replaces the file of the previous one without a message**, and `Results.NAME` in the same way. Change `EstimOpt.ProjectName` between them, for example to `demo_WTP`, and store them under different names, or set `EstimOpt.xlsOverwrite = 0`, which keeps the first file and adds `(1)`, `(2)`, ... to the next ones.
+**Several models in one project.** The name of the results file has only the model and `ProjectName`: the same model in WTP space, with other covariates, another number of classes or `FullCov = 2` instead of 1 (HMXL) has the same one. **The file of the previous model is kept**: the new one gets `(1)`, `(2)`, ... in its name, and the last lines of the output name both. Change `EstimOpt.ProjectName` between the models, for example to `demo_WTP`, to see from the name what is in a file, and store the results under different names: `Results.NAME` is replaced. In a loop set `EstimOpt.xlsOverwrite = 1`, or `EstimOpt.Display = 0` for no files. A second run that continues from the first one (see "Interrupted estimations and second runs") and differs from it only in settings of the optimizer replaces the file of the first run and says so.
 
 **The log.** `DataCleanDCE` starts saving the screen output (MATLAB `diary`) to `OutputDir\<calling script>_<date>_<time>.txt` and says so in its first line. An already running diary is kept. `EstimOpt.SaveTxtOutput = 0` switches this off; `EstimOpt.OutputLogFile` names the file.
 
@@ -241,7 +256,7 @@ Results saved to: C:\full\path\output\MNL_results_demo.xlsx
 Screen output saved to: C:\full\path\output\myscript_20261224_141500.txt
 ```
 
-(in the MATLAB desktop the paths are links that open the files), and the same paths are returned in `Results.OutputFile` and `Results.OutputLog`. The two lines and the two fields need Tools of 24 December 2026 or later; with an older Tools the estimators work as before, without them.
+(in the MATLAB desktop the paths are links that open the files), and the same paths are returned in `Results.OutputFile` and `Results.OutputLog`. If an existing file was kept or replaced, the line above them names it.
 
 ## Checks before reporting a model
 
@@ -269,7 +284,7 @@ MATLAB ends with exit code 0 when the script finished and with a non-zero code w
 - Errors and most warnings have identifiers (`DCE:Data:...`, `DCE:UnknownOption`, `<MODEL>:NonFiniteStart`, ...); the list is in section D of the [CHANGELOG](CHANGELOG.md#d-new-errors-warnings-and-messages). Printed warnings start with `WARNING:`. Run a new script once with `Display = 1`: the check of the option names is silent with 0.
 - Some likelihoods and post-estimation steps use `parfor` (GMXL, LC, LCMXL, HLC, HMNL, HMXL). With MATLAB's default preference a parallel pool is then started automatically, which takes time and memory; open the pool you want beforehand, or switch the preference off (`ps = parallel.Settings; ps.Pool.AutoCreate = false;`, a saved preference).
 - MXL, the hybrid models and MDCEV/MMDCEV choose between CPU and GPU themselves (`EstimOpt.GPU = 'auto'`); `EstimOpt.GPU = 'cpu'` keeps them on the CPU.
-- Clear `B_backup` between unrelated estimations (see above), so that the result does not depend on what was estimated before.
+- To go on with an estimation that was interrupted in the same session, set `EstimOpt.UseBackup = 1`; after the end of a session `B_backup` is gone. A run that is repeated writes new results files next to the old ones: take the names from `Results.OutputFile`, or set `EstimOpt.xlsOverwrite = 1`.
 
 [AGENTS.md](AGENTS.md) has the rules for AI coding agents (Claude Code, Codex and others) that estimate models with the package or change its code.
 

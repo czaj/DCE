@@ -66,15 +66,15 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	ApproxHess = 1; no other value has an effect: a Hessian supplied to the optimizer (OptimOpt.Hessian = 'user-supplied') is always BHHH
 % •	RobustStd – not available in LML
 % •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
-% •	HessEstFix = 0; Options:
-% o	0 - use the Hessian of the optimizer (with fminunc finite differences at the solution). It is changed to 5, or to 3 without an analytical gradient, with a message,
-%   where the optimizer keeps none that gives valid standard errors: numerical gradient, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0, a Hessian of another point after a failed line search.
-%   With trust-region and a user-supplied Hessian it is the BHHH matrix: use 5 or 3 for the observed Hessian,
-% o	1 - use jacobian-based (BHHH) Hessian,
+% •	HessEstFix = 5: how the Hessian for the standard errors is calculated. Options:
+% o	0 - use the Hessian of the optimizer (the default until December 2026; with fminunc finite differences at the solution). It is changed to 5, or to 3 without an analytical gradient, with a message,
+%   where the optimizer keeps none that gives valid standard errors: numerical gradient, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0, a Hessian of another point after a failed line search,
+%   weights with a user-supplied Hessian. With trust-region and a user-supplied Hessian it is the BHHH matrix,
+% o	1 - use jacobian-based (BHHH) Hessian, in which weights enter once,
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
-% o	3 - use numerical Hessian,
+% o	3 - use numerical Hessian: many evaluations of the log-likelihood with extrapolation, slow,
 % o	4 - use analytical Hessian (not available for LML: changed to 3),
-% o	5 - use central differences of the analytical gradient (changed to 3 if the gradient is numerical)
+% o	5 - use central differences at the solution, of the analytical gradient or, with a numerical gradient, of the log-likelihood
 %
 % After estimation Results.diagnostics holds the quality checks of the
 % covariance matrix: the median SE(BHHH)/SE(H), the smallest eigenvalue of
