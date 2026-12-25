@@ -425,6 +425,10 @@ end
 %INPUT.W = ones(EstimOpt.NP,1); % Weights not supported for now
 
 
+if any(EstimOpt.BActive == 0) && isequal(OptimOpt.Algorithm,'trust-region') && ~isequal(OptimOpt.GradObj,'on') % MATLAB stops: "Options Algorithm = 'trust-region' and SpecifyObjectiveGradient = false conflict"
+    cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied gradient on - the trust-region algorithm needs it \n')
+    OptimOpt.GradObj = 'on';
+end
 hessUpdate = ''; if ~isstruct(OptimOpt) || isfield(OptimOpt,'HessUpdate'), hessUpdate = OptimOpt.HessUpdate; end
 if iscell(hessUpdate), hessUpdate = hessUpdate{1}; end % {'lbfgs',memory}
 if EstimOpt.HessEstFix == 0 && ((EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on') && ~(isequal(OptimOpt.Algorithm,'trust-region') && isequal(OptimOpt.Hessian,'user-supplied'))) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strcmpi(hessUpdate,'lbfgs')))
