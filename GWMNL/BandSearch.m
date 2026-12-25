@@ -37,6 +37,7 @@ Xtmp = reshape(Xa, EstimOpt.NAlt, EstimOpt.NCT*EstimOpt.NP, EstimOpt.NVarA);
 Xstar = Xtmp(2:end,:,:)- Xtmp(ones(EstimOpt.NAlt-1,1),:,:);
 Xstar = reshape(Xstar, (EstimOpt.NAlt-1)*EstimOpt.NCT*EstimOpt.NP, EstimOpt.NVarA);
 Xstar(isnan(Xstar)) = 0; % missing alternatives (the last ones, with probability 0)
+b00 = EstimOpt.b0; % the starting values given, before the local models change EstimOpt.b0
 
 for n = 1:NoReg
 
@@ -57,6 +58,9 @@ for n = 1:NoReg
     if EstimOpt.StartMatFull == 1
         [bhat] = fminunc(LLfun, EstimOpt.b0(:,FindIndx(1)), OptimOpt);
     else
+        if EstimOpt.WTP_space > 0 % as in GWMNL
+            EstimOpt.b0 = gwmnlStart(Y,Xa,Weights_n,EstimOpt,OptimOpt,b00);
+        end
         [bhat] = fminunc(LLfun, EstimOpt.b0, OptimOpt);
         EstimOpt.b0 = bhat;
     end

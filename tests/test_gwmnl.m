@@ -21,12 +21,19 @@ function test_gwmnl(parts)
 %           those of preference space. With HessEstFix = 1 the information matrix of
 %           preference space stood for that of WTP-space (standard errors off by a factor
 %           of up to two), with HessEstFix = 0 the AIC was wrong.
+% 'start'   WTP-space with four respondents who live apart from the others and do not care about the
+%           cost: the cost coefficient of their local models is close to zero, their WTP without
+%           meaning. Every local model started from the estimates of the previous place, so all
+%           models, 57 points of the weighted log-likelihood at most, stopped below their maximum
+%           with a positive exit flag; so did those of the bandwidth search and of the bootstrap.
+%           Weighted log-likelihood, estimates, AIC, criterion of the search and bootstrap
+%           replicates are those of preference space.
 % 'missing' Alternatives that are missing in some choice tasks: estimates, standard errors
 %           and AIC against the weighted MNL (only the estimates were right, with
 %           NumGrad = 1; with the analytical gradient the model stopped).
 % 'hessian' HessEstFix = 0 with a numerical gradient (standard errors were wrong) or with
 %           L-BFGS (the model stopped): replaced by HessEstFix = 1.
-if nargin < 1, parts = {'local','pattern','search','options','wtp','missing','hessian'}; end
+if nargin < 1, parts = {'local','pattern','search','options','wtp','start','missing','hessian'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -125,6 +132,21 @@ for v = {{1,1},{1,0},{0,1}} % HessEstFix, Clustered
 end
 end
 
+%% Starting values of the local models in WTP-space
+function part_start()
+[I,R,E,O] = choices(struct('apart',1)); E.BandVal = .25; E.HessEstFix = 1; near = abs(I.Crds(:,1)) < 2; ratio = @(b) [b(1:2,near)./b(3,near);b(3,near)];
+p = estimate(I,R,E,O); E.WTP_space = 1; r = estimate(I,R,E,O); b = ratio(p.bhat);
+gap = max(p.LL3-r.LL3); far = max(abs(r.bhat(:,near)-b)./max(1,abs(b)),[],'all');
+assert(sum(~near) == 4 && any(p.bhat(3,~near) < 0) && all(b(3,:) > .1),'GWMNL: the cost coefficients of the respondents who live apart are %s.',mat2str(p.bhat(3,~near),2));
+assert(gap < 1e-3 && far < 1e-2 && all(r.exitf > 0),'GWMNL in WTP-space with places where the cost has no effect: weighted log-likelihood of a local model %.4f below that in preference space, relative difference of the estimates %.2g.',gap,far);
+F = r.EstimOpt; F.b0 = R.MNL.bhat(:); criterion = BandSearch(I.Y,I.Xa,I.Crds,r.Crds,r.CrdsMat,r.NoReg,F,r.OptimOpt,E.BandVal);
+assert(abs(r.AIC-p.AIC) < 1e-5 && abs(criterion-p.AIC) < 1e-5,'GWMNL in WTP-space: AIC %.6f, criterion of the bandwidth search %.6f, AIC in preference space %.6f.',r.AIC,criterion,p.AIC);
+E.BStrap = 1; E.NBStrap = 2; rng(4); r = estimate(I,R,E,O); E.WTP_space = 0; rng(4); p = estimate(I,R,E,O); farBS = 0;
+for j = 1:E.NBStrap, b = ratio(p.bhatBS(:,:,j)); farBS = max(farBS,max(abs(r.bhatBS(:,near,j)-b)./max(1,abs(b)),[],'all')); end
+assert(isequal(r.Samples,p.Samples) && farBS < 1e-2,'GWMNL in WTP-space: relative difference of the bootstrap replicates from those in preference space %.2g.',farBS);
+fprintf('GWMNL_START_PASS log-likelihood within %.1e, estimates within %.1e, bootstrap replicates within %.1e of preference space\n',gap,far,farBS);
+end
+
 %% Missing alternatives
 function part_missing()
 [I,R,E,O] = choices(struct('absent',1)); E.BandVal = .25;
@@ -178,11 +200,13 @@ end
 function [I,R,E,O,B] = choices(opt)
 % Simulated choices at 40 locations. Options: K attributes (3; the last is -cost),
 % constrained = 1 (EstimOpt.ConstVarActive = 1 before DataCleanDCE), missing = 1 (choice
-% tasks), absent = 1 (the last alternative in some choice tasks), weights = 1.
-d = struct('K',3,'constrained',0,'missing',0,'weights',0,'absent',0);
+% tasks), absent = 1 (the last alternative in some choice tasks), weights = 1, apart = 1 (four
+% respondents live far from the others, their cost coefficient is zero).
+d = struct('K',3,'constrained',0,'missing',0,'weights',0,'absent',0,'apart',0);
 for k = fieldnames(d)', if ~isfield(opt,k{1}), opt.(k{1}) = d.(k{1}); end, end
 rng(11,'twister'); L = 40; per = 5; N = L*per; T = 6; A = 3; K = 3;
 Crds = kron(rand(L,2),ones(per,1)); B = [.4+1.6*Crds(:,1),1-1.2*(Crds(:,2)-.5),.6*ones(N,1)];
+if opt.apart, Crds([1 17 33 49],1) = [-8;12;-12;20]; B([1 17 33 49],3) = 0; end
 X = zeros(A,T,N,K); X(1:2,:,:,1:2) = randi([0 1],2,T,N,2); price = [1 2 4 6 8]/2; X(1:2,:,:,3) = -price(randi(5,2,T,N)); Y = zeros(A,T,N);
 for n = 1:N
     v = reshape(X(:,:,n,:),A*T,K)*B(n,:)';

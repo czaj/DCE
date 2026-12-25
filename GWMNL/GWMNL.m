@@ -401,6 +401,7 @@ tic
 % OptimOpt.Algorithm = 'trust-region';
 % OptimOpt.Hessian = 'off';
 
+b00 = b0; % the starting values given, before the local models change b0
 if EstimOpt.BStrap == 0
     Results.bhat = zeros(EstimOpt.NVarA, EstimOpt.NP);
     Results.std = zeros(EstimOpt.NVarA, EstimOpt.NP);
@@ -440,6 +441,9 @@ if EstimOpt.BStrap == 0
                 [bhat, LL, exitf, ~, ~, hess] = fminunc(LLfun, b0(:,FindIndx(1)), OptimOpt);
             end
         else
+            if EstimOpt.WTP_space > 0 % not from the previous location: its WTP may be infinite, and the optimizer does not come back from there
+                b0 = gwmnlStart(INPUT.Y,INPUT.Xa,Weights_n,EstimOpt,OptimOpt,b00);
+            end
             %[bhat, LL, exitf, output, g, hess] = fminunc(LLfun, b0, OptimOpt);
             if EstimOpt.HessEstFix == 1
                 [bhat, LL, exitf] = fminunc(LLfun, b0, OptimOpt);
@@ -544,6 +548,9 @@ else
         if EstimOpt.StartMatFull == 1
             [bhat, LL, exitf] = fminunc(LLfun, b0(:,FindIndx(1)), OptimOpt);
         else
+            if EstimOpt.WTP_space > 0 % as without the bootstrap
+                b0 = gwmnlStart(INPUT.Y,INPUT.Xa,Weights_n,EstimOpt,OptimOpt,b00);
+            end
             [bhat, LL, exitf] = fminunc(LLfun, b0, OptimOpt);
             b0 = bhat;
         end
@@ -558,7 +565,7 @@ else
             if EstimOpt.StartMatFull == 1
                 bhatBS = fminunc(LLfunBS, b0(:,FindIndx(1)), OptimOpt);
             else
-                bhatBS = fminunc(LLfunBS, b0, OptimOpt);
+                bhatBS = fminunc(LLfunBS, gwmnlStart(YBS,XaBS,WeightsBS,EstimOpt,OptimOpt,b0), OptimOpt);
             end
             Results.bhatBS(:, FindIndx, j) = bhatBS(:, ones(LocNo,1));
         end
