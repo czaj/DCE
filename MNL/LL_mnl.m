@@ -167,7 +167,8 @@ P = evdiff./sum_evdiff; % NAlt x N
 probs = P(y == 1);
 
 if RealMin == 1
-    logprobs = log(max(probs,realmin));
+    probs(probs < realmin) = realmin; % not max(), which would give an undefined probability (NaN) a value
+    logprobs = log(probs);
 else
     logprobs = log(probs);
     low = probs < realmin; % exp() underflows if the chosen alternative is far below the best one; the log-probability is finite

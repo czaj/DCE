@@ -25,8 +25,9 @@ function test_mnl_options(parts)
 % 'reject'      a trial point without a finite likelihood (a covariate of scale with values up to 1000)
 %               is rejected, before it stopped the estimation; starting values without one are an error;
 %               a warning if the optimizer stops before the maximum (cost in thousands).
+% 'undefined'   RealMin = 1 gives no value to an undefined probability (it was realmin).
 % 'zero'        an attribute that is 0 everywhere has no standard error, the others keep theirs (none had).
-if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup','arguments','monetary','reject','zero'}; end
+if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup','arguments','monetary','reject','undefined','zero'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -152,6 +153,13 @@ assert(strcmp(message,'MNL:NonFiniteStart') && a.RejectedEvaluations == 0,'MNL, 
 D = choices(1,200); b = estimate(D,struct()); D.Xa(:,4) = 1000*D.Xa(:,4); lastwarn('',''); d = estimate(D,struct()); [~,id] = lastwarn;
 assert(d.LL > b.LL-1e-3 || strcmp(id,'MNL:NotAtMaximum'),'MNL, cost in thousands: LL %.4f instead of %.4f without a warning (last: "%s").',d.LL,b.LL,id);
 fprintf('MNL_REJECTED_POINTS_PASS %d rejected, LL %.4f\n',c.RejectedEvaluations,c.LL);
+end
+
+function part_undefined()
+D = choices(62,60); D.Xs = repelem((1:60)'/30-1,18); r = estimate(D,struct()); E = r.EstimOpt; I = r.INPUT; f = zeros(360,2);
+for k = 0:1, E.RealMin = k; f(:,k+1) = LL_mnl(I.Y,I.Xa,I.Xm,1e4*I.Xs,E,[r.bhat(1:4);1]); end % exp() overflows for half of the respondents
+assert(any(isnan(f(:,1))) && isequal(isnan(f(:,1)),isnan(f(:,2))),'MNL, undefined probabilities: %d with RealMin = 0, %d with RealMin = 1.',sum(isnan(f(:,1))),sum(isnan(f(:,2))));
+fprintf('MNL_UNDEFINED_PROBABILITY_PASS %d of 360 tasks\n',sum(isnan(f(:,1))));
 end
 
 function part_zero()
