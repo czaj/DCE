@@ -34,7 +34,9 @@ function test_mdcev_options(parts,outDir)
 %               MMDCEV_demand agree with the likelihood, which gives that coefficient no draws.
 % 'messages'    Display = 0 prints nothing; RobustStd = 1 is recorded as not applied; a SpecProfile
 %               of wrong size and covariates that vary where the models take one value give a
-%               warning; demand without INPUT.I gives MDCEV:Income / MMDCEV:Income.
+%               warning; demand without INPUT.I gives MDCEV:Income / MMDCEV:Income. ClusterSE = 1 is
+%               the error MDCEV:ClusterSE: it made the standard errors smaller where the tasks of a
+%               respondent are correlated.
 % 'labels'      Display = 1: 'Optimization algorithm', the heading of a profile with alphas and gammas;
 %               a model without profile parameters (SpecProfile of zeros) prints its table (it stopped
 %               in genOutput after the estimation).
@@ -234,6 +236,11 @@ for m = {'MDCEV','MMDCEV'}
     r.INPUT = rmfield(r.INPUT,'I'); r.EstimOpt.NSim = 2; id = '';
     try, evalc([m{1} '_demand(r,[])']); catch ex, id = ex.identifier; end
     assert(strcmp(id,[m{1} ':Income']),'%s_demand without INPUT.I: error "%s".',m{1},id);
+    if strcmp(m{1},'MDCEV')
+        E.ClusterSE = 0; estimate('MDCEV',I,R,E,O); E.ClusterSE = []; estimate('MDCEV',I,R,E,O); % the option switched off
+        E.ClusterSE = 1; id = ''; try, estimate('MDCEV',I,R,E,O); catch ex, id = ex.identifier; end
+        assert(strcmp(id,'MDCEV:ClusterSE'),'MDCEV with ClusterSE = 1: error "%s".',id);
+    end
     fprintf('%s_MESSAGES_PASS\n',m{1});
 end
 end

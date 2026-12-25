@@ -288,6 +288,9 @@ if isfield(EstimOpt,'RobustStd') && ~isempty(EstimOpt.RobustStd) && EstimOpt.Rob
     end
     EstimOpt.RobustStd = 0;
 end
+if isfield(EstimOpt,'ClusterSE') && ~isempty(EstimOpt.ClusterSE) && any(EstimOpt.ClusterSE(:) ~= 0)
+    error('MDCEV:ClusterSE','Clustered standard errors (EstimOpt.ClusterSE) are not available in MDCEV - remove the option.')
+end
 %INPUT.W = ones(EstimOpt.NP,1); % Weights not supported for now
 
 if ~isfield(EstimOpt,'NumGrad') || isempty(EstimOpt.NumGrad)
@@ -447,10 +450,6 @@ if EstimOpt.HessEstFix == 1
     else
         f = probs_mdcev(INPUT, EstimOpt,Results.bhat);
         Results.jacobian = numdiff(@(B) W_task.*probs_mdcev(INPUT, EstimOpt,B),W_task.*f,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
-    end
-    if isfield(EstimOpt,'ClusterSE') && EstimOpt.ClusterSE
-        Results.jacobian = reshape(sum(reshape(Results.jacobian, ...
-            EstimOpt.NCT,EstimOpt.NP,[]),1),EstimOpt.NP,[]);
     end
 elseif EstimOpt.HessEstFix == 2
     Results.jacobian = jacobianest(@(B) W_task.*probs_mdcev(INPUT, EstimOpt,B),Results.bhat);
