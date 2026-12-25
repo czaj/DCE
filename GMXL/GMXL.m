@@ -332,14 +332,14 @@ if EstimOpt.FullCov == 0
             disp('Using provided GMXL_d starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup)
+    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup)
         if (EstimOpt.Gamma0 == 0 || EstimOpt.Gamma0 == 1)
-            if size(B_backup,1) == EstimOpt.NVarA*2 + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1
+            if numel(B_backup) == EstimOpt.NVarA*2 + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1
                 b0 = B_backup(:);
                 disp('Using the starting values from Backup')
             end
         else
-            if size(B_backup,1) == EstimOpt.NVarA*2 + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 2
+            if numel(B_backup) == EstimOpt.NVarA*2 + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 2
                 b0 = B_backup(:);
                 disp('Using the starting values from Backup')
             end
@@ -388,13 +388,13 @@ elseif EstimOpt.FullCov == 1
             disp('Using provided GMXL starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && ...
-            ((EstimOpt.Gamma0 == 0 || EstimOpt.Gamma0 == 1) && (size(B_backup,1) == EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1) || ...
-            (EstimOpt.Gamma0 ~= 0 && EstimOpt.Gamma0 ~= 1 && size(B_backup,1) == EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 2))
+    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && ...
+            ((EstimOpt.Gamma0 == 0 || EstimOpt.Gamma0 == 1) && (numel(B_backup) == EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1) || ...
+            (EstimOpt.Gamma0 ~= 0 && EstimOpt.Gamma0 ~= 1 && numel(B_backup) == EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 2))
         disp('Using the starting values from Backup')
-        if (EstimOpt.Gamma0 == 0 || EstimOpt.Gamma0 == 1) && (size(B_backup,1) == EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1)
+        if (EstimOpt.Gamma0 == 0 || EstimOpt.Gamma0 == 1) && (numel(B_backup) == EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1)
             b0 = B_backup(:);
-        elseif (EstimOpt.Gamma0 ~= 0 && EstimOpt.Gamma0 ~= 1) && (size(B_backup,1) == EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 2)
+        elseif (EstimOpt.Gamma0 ~= 0 && EstimOpt.Gamma0 ~= 1) && (numel(B_backup) == EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 2)
             b0 = B_backup(:);
         end
     end

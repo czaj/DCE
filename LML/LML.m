@@ -335,7 +335,7 @@ if EstimOpt.FullCov == 0
             disp('Using provided LML_d starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && size(B_backup,1) == NVar
+    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == NVar
         b0 = B_backup(:);
         disp('Using the starting values from Backup')
     end
@@ -354,7 +354,7 @@ else
             disp('Using provided LML starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && size(B_backup,1) == NVar + NVarA*(NVarA-1)/2
+    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == NVar + NVarA*(NVarA-1)/2
         b0 = B_backup(:);
         disp('Using the starting values from Backup')
     end
@@ -366,6 +366,9 @@ else
             b0 = zeros(NVar + NVarA*(NVarA-1)/2,1);
         end
     end
+end
+if any(~isfinite(b0)) % with EstimOpt.RealMin = 1 the likelihood has a floor there, too
+    error('LML:NonFiniteStart','The LML starting values are not finite.')
 end
 
 

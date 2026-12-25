@@ -795,7 +795,7 @@ if EstimOpt.FullCov == 0
             disp('Using provided HMXL_d starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && numel(B_backup) == (EstimOpt.NVarA*(2 + EstimOpt.NLatent + EstimOpt.NVarM) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS)
+    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == (EstimOpt.NVarA*(2 + EstimOpt.NLatent + EstimOpt.NVarM) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS)
         b0 = B_backup(:);
         disp('Using the starting values from Backup')
     end
@@ -845,7 +845,7 @@ elseif EstimOpt.FullCov == 1
             disp('Using provided HMXL starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && numel(B_backup) == (EstimOpt.NVarA*(1 + EstimOpt.NLatent+EstimOpt.NVarM) + sum(1:EstimOpt.NVarA) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS)
+    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == (EstimOpt.NVarA*(1 + EstimOpt.NLatent+EstimOpt.NVarM) + sum(1:EstimOpt.NVarA) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS)
         b0 = B_backup(:);
         disp('Using the starting values from Backup')
     end
@@ -877,7 +877,7 @@ elseif EstimOpt.FullCov == 2 % allowing for correlation between random terms and
             disp('Using provided HMXL_e starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && numel(B_backup) == (EstimOpt.NVarA*(1 + EstimOpt.NLatent + EstimOpt.NVarM) + sum(1:(EstimOpt.NVarA+EstimOpt.NLatent)) - EstimOpt.NLatent + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS)
+    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == (EstimOpt.NVarA*(1 + EstimOpt.NLatent + EstimOpt.NVarM) + sum(1:(EstimOpt.NVarA+EstimOpt.NLatent)) - EstimOpt.NLatent + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS)
         b0 = B_backup(:);
         disp('Using the starting values from Backup')
     end

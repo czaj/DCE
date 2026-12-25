@@ -30,4 +30,5 @@ else % No gradient
     g = [];
 end
 f = f.*W;
+if any(~isfinite(b0)), f(:) = NaN; end % with EstimOpt.RealMin = 1 the likelihood has a floor there
 LL = trial_points('check','GMXL',sum(f),g,f,j); % NaN: the optimizer rejects the point

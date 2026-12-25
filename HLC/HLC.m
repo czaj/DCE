@@ -587,7 +587,7 @@ if isfield(Results_old,'HLC') && isfield(Results_old.HLC,'b0') % starting values
         disp('Using provided HLC starting values')
     end
 end
-if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && numel(B_backup) == (EstimOpt.NVarA*EstimOpt.NClass + (EstimOpt.NVarC + EstimOpt.NLatent)*(EstimOpt.NClass - 1) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut)
+if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == (EstimOpt.NVarA*EstimOpt.NClass + (EstimOpt.NVarC + EstimOpt.NLatent)*(EstimOpt.NClass - 1) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut)
     b0 = B_backup(:);
     disp('Using the starting values from Backup')
 end

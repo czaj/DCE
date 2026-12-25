@@ -759,7 +759,7 @@ if isfield(Results_old,'HMNL') && isfield(Results_old.HMNL,'b0') % starting valu
     end
 end
 b0User = exist('b0','var') == 1; % starting values given by the user
-if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && numel(B_backup) == EstimOpt.NVarA*(1 + EstimOpt.NLatent + EstimOpt.NVarM) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS
+if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == EstimOpt.NVarA*(1 + EstimOpt.NLatent + EstimOpt.NVarM) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS
     b0 = B_backup(:);
     disp('Using the starting values from Backup')
 end

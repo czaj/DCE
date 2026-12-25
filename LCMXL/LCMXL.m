@@ -333,7 +333,7 @@ if EstimOpt.FullCov == 0
             disp('Using provided LCMXL_d starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && numel(B_backup) == (2*EstimOpt.NVarA + EstimOpt.NVarS)*EstimOpt.NClass + EstimOpt.NVarC*(EstimOpt.NClass - 1)
+    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == (2*EstimOpt.NVarA + EstimOpt.NVarS)*EstimOpt.NClass + EstimOpt.NVarC*(EstimOpt.NClass - 1)
         b0 = B_backup(:);
         disp('Using the starting values from Backup')
     end
@@ -377,7 +377,7 @@ else % EstimOpt.FullCov == 1
             disp('Using provided LCMXL starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && numel(B_backup) == EstimOpt.NClass*(EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarS) + EstimOpt.NVarC*(EstimOpt.NClass - 1)
+    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == EstimOpt.NClass*(EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarS) + EstimOpt.NVarC*(EstimOpt.NClass - 1)
         b0 = B_backup(:);
         disp('Using the starting values from Backup')
     end

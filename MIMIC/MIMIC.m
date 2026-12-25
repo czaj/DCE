@@ -637,7 +637,7 @@ if isfield(Results_old,'MIMIC') && isfield(Results_old.MIMIC,'b0') % starting va
     end
 end
 b0User = exist('b0','var') == 1; % starting values given by the user
-if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && numel(B_backup) == EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut
+if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut
     b0 = B_backup(:);
     disp('Using the starting values from Backup')
 end

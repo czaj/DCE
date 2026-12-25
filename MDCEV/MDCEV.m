@@ -235,7 +235,7 @@ if isfield(Results_old,'MDCEV')
         cprintf(rgb('DarkOrange'),'WARNING: Incorrect no. of starting values or model specification \n')
     end
 end
-if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && size(B_backup,1) == expectedN
+if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == expectedN
     b0 = B_backup(:);
     if EstimOpt.Display ~= 0
         disp('Using the starting values from Backup')

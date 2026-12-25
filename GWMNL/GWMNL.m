@@ -258,6 +258,9 @@ else
     B_backup = b0(:, ones(EstimOpt.NP,1));
 
 end
+if any(~isfinite(b0(:))) % the likelihood has a floor there, too
+    error('GWMNL:NonFiniteStart','The GWMNL starting values are not finite.')
+end
 
 %% Optimization Options
 
