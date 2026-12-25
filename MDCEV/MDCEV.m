@@ -244,10 +244,12 @@ end
 
 if ~exist('b0','var')
     if EstimOpt.Display ~= 0
-        disp('Using linear regression estimates as starting values')
+        disp('Using default starting values: zero coefficients of the attributes')
     end
     % [attribute parameters; mean shifters; profile; scale]
-    b0 = [regress(INPUT.Y,INPUT.Xa); zeros(EstimOpt.NVarA*EstimOpt.NVarM,1); ...
+    % The coefficients are on the scale of the logarithm of marginal utility. A regression of the quantities gives them in the
+    % units of the quantities: with quantities in the tens the optimizer stopped far from the maximum with a positive exit flag.
+    b0 = [zeros(EstimOpt.NVarA*(1+EstimOpt.NVarM),1); ...
           repmat([0.5; zeros(EstimOpt.NVarU,1)],EstimOpt.NVarP,1); 0]; % per profile parameter: constant, then its covariates
     
 %     % Maybe add a transformation for alpha or gamma profile
@@ -403,6 +405,10 @@ held = EstimOpt.BActive(:) == 0;
 if any(held) % the function given to the optimizer does not depend on the held parameters: no setting of the optimizer can move them, none has to be changed
     LLfun = @(B) LL_mdcev_MATlike(INPUT, EstimOpt,OptimOpt,B.*~held+b0.*held);
 end
+if exist('trial_points','file') ~= 2
+    addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
+end
+OptimOpt = trial_points('begin','MDCEV',OptimOpt); % the optimizer rejects trial points without a finite likelihood
 
 if EstimOpt.ConstVarActive == 0
     if EstimOpt.HessEstFix == 0
@@ -420,6 +426,7 @@ end
 
 % save tmp_MNL_output
 
+Results = trial_points('finish','MDCEV',Results,LL);
 Results.LL = -LL;
 Results.b0_old = b0;
 

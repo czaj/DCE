@@ -538,6 +538,10 @@ held = EstimOpt.BActive(:) == 0;
 if any(held) % the function given to the optimizer does not depend on the held parameters: no setting of the optimizer can move them, none has to be changed
     LLfun = @(B) LL_mmdcev_MATlike(INPUT, EstimOpt,OptimOpt,B.*~held+b0.*held);
 end
+if exist('trial_points','file') ~= 2
+    addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
+end
+OptimOpt = trial_points('begin','MMDCEV',OptimOpt); % the optimizer rejects trial points without a finite likelihood
 
 if EstimOpt.ConstVarActive == 0
     if EstimOpt.HessEstFix == 0
@@ -555,6 +559,7 @@ end
 
 % save tmp_MNL_output
 
+Results = trial_points('finish','MMDCEV',Results,LL);
 Results.LL = -LL;
 Results.b0_old = b0;
 

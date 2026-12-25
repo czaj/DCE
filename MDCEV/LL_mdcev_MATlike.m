@@ -24,5 +24,6 @@ if isequal(OptimOpt.GradObj,'on')
     f = sum(nll.*W_task);
 else
     EstimOpt.NumGrad = 1;
-    f = sum(probsfun(b0).*W_task);
+    f = sum(probsfun(b0).*W_task); g = [];
 end
+f = trial_points('check','MDCEV',f,g,f,g(:)'); % NaN: the optimizer rejects the point

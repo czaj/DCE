@@ -26,6 +26,9 @@ function test_mdcev_options(parts,outDir)
 %               0.5 for the constant and 0 for the covariates of every profile parameter;
 %               of MMDCEV_d for a lognormal coefficient: the logarithm of the MDCEV estimate
 %               (it started at exp(estimate), and at NaN for an estimate above 709).
+% 'nonfinite'   trial points of the optimizer without a finite likelihood are rejected and counted
+%               (both models stopped there: "Supplied function ... returned NaN"); starting values
+%               without one are the error MDCEV:NonFiniteStart or MMDCEV:NonFiniteStart.
 % 'fixed'       MMDCEV with FullCov = 1 and a fixed coefficient (Dist = -1): its Cholesky loadings
 %               are zero whatever the starting values, so the reported standard deviations and
 %               MMDCEV_demand agree with the likelihood, which gives that coefficient no draws.
@@ -38,7 +41,7 @@ function test_mdcev_options(parts,outDir)
 % 'nocurvature' a good that nobody consumes: its gamma has no effect on the likelihood and gets no
 %               standard error; with HessEstFix = 3 the other parameters keep theirs (all were NaN,
 %               because differences of the likelihood leave rounding noise off the diagonal).
-if nargin < 1 || isempty(parts), parts = {'constraints','bactive','held','kept','start','fixed','messages','labels','nocurvature'}; end
+if nargin < 1 || isempty(parts), parts = {'constraints','bactive','held','kept','start','nonfinite','fixed','messages','labels','nocurvature'}; end
 if nargin < 2 || isempty(outDir), outDir = tempdir; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
@@ -161,6 +164,28 @@ assert(contains(text,'not positive'),'MMDCEV: no warning for a lognormal coeffic
 fprintf('MMDCEV_START_PASS\n');
 end
 
+%% Points without a finite likelihood
+function part_nonfinite()
+O = optimoptions('fminunc','Algorithm','quasi-newton','SpecifyObjectiveGradient',true,'Display','off','FunValCheck','on','MaxIterations',1e4,'MaxFunctionEvaluations',1e5); % FunValCheck as DataCleanDCE_MDCEV sets it
+for m = {'MDCEV','MMDCEV'}
+    rejected = zeros(1,4);
+    for k = 1:4 % quantities in the thousands and starting values in their units, the default before December 2026: the first steps are far too long
+        if strcmp(m{1},'MDCEV'), [I,E] = simulated(120,1,[0;0],1,6+k); sd = [];
+        else, [I,E] = simulated(40,3,[.6;.5],1,6+k); E.NRep = 16; E.Draws = 6; E.FullCov = 0; E.Dist = [0 0]; sd = [.1;.1]; end
+        I.Y = 1000*I.Y; E = rmfield(E,'Profile'); E.SpecProfile = [1 0 0;0 1 2]; R = struct(m{1},struct('b0',[regress(I.Y,I.Xa);sd;.5;.5;.5;0])); R.([m{1} '_d']) = R.(m{1});
+        [r,text] = estimate(m{1},I,R,E,O); rejected(k) = r.RejectedEvaluations;
+        assert(isfinite(r.LL) && all(isfinite(r.bhat)) && contains(text,'rejected by the optimizer') == (rejected(k) > 0),'%s: LL %.4f after %d rejected points; printed: %s',m{1},r.LL,rejected(k),strtrim(text));
+    end
+    assert(any(rejected > 0),'%s: no trial point without a finite likelihood was met.',m{1});
+    R.(m{1}).b0(end) = -800; R.([m{1} '_d']) = R.(m{1});                      % a scale of exp(-800) = 0
+    for g = {'on','off'}
+        P = O; P.GradObj = g{1}; id = ''; try, estimate(m{1},I,R,E,P); catch ex, id = ex.identifier; end
+        assert(strcmp(id,[m{1} ':NonFiniteStart']),'%s, starting values without a finite likelihood, GradObj = %s: error "%s".',m{1},g{1},id);
+    end
+    fprintf('%s_NONFINITE_PASS points rejected: %s\n',m{1},mat2str(rejected));
+end
+end
+
 %% Fixed coefficient with full covariance
 function part_fixed()
 [I,E,R,b] = entry('MMDCEV',2,1,0,0); K = E.NVarA;
@@ -264,10 +289,11 @@ E.Display = 0; E.ConstVarActive = 0; E.HessEstFix = 1; E.Draws = 1; E.Seed1 = 12
 R = struct(model,struct('b0',b)); R.([model '_d']) = R.(model);
 end
 
-function [I,E,b] = simulated(NP,T,sd,dear)
+function [I,E,b] = simulated(NP,T,sd,dear,seed)
 % Three goods, a dummy of good 1 and one attribute, exact demand of the gamma profile; sd: standard
-% deviations of the coefficients over respondents; dear: factor of the price of good 3.
-rng(7,'twister'); A = 3; N = NP*T; beta = [.6;1]; gamma = [.6;1.5;2.5]; sigma = .7;
+% deviations of the coefficients over respondents; dear: factor of the price of good 3; seed (7).
+if nargin < 5, seed = 7; end
+rng(seed,'twister'); A = 3; N = NP*T; beta = [.6;1]; gamma = [.6;1.5;2.5]; sigma = .7;
 Xa = zeros(A,N,2); Xa(1,:,1) = 1; Xa(:,:,2) = rand(A,N); E = 4+exp(1+.5*randn(1,N));
 price = exp(.5*randn(A,N)); price(3,:) = dear*price(3,:);
 bn = repmat(beta,1,N); if any(sd), bn = repelem(beta+sd.*randn(2,NP),1,T); end

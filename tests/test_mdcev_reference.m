@@ -21,8 +21,13 @@ function test_mdcev_reference(parts)
 % 'recovery'   MDCEV on 1500 and MMDCEV on 120 x 5 simulated tasks (exact utility maximisation):
 %              the log-likelihood at the estimates equals the loop, exceeds the one at the true
 %              values, and every estimate is within four standard errors of the truth.
+% 'units'      quantities of about 0.1, 30 and 1000 (alpha, gamma and mixed profile): MDCEV from its default
+%              starting values, with the options of DataCleanDCE_MDCEV, ends at the maximum found from the
+%              true values; so does MMDCEV started from it. The default start was a regression of the
+%              quantities: from quantities in the tens on the optimizer stopped up to thousands of points
+%              below the maximum with exit flag 1 and without a standard error, or at NaN.
 % Fast (about half a minute), CPU, writes no file. Needs Tools on the path.
-if nargin < 1, parts = {'likelihood','density','demand','expected','recovery'}; end
+if nargin < 1, parts = {'likelihood','density','demand','expected','recovery','units'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     rng(20261224,'twister'); % every part has its own fixed data, whichever parts are run
@@ -206,6 +211,39 @@ assert(r.exitf > 0 && r.LL > m.LL && all(abs(z) < 4),'MMDCEV: exit flag %d, LL %
 fprintf('MMDCEV_RECOVERY_PASS LL %.4f (MDCEV %.4f), largest |z| %.2f\n',r.LL,m.LL,max(abs(z)));
 end
 
+%% Default starting values and the units of the quantities
+function part_units()
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+A = 4; N = 180; beta = [.6;1;-.5]; sigma = .7; name = {'alpha','gamma','mixed'}; specs = {[1:A;zeros(1,A)],[zeros(1,A);1:A],[1 2 0 0;0 0 1 2]};
+for k = 1:3
+    for unit = [.1 30 1000]
+        alphas = -log(1-[.3 -.5 .6 .1]); gammas = log(unit*[.5 1.5 1 .7]); prof = [alphas(specs{k}(1,:) > 0),gammas(specs{k}(2,:) > 0)];
+        I = simulate(N,1,A,beta,zeros(3),prof,specs{k},sigma,[0 0 0],unit); I.I = (1+1e-9)*I.I;
+        E = struct('NP',N,'NCT',1,'NAlt',A,'SpecProfile',specs{k},'Display',0,'GPU','cpu','SaveTxtOutput',0,'OutputDir',tempdir);
+        B_backup = []; [~,I,R,E,O] = evalc('DataCleanDCE_MDCEV(I,E)');
+        B_backup = []; [~,r] = evalc('MDCEV(I,R,E,O)');
+        Q = struct('MDCEV',struct('b0',[beta;prof(:);log(sigma)])); B_backup = []; [~,q] = evalc('MDCEV(I,Q,E,O)');
+        c = MDCEV0_again(R.MDCEV0,E,O);
+        assert(r.exitf > 0 && abs(r.LL-q.LL) < 1e-3 && all(isfinite(r.std)) && max(abs(r.bhat-q.bhat)./q.std) < .02, ...
+            'MDCEV, %s profile, quantities of about %g: LL %.4f from the default start, %.4f from the true values, %d of %d standard errors, exit flag %d.',name{k},unit,r.LL,q.LL,sum(isfinite(r.std)),numel(r.std),r.exitf);
+        assert(abs(c.LL-R.MDCEV0.LL) < .1,'Constants-only model of DataCleanDCE_MDCEV, %s profile, quantities of about %g: LL %.4f, the maximum is %.4f.',name{k},unit,R.MDCEV0.LL,c.LL);
+        if unit == 1000 % MMDCEV on the same tasks taken as a panel of three tasks
+            E.NP = N/3; E.NCT = 3; E.NRep = 32; E.FullCov = 0; E.Dist = [0 0 0]; O.MaxIter = 200; R.MDCEV = r; Q = struct('MDCEV',q);
+            B_backup = []; [~,r] = evalc('MMDCEV(I,R,E,O)'); B_backup = []; [~,q] = evalc('MMDCEV(I,Q,E,O)');
+            assert(abs(r.LL-q.LL) < 1e-2 && r.LL > R.MDCEV.LL-1e-6,'MMDCEV, %s profile, quantities of about %g: LL %.4f after the default start of MDCEV, %.4f after the true values.',name{k},unit,r.LL,q.LL);
+        end
+        fprintf('MDCEV_UNITS_PASS %s profile, quantities of about %g: LL %.4f\n',name{k},unit,r.LL);
+    end
+end
+end
+
+function r = MDCEV0_again(c,E,O) %#ok<INUSD>
+% the constants-only model once more, from its own estimates and with the optimizer of the full model
+global B_backup %#ok<GVMIS>
+B_backup = []; [~,r] = evalc('MDCEV(c.INPUT,struct(''MDCEV'',struct(''b0'',c.bhat)),E,O)');
+end
+
 %% Independent computations
 function lp = logProbability(x,p,v,alpha,gamma,sigma)
 % One task: Bhat (2008), eqs. (10), (18), (19).
@@ -244,10 +282,12 @@ end
 error('test_mdcev_reference:enumeration','No solution of the first-order conditions found.');
 end
 
-function [I,Y,price] = simulate(N,T,A,beta,V,prof,spec,sigma,Dist)
-% Quantities from exact utility maximisation; the first attribute is a dummy of good 1.
+function [I,Y,price] = simulate(N,T,A,beta,V,prof,spec,sigma,Dist,unit)
+% Quantities from exact utility maximisation; the first attribute is a dummy of good 1. unit: size of the quantities (1).
+if nargin < 10, unit = 1; end
 K = numel(beta); n = N*T; Xa = zeros(A,n,K); Xa(1,:,1) = 1; Xa(:,:,2) = rand(A,n); if K > 2, Xa(:,:,3) = .5*randn(A,n); end
 price = exp(.5*randn(A,n)); E = 4+exp(1+.5*randn(1,n)); bn = beta+V*randn(K,N); bn(Dist == 1,:) = exp(bn(Dist == 1,:));
+E = E*unit;
 [alpha,gamma] = profile(prof,spec); Y = zeros(A,n);
 for t = 1:n
     psi = exp(reshape(Xa(:,t,:),A,K)*bn(:,ceil(t/T))-sigma*log(-log(rand(A,1))));

@@ -44,6 +44,7 @@ if isequal(OptimOpt.GradObj,'on')
 else % No gradient
     EstimOpt.NumGrad = 1;
     f = LLfun(b0);
+    g = []; j = [];
 end
 f = f.*W;
-f = sum(f);
+f = trial_points('check','MMDCEV',sum(f),g,f,j); % NaN: the optimizer rejects the point

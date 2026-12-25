@@ -80,10 +80,18 @@ Tools checks the data, sets the defaults and returns `OptimOpt`.
   `FullCov = 1` a full covariance matrix (starting values from
   `Results.MMDCEV_d`). `NRep`, `Draws` and `Seed1`: see [DRAWS.md](../DRAWS.md).
 - `BActive`: one entry per parameter, 0 = held at its starting value. The
-  default starting values are OLS coefficients for the attributes, 0.5 for
-  the profile parameters (alpha = 0.39, gamma = 1.65) and 0 for log(sigma);
-  give `Results.MDCEV.b0` (`Results.MMDCEV_d.b0`, `Results.MMDCEV.b0`) to hold
-  a parameter elsewhere. `ConstVarActive = 1` is not supported.
+  default starting values of MDCEV are 0 for the coefficients of the
+  attributes and covariates and for log(sigma), and 0.5 for the profile
+  parameters (alpha = 0.39, gamma = 1.65), whatever the units of the
+  quantities; an attribute held there has no effect. Give `Results.MDCEV.b0`
+  (`Results.MMDCEV_d.b0`, `Results.MMDCEV.b0`) to start or to hold a parameter
+  elsewhere. Results of an earlier run in these fields start the model where
+  that run started (`b0_old`); remove the field for the default start.
+  `ConstVarActive = 1` is not supported.
+- Trial points of the optimizer without a finite likelihood are rejected and
+  counted in `Results.RejectedEvaluations`, with a warning. Starting values
+  without one stop with the error `MDCEV:NonFiniteStart` or
+  `MMDCEV:NonFiniteStart`.
 - `NamesA`, `NamesAlt` (names of the profile parameters), `NamesU`, `NamesM`,
   `HessEstFix`, `NumGrad`, `Display`: see the headers of the two functions.
   With `NumGrad = 1` the default `HessEstFix = 0` is changed to 3 and with
