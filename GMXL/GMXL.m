@@ -24,7 +24,8 @@ function Results = GMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 %   standard error come from the simulation noise; a warning says so
 % •	tau0 = 1; the standard deviation tau of the log of the scale starts at exp(sqrt(tau0))
 % INPUT.Xt holds covariates of tau: tau*exp(Xt*b). Xm and Xt have one value for each respondent, Xs may vary within a respondent.
-% Gamma, fixed or free, is the last element of Results.bhat; BActive may have an entry for it or not when it is fixed.
+% Gamma, fixed or free, is the last element of Results.bhat and of starting values in Results.GMXL_d.b0 or Results.GMXL.b0. BActive may have an entry for it
+% or not when it is fixed. Values in the global B_backup have to be without a fixed gamma, B_backup = Results.GMXL_d.bhat(1:end-1): others do not fit and are not used.
 %
 %
 % GMXL parameter options:
