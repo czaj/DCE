@@ -33,8 +33,8 @@ function results = run_DCE_tests(selection,outDir)
 %   (parallel.Settings, Pool.AutoCreate) if MATLAB was killed during a run.
 %
 %   Groups (see the list in the code below):
-%     fast      self-contained, each takes at most about a minute on a desktop CPU
-%               (about ten minutes together on three threads; give names to run a part)
+%     fast      self-contained, from a second to five minutes each on a desktop CPU
+%               (20 to 30 minutes together on three threads; give names to run a part)
 %     slow      self-contained, from two minutes to more than a quarter of an
 %               hour each (5 tests)
 %     external  need something that is not in the repository (a GPU, the code

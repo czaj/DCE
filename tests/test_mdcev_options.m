@@ -212,6 +212,7 @@ end
 
 %% Messages
 function part_messages()
+state = warning('off','hessianInverse:IllConditioned'); restoreWarning = onCleanup(@() warning(state)); %#ok<NASGU> % the models stop after one iteration
 for m = {'MDCEV','MMDCEV'}
     [I,E,R] = entry(m{1},2,0,1,1);
     O = optimset('Algorithm','quasi-newton','GradObj','on','MaxIter',1,'Display','off');
