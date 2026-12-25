@@ -325,6 +325,7 @@ catch ex
 end
 if ~all(isfinite(r.bhat(:))), problems{end+1} = 'no estimates'; end
 if strcmp(S.name,'GWMNL'), return, end % prints no table
+if ~strcmp(r.OutputFile,fullfile(E.OutputDir,[strrep(S.field,'MMDCEV','Mixed MDCEV') '_results_common.xlsx'])), problems{end+1} = sprintf('results file %s',r.OutputFile); end
 for f = fieldnames(S.names)'
     for x = S.names.(f{1})(:)', if ~contains(text,x) && ~contains(text,strtrim(extractBefore(x+"         ",9))), problems{end+1} = sprintf('%s "%s" is not in the output',f{1},x); end, end %#ok<AGROW>
 end

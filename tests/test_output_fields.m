@@ -5,9 +5,10 @@ function test_output_fields(outDir)
 %   Results saved to: <full path>
 %   Screen output saved to: <full path>
 % Checked with MNL on simulated data: a relative output folder, the log, a
-% second run with xlsOverwrite = 0, an output folder that cannot be created,
-% Display = 0, and a genOutput without the two names (an older Tools), with
-% which the estimation must still finish. Needs Tools with printOutputLinks.
+% second run, which keeps the file of the first one, a third one that replaces
+% it (xlsOverwrite = 1), an output folder that cannot be created, Display = 0,
+% and a genOutput without the two names (an older Tools), with which the
+% estimation must still finish. Needs Tools with printOutputLinks.
 if nargin < 1 || isempty(outDir), outDir = tempname; end
 if ~isfolder(outDir), mkdir(outDir); end
 here = pwd; hadDiary = strcmpi(get(0,'Diary'),'on'); oldDiary = get(0,'DiaryFile'); oldWarn = warning; oldPath = path;
@@ -45,28 +46,32 @@ assert(strcmp(L{end-1},['Results saved to: ' xlsx]) && strcmp(L{end},['Screen ou
 assert(isequal(size(r.R_out,2) > 1,true) && ~isempty(r.R_out));
 fprintf('OUTPUT_FIELDS_PASS file %s, log %s\n',r.OutputFile,r.OutputLog);
 
-% the log holds the screen output and ends with the two lines
-r1 = MNL(in,old,e,oo); %#ok<NASGU>
+% a second run: the first file is kept and the new name is reported; the log holds
+% the screen output and ends with the two lines
+first = dir(xlsx); xlsx2 = fullfile(outDir,'results','MNL_results_fields(1).xlsx');
+r1 = MNL(in,old,e,oo);
 diary off                                                    % the log is complete once the diary is closed
 logged = plain(printed(fileread(e.OutputLogFile)));
 diary(e.OutputLogFile);                                      % continue it
-assert(any(contains(logged,'LL at convergence')) && strcmp(logged{end-1},['Results saved to: ' xlsx]) && ...
+assert(any(contains(logged,'LL at convergence')) && strcmp(logged{end-1},['Results saved to: ' xlsx2]) && ...
     strcmp(logged{end},['Screen output saved to: ' r.OutputLog]),'The log does not end with the two lines.');
-fprintf('OUTPUT_FIELDS_PASS the log ends with the two lines\n');
+now2 = dir(xlsx); assert(strcmp(r1.OutputFile,xlsx2) && isfile(xlsx2) && now2.datenum == first.datenum && now2.bytes == first.bytes,'The file of the first run was replaced by the second one (%s).',r1.OutputFile);
+fprintf('OUTPUT_FIELDS_PASS the log ends with the two lines; the second run reports %s\n',r1.OutputFile);
 
-% xlsOverwrite = 0: the first file is kept and the new name is reported
-e2 = e; e2.xlsOverwrite = 0;
-[txt,r2] = evalc('MNL(in,old,e2,oo)'); L = plain(printed(txt));
-xlsx2 = fullfile(outDir,'results','MNL_results_fields(1).xlsx');
-assert(strcmp(r2.OutputFile,xlsx2) && isfile(xlsx2) && isfile(xlsx) && strcmp(L{end-1},['Results saved to: ' xlsx2]),'%s',r2.OutputFile);
-fprintf('OUTPUT_FIELDS_PASS xlsOverwrite = 0 reports %s\n',r2.OutputFile);
+% xlsOverwrite = 1: the first file is replaced
+e2 = e; e2.xlsOverwrite = 1; e2.ProjectName = 'replaced'; other = fullfile(outDir,'results','MNL_results_replaced.xlsx');
+[~,r2] = evalc('MNL(in,old,e2,oo)'); delete(other); copyfile(xlsx,other); before = dir(other); pause(1.1)
+[txt,r2(2)] = evalc('MNL(in,old,e2,oo)'); L = plain(printed(txt)); after = dir(other);
+assert(strcmp(r2(1).OutputFile,other) && strcmp(r2(2).OutputFile,other) && after.datenum > before.datenum && numel(dir(fullfile(outDir,'results','MNL_results_replaced*'))) == 1 && ...
+    strcmp(L{end-1},['Results saved to: ' other]),'xlsOverwrite = 1: %s and %s',r2.OutputFile);
+fprintf('OUTPUT_FIELDS_PASS xlsOverwrite = 1 replaces the file\n');
 
 % an output folder that cannot be created does not stop the estimation
 fid = fopen(fullfile(outDir,'a file'),'w'); fclose(fid);
 e3 = e; e3.OutputDir = fullfile(outDir,'a file','below');
 lastwarn('');
 [txt,r3] = evalc('MNL(in,old,e3,oo)'); L = plain(printed(txt)); [~,id] = lastwarn;
-assert(max(abs(r3.bhat - r.bhat)) < 1e-4,'Estimates differ: %g',max(abs(r3.bhat - r.bhat)));        % the same maximum (the start differs: B_backup)
+assert(max(abs(r3.bhat - r.bhat)) < 1e-4,'Estimates differ: %g',max(abs(r3.bhat - r.bhat)));        % the same maximum
 assert(ischar(r3.OutputFile) && isempty(r3.OutputFile) && strcmp(id,'writeResultsXlsx:ExportFailed'),'OutputFile [%s], last warning %s',r3.OutputFile,id);
 assert(~any(contains(L,'Results saved to:')) && strcmp(L{end},['Screen output saved to: ' r.OutputLog]) && strcmp(r3.OutputLog,r.OutputLog));
 diary off

@@ -420,9 +420,9 @@ for fullCov = 0:1
     assert(isfield(A.diagnostics,'Simulator') && ~isempty(A.diagnostics.Simulator))
 
     % saved table
-    kind = {'no','with'};
-    file = dir(fullfile(E.OutputDir,['MXL (',kind{fullCov+1},' correlations, probability masses)*.xlsx']));
-    sheet = readcell(fullfile(file(end).folder,file(end).name));
+    [~,file] = fileparts(A.OutputFile);
+    assert(startsWith(file,[name,'_spike_results_spike']),'Results file %s',A.OutputFile)
+    sheet = readcell(A.OutputFile);
     title = cellfun(@(x) isequal(x,'Probability masses'),sheet);
     title(:,1) = false; % the note below the table
     [row,column] = find(title,1);

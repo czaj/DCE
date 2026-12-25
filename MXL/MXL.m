@@ -1989,11 +1989,14 @@ end
 Head = cell(1,2);
 if EstimOpt.FullCov == 0
     Head(1,1) = {'MXL (no correlations)'};
+    EstimOpt.OutputModelName = 'MXL_d'; % in the name of the results file, as GMXL_d, LCMXL_d, HMXL_d
 else
     Head(1,1) = {'MXL (with correlations)'};
+    EstimOpt.OutputModelName = 'MXL';
 end
 if NVarSpike > 0
     Head{1,1} = [Head{1,1}(1:end-1),', probability masses)'];
+    EstimOpt.OutputModelName = [EstimOpt.OutputModelName,'_spike'];
 end
 
 if EstimOpt.WTP_space > 0
@@ -2134,6 +2137,7 @@ if useIS
             'quasi-newton, fixed proposal within each round';'analytical mixing-density score'; ...
             'observed final Hessian, model-based SE'};
         Head{1} = 'MXL IS (underlying means and SDs)';
+        EstimOpt.OutputModelName = [EstimOpt.OutputModelName,'_IS'];
         if isfield(EstimOpt,'OutputFilePrefix') && ~isempty(EstimOpt.OutputFilePrefix)
             EstimOpt.OutputFilePrefix = ['IS_' char(EstimOpt.OutputFilePrefix)];
         end

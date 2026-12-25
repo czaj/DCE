@@ -41,10 +41,12 @@ function test_mxl_options(parts)
 %               points gave a wrong optimum or an error of the optimizer.
 % 'expb'        ExpB: the tables show the parameters of the model, not their logarithms.
 % 'backup'      a matrix in the global B_backup, as GWMNL leaves it, is not taken for starting values.
+% 'files'       names of the results files (MXL_d, MXL, _spike, _IS); a second run with another algorithm continues from the first
+%               one and replaces its file, one with more draws keeps it.
 % 'arguments'   the call with three arguments, MXL(INPUT,EstimOpt,OptimOpt).
 % 'zero'        an attribute that is 0 everywhere has no standard errors, the others keep theirs, also with
 %               another parameter held at 0 (none had).
-if nargin < 1, parts = {'hessian','optimizer','trust','weights','scores','derivatives','moments','scale','limit','positive','lognormal','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit','expb','backup','arguments','zero'}; end
+if nargin < 1, parts = {'hessian','optimizer','trust','weights','scores','derivatives','moments','scale','limit','positive','lognormal','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit','expb','backup','files','arguments','zero'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -293,6 +295,31 @@ for full = 0:1
     assert(isequal(a.b0_old,c.b0_old) && isequal(a.bhat,c.bhat) && isequal(d.b0_old,b),'MXL, FullCov %d: starting values with a matrix or a vector in B_backup.',full);
 end
 fprintf('MXL_BACKUP_MATRIX_PASS\n');
+end
+
+function part_files()
+% The second of two stages (another algorithm) replaces the file of the first, a run with more draws starts from its estimates and keeps
+% it; names of the files, and the title in the table.
+global B_backup B_backup_auto %#ok<GVMIS>
+kept = {B_backup,B_backup_auto}; folder = tempname; mkdir(folder); tidy = onCleanup(@() tidyFiles(kept,folder)); %#ok<NASGU>
+B_backup = []; B_backup_auto = []; D = choices(2,60); E = struct('NP',60,'NCT',6,'NAlt',3,'Display',1,'SaveTxtOutput',0,'OutputDir',folder,'ProjectName','files','CheckSeparation',0,'NRep',20,'GPU','cpu'); %#ok<NASGU>
+[~,I,R,E,O] = evalc('DataCleanDCE(D,E)'); O.Display = 'off'; E.Dist = [0 0 1]; [~,R.MNL] = evalc('MNL(I,R,E,O)'); T = O; T.Algorithm = 'trust-region'; T.Hessian = 'user-supplied'; T.MaxIter = 3; %#ok<NASGU>
+file = @(name) fullfile(folder,[name '.xlsx']); [text,first] = evalc('MXL(I,R,E,T)'); R.MXL_d = first;
+assert(strcmp(first.OutputFile,file('MXL_d_results_files')) && ~contains(text,'Backup)') && startsWith(first.R_out{1,1},'MXL (no correlations)'),'MXL, first run: %s, title "%s".',first.OutputFile,first.R_out{1,1});
+[text,second] = evalc('MXL(I,R,E,O)'); R.MXL_d = second;
+assert(isequal(second.b0_old,first.bhat) && second.LL > first.LL && strcmp(second.OutputFile,first.OutputFile) && contains(text,'This run continues from the previous run of the same model') && contains(text,['This run replaces the file of the previous stage: ' file('MXL_d_results_files')]) ...
+    && numel(dir(fullfile(folder,'MXL*.xlsx'))) == 1,'MXL, second run with another algorithm: file %s.',second.OutputFile);
+E.NRep = 40; [text,third] = evalc('MXL(I,R,E,O)');
+assert(isequal(third.b0_old,second.bhat) && strcmp(third.OutputFile,file('MXL_d_results_files(1)')) && contains(text,['The existing file is kept (EstimOpt.xlsOverwrite = 1 replaces it): ' file('MXL_d_results_files')]),'MXL, second run with more draws: file %s.',third.OutputFile);
+O.MaxIter = 2; E.ImportanceSampling = 'fixed'; [~,r] = evalc('MXL(I,R,E,O)'); names = {r.OutputFile,r.IS.OutputFile}; E = rmfield(E,'ImportanceSampling'); E.Spike = [1 0 0]; [~,r] = evalc('MXL(I,R,E,O)'); names{3} = r.OutputFile;
+E.FullCov = 1; [~,r] = evalc('MXL(I,R,E,O)'); names{4} = r.OutputFile; E = rmfield(E,'Spike'); [~,r] = evalc('MXL(I,R,E,O)'); names{5} = r.OutputFile;
+[~,names] = fileparts(names); assert(isequal(names,{'MXL_d_results_files(2)','MXL_d_IS_results_files','MXL_d_spike_results_files','MXL_spike_results_files','MXL_results_files'}) && startsWith(r.R_out{1,1},'MXL (with correlations)'),'Names of the results files: %s.',strjoin(names,', '));
+fprintf('MXL_FILES_PASS %s\n',strjoin(names,', '));
+end
+
+function tidyFiles(kept,folder)
+global B_backup B_backup_auto %#ok<GVMIS>
+B_backup = kept{1}; B_backup_auto = kept{2}; rmdir(folder,'s');
 end
 
 function part_arguments()
