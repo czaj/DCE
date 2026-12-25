@@ -6,7 +6,7 @@ if nargin < 3 || isempty(blockSizes), blockSizes = 128; end
 if nargin < 4 || isempty(phase), phase = 'gpu'; end
 phase = char(phase);
 caseName = char(caseName);
-assert(ismember(caseName,{'CH','pooled'}),'Use CH or pooled saved benchmark inputs.');
+assert(ismember(caseName,{'CH','CH_published','pooled'}),'Use CH, CH_published or pooled saved benchmark inputs.');
 assert(ismember(phase,{'all','cpu_serial','gpu','cpu_parallel','auto'}),'Unknown benchmark phase.');
 assert(all(isfinite(blockSizes)) && all(blockSizes >= 1) &&...
     all(blockSizes == fix(blockSizes)),'Block sizes must be positive integers.');
@@ -204,7 +204,7 @@ assert(errors.LL <= 1e-8 && errors.Value <= 1e-8 &&...
     'GPU likelihood or value-only branch differs from the current CPU control.');
 assert(errors.Gradient <= 1e-6 && errors.WeightedGradient <= 1e-6,...
     'GPU gradient differs from the current CPU control.');
-if strcmp(C.Name,'CH')
+if strcmp(C.Name,'CH_published') || (strcmp(C.Name,'CH') && isequal(C.EstimOpt.HaltonSkip,1)) % the draws of the published estimates, the default of CH until 27.10.2026
     assert(abs(-sum(C.W(:).*f(:))+4793.8164) < 5e-5,...
         'The CH published likelihood check failed.');
 end

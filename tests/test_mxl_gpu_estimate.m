@@ -31,17 +31,20 @@ oldAutoCreate = settings.Pool.AutoCreate;
 settings.Pool.AutoCreate = false;
 restoreSettings = onCleanup(@() setAutoCreate(settings,oldAutoCreate));
 addpath(fullfile(repo,'MXL'),fullfile(repo,'tests'));
-inputFile = fullfile(documents,'_dce_memory','performance','input_CH.mat');
-assert(isfile(inputFile),'The exact saved CH performance input is required.');
+inputFile = fullfile(documents,'_dce_memory','performance','input_CH_published.mat');
+if ~isfile(inputFile), inputFile = fullfile(documents,'_dce_memory','performance','input_CH.mat'); end % one saved before 27.10.2026
+assert(isfile(inputFile),'The exact saved CH performance input is required (case CH_published of mxl_memory_case).');
 saved = load(inputFile,'C');
 C = saved.C;
 E = C.EstimOpt;
 E.GPU = 'cpu';
 b0 = C.b(:);
 W = C.W(:);
-assert(strcmp(C.Name,'CH') && E.NP == 644 && E.NRep == 1000 &&...
+assert(ismember(C.Name,{'CH','CH_published'}) && E.NP == 644 && E.NRep == 1000 &&...
     E.NVarA == 17 && E.FullCov == 1 && E.WTP_space == 1,...
     'This optimizer check is restricted to the published CH specification.');
+assert(isequal(E.HaltonSkip,1),...
+    'The saved input has other draws than the published estimates (since 27.10.2026 the case CH): use CH_published.');
 assert(isequal(b0,C.Published.bhat(:)) &&...
     abs(C.Published.LL+4793.8164) <= 5e-5,...
     'The saved input must start at the published CH estimates.');

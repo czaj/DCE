@@ -15,7 +15,7 @@ settings.Pool.AutoCreate = false;
 restoreSettings = onCleanup(@() setAutoCreate(settings,oldAutoCreate)); %#ok<NASGU>
 addpath(fullfile(repo,'MXL'),fullfile(repo,'HMXL'),fullfile(repo,'LCMXL'));
 if ~exist(outDir,'dir'), mkdir(outDir); end
-if nargin < 4 || isempty(baselineDir), baselineDir = fullfile(outDir,'baseline'); end
+if nargin < 4 || isempty(baselineDir), baselineDir = fullfile(outDir,['baseline_',baselineRef]); end % a folder for each version: files that exist are kept
 baselineDir = char(java.io.File(baselineDir).getCanonicalPath());
 assert(~strcmpi(baselineDir,frozen) &&...
     ~startsWith(lower(baselineDir),[lower(frozen),filesep]),...

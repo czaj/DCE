@@ -1,6 +1,6 @@
 [CmdletBinding(DefaultParameterSetName='Run')]
 param(
-    [Parameter(Mandatory,ParameterSetName='Run')][ValidateSet('CH','pooled')][string]$Case,
+    [Parameter(Mandatory,ParameterSetName='Run')][ValidateSet('CH','CH_published','pooled')][string]$Case,
     [Parameter(Mandatory,ParameterSetName='Run')][Parameter(Mandatory,ParameterSetName='Attach')][string]$OutDir,
     [Parameter(Mandatory,ParameterSetName='Attach')][int]$AttachPid,
     [ValidatePattern('^[A-Za-z]\w*$')][string]$FunctionName = 'LL_mxl',
