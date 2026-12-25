@@ -49,7 +49,8 @@ function Results = GWMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
 % •	HessEstFix = 0; Options:
 % o	1 - use the analytical Hessian (formula of Dekker, 2014),
-% o	any other value - use the Hessian of the optimizer; changed to 1, with a message, with a numerical gradient or L-BFGS
+% o	any other value - use the Hessian of the optimizer; changed to 1, with a message, with a numerical gradient, with L-BFGS, with a user-supplied Hessian and
+%   when a parameter is exactly 0. If a failed line search left the Hessian of another point, it is calculated again for that location
 %
 % Example:
 %    Results.GWMNL = GWMNL(INPUT,Results,EstimOpt,OptimOpt);
@@ -415,6 +416,9 @@ tic
 % OptimOpt.Algorithm = 'trust-region';
 % OptimOpt.Hessian = 'off';
 
+if exist('hessian_at_solution','file') ~= 2
+    addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
+end
 b00 = b0; % the starting values given, before the local models change b0
 if EstimOpt.BStrap == 0
     Results.bhat = zeros(EstimOpt.NVarA, EstimOpt.NP);
@@ -452,7 +456,7 @@ if EstimOpt.BStrap == 0
             if EstimOpt.HessEstFix == 1
                 [bhat, LL, exitf] = fminunc(LLfun, b0(:,FindIndx(1)), OptimOpt);
             else
-                [bhat, LL, exitf, ~, ~, hess] = fminunc(LLfun, b0(:,FindIndx(1)), OptimOpt);
+                [bhat, LL, exitf, ~, g, hess] = fminunc(LLfun, b0(:,FindIndx(1)), OptimOpt);
             end
         else
             if EstimOpt.WTP_space > 0 % not from the previous location: its WTP may be infinite, and the optimizer does not come back from there
@@ -462,7 +466,7 @@ if EstimOpt.BStrap == 0
             if EstimOpt.HessEstFix == 1
                 [bhat, LL, exitf] = fminunc(LLfun, b0, OptimOpt);
             else
-                [bhat, LL, exitf, ~, ~, hess] = fminunc(LLfun, b0, OptimOpt);
+                [bhat, LL, exitf, ~, g, hess] = fminunc(LLfun, b0, OptimOpt);
             end
             b0 = bhat;
         end
@@ -471,6 +475,13 @@ if EstimOpt.BStrap == 0
             % likelihood that started there): NaN.
             cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from %d to 1 (Dekker (2014) formula) for this and the following locations - the Hessian retained from the optimization is not finite, as happens when a parameter has no effect and stays at 0 \n',EstimOpt.HessEstFix)
             EstimOpt.HessEstFix = 1;
+        end
+        if EstimOpt.HessEstFix ~= 1 && isequal(OptimOpt.GradObj,'on') && isequal(OptimOpt.Algorithm,'quasi-newton')
+            [~,gSolution] = LLfun(bhat);
+            if ~hessian_at_solution(struct('hess',hess,'g',g),gSolution,true(EstimOpt.NVarA,1))
+                cprintf(rgb('DarkOrange'), 'WARNING: The last line search failed and the Hessian retained from the optimization is not that of the solution - it is calculated again as central differences of the gradient \n')
+                hess = hessianFromGradient(@(B) gwmnlGradient(LLfun,B),bhat);
+            end
         end
         Results.bhat(:, FindIndx) =bhat(:, ones(LocNo,1));
         [LL,J, probs, D] = LL_gwmnl_bs(INPUT.Y, INPUT.Xa,EstimOpt,bhat);
@@ -639,6 +650,11 @@ Results.tocnote = tocnote;
 
 % save(EstimOpt.fnameout, 'Results')
 
+end
+
+function g = gwmnlGradient(LLfun,b)
+% Gradient of the weighted negative log-likelihood of a local model.
+[~,g] = LLfun(b);
 end
 
 function label = optimHessianApproximation(OptimOpt)

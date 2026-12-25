@@ -32,7 +32,8 @@ function Results = MDCEV(INPUT,Results_old,EstimOpt,OptimOpt)
 %    gradient
 % •	HessEstFix = 0; Options: 
 % o	0 - use the Hessian of the optimizer (with fminunc finite differences at the solution). It is changed, with a message, to 3 with
-%   NumGrad = 1 and to 5 with L-BFGS. With trust-region and a user-supplied Hessian it is the BHHH matrix,
+%   NumGrad = 1 and to 5 (3 without an analytical gradient) with L-BFGS, after a stop by OutputFcn, when a free parameter is exactly 0 and when a failed
+%   line search left the Hessian of another point. With trust-region and a user-supplied Hessian it is the BHHH matrix,
 % o	1 - use jacobian-based (BHHH) Hessian, 
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian, 
@@ -451,6 +452,13 @@ if EstimOpt.HessEstFix == 0 && (isempty(Results.hess) || any(~isfinite(Results.h
     % likelihood that started there): NaN. No Hessian at all if an output function of the user stopped the optimizer.
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization is missing or not finite, as happens when a parameter has no effect and stays at 0 \n',EstimOpt.HessEstFix)
+end
+if EstimOpt.HessEstFix == 0 && isequal(OptimOpt.GradObj,'on') && isequal(OptimOpt.Algorithm,'quasi-newton')
+    [~,g] = LLfun(Results.bhat);
+    if ~hessian_at_solution(Results,g,EstimOpt.BActive == 1)
+        EstimOpt.HessEstFix = 5;
+        cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to 5 - the last line search failed and the Hessian retained from the optimization is not that of the solution \n')
+    end
 end
 
 if EstimOpt.HessEstFix == 1

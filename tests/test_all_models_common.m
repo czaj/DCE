@@ -16,6 +16,11 @@ function test_all_models_common(parts,models,complete)
 %             to 5, or 3 without an analytical gradient, with a message (HLC repeats the differences
 %             of fminunc instead when the search was stopped). The estimates stay as they are, and
 %             the standard errors are those of second differences of the log-likelihood.
+% 'linesearch' After a failed last line search (exit flag 5) fminunc can return the gradient of another trial point,
+%             and a Hessian made with it (MXL/hessian_at_solution.m). A function in front of fminunc on the path does
+%             so here in every model: the standard errors must still be those of HessEstFix = 5, with a message that
+%             the option is changed (GWMNL calculates the Hessian of the location again). Not HLC, where fminunc
+%             differences the likelihood itself.
 % 'noeffect'  Parameters without effect on the likelihood (an attribute that is always 0) have no
 %             standard error and leave those of the other parameters alone, with every HessEstFix:
 %             also when they are exactly 0, where fminunc returns NaN, and when another parameter is
@@ -32,7 +37,7 @@ function test_all_models_common(parts,models,complete)
 % log-likelihood along C*v is v'*C*v if C is the inverse of the Hessian; checked for two v, with the
 % log-likelihood that the model returns at the point.
 known = {'MNL','MXL','GMXL','LML','GWMNL','LC','LCMXL','HLC','HMNL','HMXL','MIMIC','MDCEV','MMDCEV'};
-if nargin < 1 || isempty(parts), parts = {'retained','noeffect','held','stream','start','calls'}; end
+if nargin < 1 || isempty(parts), parts = {'retained','linesearch','noeffect','held','stream','start','calls'}; end
 if nargin < 2 || isempty(models), models = known; end
 if nargin < 3, complete = false; end
 slow = {'MXL','GMXL','LCMXL','HLC','HMNL','HMXL','MIMIC','MMDCEV'};
@@ -101,6 +106,32 @@ for i = 1:2
     c = h*C*v/sqrt(v'*C*v); curvature(i) = (minusLL(S,r.bhat+c)+minusLL(S,r.bhat-c)-2*f0)/h^2;
 end
 if max(abs(curvature-1)) > .02, problems{end+1} = sprintf('%s: second differences along the covariance matrix [%s], 1 expected',label,num2str(curvature,4)); end
+end
+
+%% HessEstFix = 0 after a failed line search
+function problems = part_linesearch(S)
+problems = {}; if ~S.analytical, return, end % HLC
+local = strcmp(S.name,'GWMNL'); r = estimate(S,S.b,{'HessEstFix',1+4*~local},{}); problems = check(problems,'reference',S,r,1:S.n); if ~isempty(problems), return, end
+cases = {'',{}}; if any(strcmp(S.name,{'HMNL','HMXL','MIMIC'})), cases = [cases; {', HybridOptimize = 1',{'HybridOptimize',1}; ', HybridStartHessian',{'HybridOptimize',1,'HybridStartHessian',r.hess}}]; end
+folder = frontOfFminunc(); remove = onCleanup(@() frontOfFminunc(folder)); %#ok<NASGU>
+for c = cases'
+    [q,text] = estimate(S,S.b,[{'HessEstFix',0},c{2}],{}); problems = compare(problems,S.name,['gradient of another point' c{1}],q,text,r,5*~local,1:S.n);
+end
+end
+
+function folder = frontOfFminunc(folder)
+% Put a function fminunc in front of the one of MATLAB on the path; with its folder as the argument: take it away.
+if nargin > 0, rmpath(folder); rmdir(folder,'s'); rmappdata(groot,'DCE_test_fminunc'); return, end
+setappdata(groot,'DCE_test_fminunc',@fminunc) % the handle keeps the function of MATLAB
+folder = tempname; mkdir(folder); file = fopen(fullfile(folder,'fminunc.m'),'w');
+fprintf(file,'%s\n','function [x,f,e,o,g,H] = fminunc(fun,x0,options)', ...
+    'matlabs = getappdata(groot,''DCE_test_fminunc'');', ...
+    'if nargout < 6, [x,f,e,o,g] = matlabs(fun,x0,options); return, end', ...
+    '[x,f,e,o,g,H] = matlabs(fun,x0,options);', ...
+    '[~,other] = fun(x+1e-8*max(abs(x),1)); d = g(:)-other(:); w = 1./(sqrt(eps)*sign(x+eps).*max(abs(x),1)); % its steps', ...
+    'H = H+(d*w''+w*d'')/2; g = other(:); e = 5; % column j: (gradient at the step - other)/step, made symmetric', ...
+    'end');
+fclose(file); addpath(folder);
 end
 
 %% Parameters without effect on the likelihood

@@ -47,7 +47,7 @@ function Results = MNL(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
 % •	HessEstFix = 0; Options:
 % o	0 - use the Hessian of the optimizer (with fminunc finite differences at the solution). It is changed to 5, or to 3 with a numerical gradient, with a message,
-%   where the optimizer keeps none that gives valid standard errors: numerical gradient, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0.
+%   where the optimizer keeps none that gives valid standard errors: numerical gradient, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0, a Hessian of another point after a failed line search.
 %   With trust-region and a user-supplied Hessian it is the BHHH matrix: use 5 or 3 for the observed Hessian,
 % o	1 - use jacobian-based (BHHH) Hessian,
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,

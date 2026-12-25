@@ -66,7 +66,7 @@ function Results = HMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
 % •	HessEstFix = 0; Options:
 % o	0 - use the Hessian of the optimizer (with fminunc finite differences at the solution). It is changed to 5, or to 3 without an analytical gradient, with a message,
-%   where the optimizer keeps none that gives valid standard errors: numerical gradient, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0.
+%   where the optimizer keeps none that gives valid standard errors: numerical gradient, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0, a Hessian of another point after a failed line search.
 %   With trust-region and a user-supplied Hessian it is the BHHH matrix: use 5 or 3 for the observed Hessian,
 % o	1 - use jacobian-based (BHHH) Hessian,
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
@@ -1302,6 +1302,13 @@ if EstimOpt.HessEstFix == 0 && (isempty(Results.hess) || any(~isfinite(Results.h
     % is the same for all respondents: NaN. No Hessian at all if an output function of the user stopped the optimizer.
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization is missing or not finite, as happens when a parameter has no effect and stays at 0 \n',EstimOpt.HessEstFix)
+end
+if EstimOpt.HessEstFix == 0 && isequal(OptimOpt.GradObj,'on') && isequal(OptimOpt.Algorithm,'quasi-newton')
+    [~,g] = LLfun(Results.bhat);
+    if ~hessian_at_solution(Results,g,EstimOpt.BActive == 1)
+        EstimOpt.HessEstFix = 5;
+        cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to 5 - the last line search failed and the Hessian retained from the optimization is not that of the solution \n')
+    end
 end
 if EstimOpt.HessEstFix == 1
     f = LL_hmnl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced, EstimOpt,Results.bhat);

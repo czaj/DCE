@@ -50,6 +50,10 @@ end
 output.hybridActiveParameters = q;
 output.hybridPreconditioned = nargin >= 5 && ~isempty(startHessian);
 output.hybridCoordinateFirstOrderOpt = output.firstorderopt;
+if output.hybridPreconditioned && ~isempty(H) && options.SpecifyObjectiveGradient && strcmp(options.Algorithm,'quasi-newton')
+    [~,gs] = objective(z); % compared in the coordinates in which fminunc took the differences
+    output.hybridHessianAtSolution = hessian_at_solution(struct('hess',Hz,'g',gz),gs,true(q,1));
+end
 output.firstorderopt = max(abs(g(active)));
 
     function x = expand(z)
