@@ -313,6 +313,9 @@ end
 
 %% Starting values
 
+if exist('mxl_lognormal_start','file') ~= 2
+    addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
+end
 if ~isfield(EstimOpt,'Gamma0')
     if  EstimOpt.FullCov == 0 && (~isfield(Results_old,'GMXL_d') || ~isfield(Results_old.GMXL_d,'b0'))
         EstimOpt.Gamma0 = 0;
@@ -361,13 +364,8 @@ if EstimOpt.FullCov == 0
             else
                 b0 = [Results_old.MNL.bhat(1:EstimOpt.NVarA);max(1,sqrt(abs(Results_old.MNL.bhat(1:EstimOpt.NVarA))));0.1*ones(EstimOpt.NVarM.*EstimOpt.NVarA,1);Results_old.MNL.bhat(EstimOpt.NVarA+1:end);zeros(EstimOpt.NVarT,1);sqrt(EstimOpt.tau0)];
             end
-            if sum(EstimOpt.Dist == 1) > 0
-                if any(b0(EstimOpt.Dist == 1) < 0)
-                    cprintf(rgb('DarkOrange'),'WARNING: MNL estimates of log-normally distributed parameters negative - using arbitrary starting values (this may not solve the problem - sign of the attribute may need to be reversed) \n')
-                    b0(b0(1:size(EstimOpt.Dist,2)) < 0 & EstimOpt.Dist' == 1) = 1.01;
-                end
-                b0(EstimOpt.Dist == 1) = log(b0(EstimOpt.Dist == 1));
-            end
+            b0(EstimOpt.NVarA+find(EstimOpt.Dist == 1)) = 1; % the standard deviation of a logarithm has no units: not the size of the MNL coefficient
+            b0 = mxl_lognormal_start(b0,EstimOpt.NVarA,EstimOpt,INPUT);
         else
             error('No starting values available - run MNL or MXL_d first')
         end
@@ -441,13 +439,7 @@ elseif EstimOpt.FullCov == 1
             else
                 b0 = [Results_old.MNL.bhat(1:EstimOpt.NVarA);0.1*ones(EstimOpt.NVarA*(EstimOpt.NVarM)+sum(1:EstimOpt.NVarA),1);Results_old.MNL.bhat(EstimOpt.NVarA+1:end);0.1*ones(EstimOpt.NVarT,1);sqrt(EstimOpt.tau0)];
             end
-            if sum(EstimOpt.Dist == 1) > 0
-                if any(b0(EstimOpt.Dist == 1) < 0)
-                    cprintf(rgb('DarkOrange'),'WARNING: MNL estimates of log-normally distributed parameters negative - using arbitrary starting values (this may not solve the problem - sign of the attribute may need to be reversed) \n')
-                    b0(b0(1:size(EstimOpt.Dist,2)) < 0 & EstimOpt.Dist' == 1) = 1.01;
-                end
-                b0(EstimOpt.Dist == 1) = log(b0(EstimOpt.Dist == 1));
-            end
+            b0 = mxl_lognormal_start(b0,sum(1:EstimOpt.NVarA),EstimOpt,INPUT);
             if (EstimOpt.Gamma0 ~= 0 && EstimOpt.Gamma0 ~= 1)
                 b0 = [b0;log(EstimOpt.Gamma0./(1-EstimOpt.Gamma0))];
             end
@@ -795,13 +787,6 @@ if any(INPUT.MissingInd == 1) % In case of some missing data
     R2 = mean(exp(-Results.LLdetailed./idx),1);
 else
     R2 = mean(exp(-Results.LLdetailed/EstimOpt.NCT),1);
-if EstimOpt.HessEstFix == 0 && isequal(OptimOpt.GradObj,'on') && isequal(OptimOpt.Algorithm,'quasi-newton')
-    [~,g] = LLfun(Results.bhat);
-    if ~hessian_at_solution(Results,g,EstimOpt.BActive == 1)
-        EstimOpt.HessEstFix = 5;
-        cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to 5 - the last line search failed and the Hessian retained from the optimization is not that of the solution \n')
-    end
-end
 end
 
 if EstimOpt.HessEstFix == 0 && (isempty(Results.hess) || any(~isfinite(Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1)),'all'))
@@ -809,6 +794,13 @@ if EstimOpt.HessEstFix == 0 && (isempty(Results.hess) || any(~isfinite(Results.h
     % likelihood that started there): NaN. No Hessian at all if an output function of the user stopped the optimizer.
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0 && isequal(OptimOpt.GradObj,'on'));
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization is missing or not finite, as happens when a parameter has no effect and stays at 0 \n',EstimOpt.HessEstFix)
+end
+if EstimOpt.HessEstFix == 0 && isequal(OptimOpt.GradObj,'on') && isequal(OptimOpt.Algorithm,'quasi-newton')
+    [~,g] = LLfun(Results.bhat);
+    if ~hessian_at_solution(Results,g,EstimOpt.BActive == 1)
+        EstimOpt.HessEstFix = 5;
+        cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to 5 - the last line search failed and the Hessian retained from the optimization is not that of the solution \n')
+    end
 end
 
 if EstimOpt.HessEstFix == 1

@@ -19,6 +19,9 @@ function test_gmxl_options(parts)
 %          the estimation stopped in the optimizer; a log-normal coefficient with a
 %          negative MNL estimate gave complex starting values. Starting values of
 %          the wrong length are an error with an identifier.
+% 'lognormal' Starting values from MNL of a lognormal coefficient that is large there (a cost in thousands): the
+%          standard deviation of its logarithm starts at 1 and the effects of Xm are divided by it, as in
+%          MXL (mxl_lognormal_start). Before, GMXL stopped with an error, or far below the maximum.
 % 'weibull' Weibull coefficients (Dist = 5): a constant coefficient next to them was
 %          zero, Draws = 1 and 2 gave complex numbers, and together with log-normal
 %          or spike coefficients they were treated as normal without a message.
@@ -43,7 +46,7 @@ function test_gmxl_options(parts)
 %          differences of the gradient (trust-region algorithm, OptimOpt.Hessian 'off').
 % Part 'scale' also checks that the respondents do not share the draws of the scale
 % term (Draws = 5 with the layout 'respondent' removed the scale heterogeneity).
-if nargin < 1, parts = {'scale','constant','onetask','xs','start','weibull','lengths','count','uneven','respondent','inputs','hessian','held'}; end
+if nargin < 1, parts = {'scale','constant','onetask','xs','start','lognormal','weibull','lengths','count','uneven','respondent','inputs','hessian','held'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -144,6 +147,22 @@ for full = 0:1
     assert(R.MNL.bhat(3) < 0 && isreal(r.b0) && isreal(r.bhat) && contains(text,'log-normally distributed parameters negative'),'GMXL, FullCov %d: log-normal coefficient with a negative MNL estimate.',full);
 end
 fprintf('GMXL_START_PASS log-normal coefficient with a negative MNL estimate (%.3f): real starting values and a warning\n',R.MNL.bhat(3));
+end
+
+%% Starting values of a large lognormal coefficient
+function part_lognormal()
+[D,Q,E,O] = choices(struct('NM',1)); E.Dist = [0 0 1]; LL = zeros(1,2);
+for j = 1:2
+    I = D; I.Xa(:,3) = D.Xa(:,3)/1000^(j-1); R = rmfield(Q,'MNL'); [~,R.MNL] = evalc('MNL(I,R,E,O)'); b = R.MNL.bhat; x = I.Xm; % j = 2: the coefficient of the cost is 1000 times as large
+    v = b(3)+b(6)*mean(x); big = v > 1 && abs(b(6))*std(x) > 1; want = [log(b(3));b(6)]; if big, want = [log(v)-b(6)/v*mean(x);b(6)/v]; end
+    for full = 0:1
+        E.FullCov = full; r = estimate([],I,R,E,O,0); a = r.b0; e = 3+3+3*full+3;
+        assert(big == (j == 2) && max(abs(a([3 e])-want)) < 1e-10 && (full || a(6) == 1),'GMXL, lognormal cost with an MNL coefficient of %.3g, FullCov %d: starting values %s.',v,full,mat2str(a',3));
+    end
+    E.FullCov = 0; r = estimate([],I,R,E,O); LL(j) = r.LL;
+end
+assert(abs(diff(LL)) < .5,'GMXL with a lognormal cost: LL %.4f, with the cost in thousands %.4f.',LL);
+fprintf('GMXL_LOGNORMAL_START_PASS LL %.4f, with the cost in thousands %.4f\n',LL);
 end
 
 %% Weibull coefficients
