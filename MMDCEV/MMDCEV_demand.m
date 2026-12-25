@@ -64,6 +64,7 @@ bProfile = b(l+1:l+NVarP*(1+NVarU));
 scale = exp(b(l+NVarP*(1+NVarU)+1));
 [alphas,gammas] = profileValues(bProfile,Xu,EstimOpt,N);
 
+callerStream = RandStream.getGlobalStream; putBack = onCleanup(@() RandStream.setGlobalStream(callerStream)); %#ok<NASGU> % SobolLayout = 'global' seeds the global stream: the caller's one is put back when the function ends
 demandOpt=EstimOpt;demandOpt.Draws=6;demandOpt.NP=N;demandOpt.NRep=EstimOpt.NSim;
 demandOpt=dceSimulationDefaults(demandOpt);
 % Independent taste and utility-error randomizations, stable across demand blocks.

@@ -44,6 +44,7 @@ if NVarM > 0
     betasZ = betasZ+sum(reshape(Xa,[NAlt,N,NVarA]).*reshape(shift,[1,N,NVarA]),3);
 end
 
+callerStream = RandStream.getGlobalStream; putBack = onCleanup(@() RandStream.setGlobalStream(callerStream)); %#ok<NASGU> % SobolLayout = 'global' seeds the global stream: the caller's one is put back when the function ends
 demandOpt=EstimOpt;demandOpt.Draws=6;demandOpt.NP=N;demandOpt.NRep=EstimOpt.NSim;
 demandOpt=dceSimulationDefaults(demandOpt);
 % Independent taste and utility-error randomizations, stable across demand blocks.

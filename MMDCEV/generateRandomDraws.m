@@ -1,6 +1,7 @@
 function err_mtx = generateRandomDraws(EstimOpt)
 % Function generates pseudo-random draws from standard normal distribution
 
+callerStream = RandStream.getGlobalStream; putBack = onCleanup(@() RandStream.setGlobalStream(callerStream)); %#ok<NASGU> % the draws are seeded with Seed1: the caller's random stream is put back when the function ends
 if isfield(EstimOpt,'Seed1') == 1
    rng(EstimOpt.Seed1);
 end
