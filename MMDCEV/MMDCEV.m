@@ -399,22 +399,6 @@ else
     end
 end
 
-
-if sum(EstimOpt.BActive == 0) > 0 % parameters are held by zeros in the gradient and in the BHHH matrix supplied to fminunc
-    if ~isequal(OptimOpt.GradObj,'on')
-        if EstimOpt.Display ~= 0
-            cprintf(rgb('DarkOrange'), 'WARNING: Setting user-supplied gradient on - otherwise parameters'' constraints (EstimOpt.BActive) will be ignored \n')
-        end
-        OptimOpt.GradObj = 'on';
-    end
-    if isequal(OptimOpt.Algorithm,'trust-region') && ~isequal(OptimOpt.Hessian,'user-supplied')
-        if EstimOpt.Display ~= 0
-            cprintf(rgb('DarkOrange'), 'WARNING: Setting user-supplied (BHHH) Hessian on - otherwise fminunc builds a finite-difference Hessian and parameters'' constraints (EstimOpt.BActive) will be ignored \n')
-        end
-        OptimOpt.Hessian = 'user-supplied';
-    end
-end
-
 if isfield(EstimOpt,'HessEstFix') == 0 
     EstimOpt.HessEstFix = 0;
 end 
@@ -527,6 +511,10 @@ end
 % =========================================================================
 
 LLfun = @(B) LL_mmdcev_MATlike(INPUT, EstimOpt,OptimOpt,B);
+held = EstimOpt.BActive(:) == 0;
+if any(held) % the function given to the optimizer does not depend on the held parameters: no setting of the optimizer can move them, none has to be changed
+    LLfun = @(B) LL_mmdcev_MATlike(INPUT, EstimOpt,OptimOpt,B.*~held+b0.*held);
+end
 
 if EstimOpt.ConstVarActive == 0
     if EstimOpt.HessEstFix == 0

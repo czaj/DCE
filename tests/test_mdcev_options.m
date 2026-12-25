@@ -9,6 +9,10 @@ function test_mdcev_options(parts,outDir)
 %               setting: it moved with OptimOpt.GradObj = 'off' and with trust-region without a
 %               user-supplied Hessian, and was still reported as held. An empty BActive means
 %               no constraint; a BActive of wrong length is an error (MDCEV:BActive, MMDCEV:BActive).
+% 'held'        holding a parameter changes nothing else: the optimizer settings stay as given, so
+%               with HessEstFix = 0 the standard errors come from the observed Hessian also with
+%               trust-region and its built-in Hessian (they were BHHH standard errors), in MMDCEV
+%               also when only the standard deviation of a fixed coefficient is held.
 % 'start'       default starting values of MDCEV with covariates of the profile (INPUT.Xu):
 %               0.5 for the constant and 0 for the covariates of every profile parameter;
 %               of MMDCEV_d for a lognormal coefficient: the logarithm of the MDCEV estimate
@@ -23,7 +27,7 @@ function test_mdcev_options(parts,outDir)
 % 'nocurvature' a good that nobody consumes: its gamma has no effect on the likelihood and gets no
 %               standard error; with HessEstFix = 3 the other parameters keep theirs (all were NaN,
 %               because differences of the likelihood leave rounding noise off the diagonal).
-if nargin < 1 || isempty(parts), parts = {'constraints','bactive','start','fixed','messages','labels','nocurvature'}; end
+if nargin < 1 || isempty(parts), parts = {'constraints','bactive','held','start','fixed','messages','labels','nocurvature'}; end
 if nargin < 2 || isempty(outDir), outDir = tempdir; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
@@ -69,6 +73,29 @@ for m = {'MDCEV','MMDCEV'}
     try, estimate(m{1},I,R,E,O); catch ex, id = ex.identifier; end
     assert(strcmp(id,[m{1} ':BActive']),'%s, BActive one element short: error "%s".',m{1},id);
     fprintf('%s_BACTIVE_PASS\n',m{1});
+end
+end
+
+%% Held parameters leave the optimizer and the kind of standard errors alone
+function part_held()
+settings = {{'Algorithm','trust-region','GradObj','on','Hessian','off'},{'Algorithm','quasi-newton','GradObj','off','Hessian','off'}};
+for m = {'MDCEV','MMDCEV'}
+    if strcmp(m{1},'MDCEV')
+        [I,E,b] = simulated(300,1,[0;0],1); E.BActive = [1 1 1 1 1 0];      % the scale
+    else
+        [I,E,b] = simulated(80,4,[.6;0],1); b = [b(1:2);.6;0;b(3:end)]; E.NRep = 32; E.Draws = 6; E.FullCov = 0; E.Dist = [0 -1]; % no BActive
+    end
+    R = struct(m{1},struct('b0',b)); R.([m{1} '_d']) = R.(m{1});
+    E.HessEstFix = 5; r = estimate(m{1},I,R,E,optimset('Algorithm','quasi-newton','GradObj','on','Hessian','off','MaxIter',500,'Display','off','TolFun',1e-9,'TolX',1e-9));
+    free = isfinite(r.std); assert(sum(~free) == 1 && r.exitf > 0,'%s: one parameter is held, the others have standard errors.',m{1});
+    for s = settings
+        O = optimset(s{1}{:},'MaxIter',500,'Display','off','FinDiffType','central','TolFun',1e-9,'TolX',1e-9);
+        E.HessEstFix = 0; q = estimate(m{1},I,R,E,O);
+        assert(isequal({q.OptimOpt.Algorithm,q.OptimOpt.GradObj,q.OptimOpt.Hessian},{O.Algorithm,O.GradObj,O.Hessian}),'%s, %s: the settings of the optimizer were changed.',m{1},strjoin(s{1},' '));
+        assert(isequal(isfinite(q.std),free) && max(abs(q.std(free)./r.std(free)-1)) < 1e-2,'%s, %s, HessEstFix = 0: standard errors [%s], from the observed Hessian [%s].',m{1},strjoin(s{1},' '),num2str(q.std'),num2str(r.std'));
+        assert(abs(q.LL-r.LL) < 1e-5,'%s, %s: LL %.6f, %.6f with quasi-newton.',m{1},strjoin(s{1},' '),q.LL,r.LL);
+    end
+    fprintf('%s_HELD_PASS\n',m{1});
 end
 end
 
@@ -160,20 +187,9 @@ end
 
 %% A parameter without effect on the likelihood
 function part_nocurvature()
-rng(7,'twister'); A = 3; N = 400; beta = [.6;1]; gamma = [.6;1.5;2.5]; sigma = .7;
-Xa = zeros(A,N,2); Xa(1,:,1) = 1; Xa(:,:,2) = rand(A,N); E = 4+exp(1+.5*randn(1,N));
-price = exp(.5*randn(A,N)); price(3,:) = 1e7*price(3,:);            % good 3 is too expensive for anybody
-Y = zeros(A,N);
-for t = 1:N                                                         % exact demand of the gamma profile
-    mu = exp(reshape(Xa(:,t,:),A,2)*beta-sigma*log(-log(rand(A,1))))./price(:,t); [~,order] = sort(mu,'descend');
-    for M = 1:A
-        i = order(1:M); lambda = sum(gamma(i).*price(i,t).*mu(i))/(E(t)+sum(price(i,t).*gamma(i)));
-        if M == A || mu(order(M+1)) <= lambda, Y(i,t) = max(gamma(i).*(mu(i)/lambda-1),0); break, end
-    end
-end
+[I,E] = simulated(400,1,[0;0],1e7);                                  % good 3 is too expensive for anybody
+Y = reshape(I.Y,3,[]);
 assert(all(Y(3,:) == 0) && all(sum(Y > 0,1) > 0),'The fixture must leave good 3 unconsumed.');
-I = struct('Y',Y(:),'Xa',reshape(Xa,A*N,2),'priceMat',price(:));
-E = struct('NP',N,'NCT',1,'NAlt',A,'Profile',2,'Display',0,'GPU','cpu');
 O = optimset('Algorithm','quasi-newton','GradObj','on','MaxIter',500,'Display','off','TolFun',1e-8,'TolX',1e-8);
 se = zeros(6,2); fix = [5 3];
 for k = 1:2
@@ -199,6 +215,25 @@ end
 I.Xu = repelem(I.Xu(:,2:end),E.NAlt,1);
 E.Display = 0; E.ConstVarActive = 0; E.HessEstFix = 1; E.Draws = 1; E.Seed1 = 123; E.Seed2 = 456;
 R = struct(model,struct('b0',b)); R.([model '_d']) = R.(model);
+end
+
+function [I,E,b] = simulated(NP,T,sd,dear)
+% Three goods, a dummy of good 1 and one attribute, exact demand of the gamma profile; sd: standard
+% deviations of the coefficients over respondents; dear: factor of the price of good 3.
+rng(7,'twister'); A = 3; N = NP*T; beta = [.6;1]; gamma = [.6;1.5;2.5]; sigma = .7;
+Xa = zeros(A,N,2); Xa(1,:,1) = 1; Xa(:,:,2) = rand(A,N); E = 4+exp(1+.5*randn(1,N));
+price = exp(.5*randn(A,N)); price(3,:) = dear*price(3,:);
+bn = repmat(beta,1,N); if any(sd), bn = repelem(beta+sd.*randn(2,NP),1,T); end
+Y = zeros(A,N);
+for t = 1:N
+    mu = exp(reshape(Xa(:,t,:),A,2)*bn(:,t)-sigma*log(-log(rand(A,1))))./price(:,t); [~,order] = sort(mu,'descend');
+    for M = 1:A
+        i = order(1:M); lambda = sum(gamma(i).*price(i,t).*mu(i))/(E(t)+sum(price(i,t).*gamma(i)));
+        if M == A || mu(order(M+1)) <= lambda, Y(i,t) = max(gamma(i).*(mu(i)/lambda-1),0); break, end
+    end
+end
+I = struct('Y',Y(:),'Xa',reshape(Xa,A*N,2),'priceMat',price(:));
+E = struct('NP',NP,'NCT',T,'NAlt',A,'Profile',2,'Display',0,'GPU','cpu'); b = [beta;log(gamma);log(sigma)];
 end
 
 function [r,text] = estimate(model,I,R,E,O) %#ok<INUSD>
