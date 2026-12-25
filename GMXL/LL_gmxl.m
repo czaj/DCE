@@ -61,10 +61,15 @@ else
 end
 b0n = b0a + b0m*XXm;
 b0n = reshape(b0n((1:size(b0n,1))'*ones(1,NRep),(1:size(b0n,2))'),[NVarA,NRep*NP]);
+% The scale sigma has a mean of 1 over the respondents, for each draw number. In a Halton sequence (Draws 3 and 4) the
+% respondents take consecutive blocks, and when NRep is divisible by the prime number of this dimension, their draws with the
+% same number are nearly equal: the mean would divide the heterogeneity of the scale out. With these draws it is the mean over
+% all respondents and draws, as in HMNL, HMXL, HLC and MIMIC.
+pooled = isfield(EstimOpt,'Draws') && any(EstimOpt.Draws == [3 4]);
 if size(XXt,2) == 0
     if DistS == 1
         errx = reshape(err(end,:),[NRep,NP])'; % NP x NRep
-        sigma_bar = -log(mean(exp(tau*errx),1)); %1 x NRep
+        sigma_bar = -log(scale_mean(exp(tau*errx),pooled)); %1 x NRep, or 1 x 1
         sigma = exp(sigma_bar+tau*errx); % NP x NRep
     elseif DistS == 5
         shape_n = 1./tau;
@@ -76,7 +81,7 @@ else
     if DistS == 1
         cov_tau = exp(XXt*b0t);  % NP x 1
         errx = reshape(err(end,:),[NRep,NP])';
-        sigma_bar = -log(mean(exp(tau*cov_tau.*errx),1)); % 1 x NRep
+        sigma_bar = -log(scale_mean(exp(tau*cov_tau.*errx),pooled)); % 1 x NRep, or 1 x 1
         sigma = exp(sigma_bar+tau*cov_tau.*errx);
     elseif DistS == 5
         shape_n = 1./(tau*exp(XXt*b0t));  % NP x 1
@@ -232,16 +237,19 @@ else
     b0n = reshape(b0n,[NVarA,NRep,NP]);
     sigma = reshape(sigma,[1,NRep,NP]);
     if NVarT == 0
-        mSig = -mean(exp(tau*errx).*(tau*errx),1)./mean(exp(tau*errx),1); %1 x NRep
+        mSig = -scale_mean(exp(tau*errx).*(tau*errx),pooled)./scale_mean(exp(tau*errx),pooled); %1 x NRep, or 1 x 1
         cov_tau = zeros(NP,NRep,0);
         mSigCov = zeros(NVarT,NRep,0);
     else
-        mSig = -mean(exp(tau*errx.*cov_tau).*(tau*errx.*cov_tau),1)./mean(exp(tau*errx.*cov_tau),1); %1 x NRep
+        mSig = -scale_mean(exp(tau*errx.*cov_tau).*(tau*errx.*cov_tau),pooled)./scale_mean(exp(tau*errx.*cov_tau),pooled); %1 x NRep, or 1 x 1
         mSigTmp = reshape(exp(tau*errx.*cov_tau).*(tau*errx.*cov_tau),[1,NP,NRep]);
         mSigTmp = mSigTmp.*XXt'; % NVarT x NP x NRep
         mSigCov = -reshape(mean(mSigTmp,2),[NVarT,NRep]);
-        mSigTmp = mean(exp(tau*errx.*cov_tau),1);
-        mSigCov = mSigCov./mSigTmp; % NVarT x NRep
+        if pooled
+            mSigCov = mean(mSigCov,2);
+        end
+        mSigTmp = scale_mean(exp(tau*errx.*cov_tau),pooled);
+        mSigCov = mSigCov./mSigTmp; % NVarT x NRep, or NVarT x 1
     end
     if any(isnan(XXa(:))) == 0  % faster version for complete dataset
         YYy = (YY == 1);
@@ -466,6 +474,14 @@ uneven = any(NAltCT > 0 & NAltCT ~= max(NAltCT,[],1),1);
 absent = repelem(NAltCT > 0 & uneven,NAlt,1) & ~rows;
 rows = rows | absent;
 NAltMiss(uneven) = NAlt;
+end
+
+function m = scale_mean(x,pooled)
+% Mean over the respondents (rows) for each draw number, or over the respondents and the draws.
+m = mean(x,1);
+if pooled
+    m = mean(m,2);
+end
 end
 
 function [base,scaleDraw] = keep_base(b_mtx,sigma,Dist)

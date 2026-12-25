@@ -26,6 +26,7 @@ differ. "Points" are log-likelihood points between the solution that was reporte
 | Model | Affected results | Since | Effect |
 |---|---|---|---|
 | **GMXL** | every model with quasi-random draws: `Draws` 3 to 7, **the default 6 included** | 6 March 2017 | the scale term was log-uniform instead of log-normal: `tau` 3 to 5 times too large and not convertible, coefficients up to 25% too small; WTP off by up to 5% with normal coefficients, by up to 17% (simulated) and 36% (demo data) with a lognormal cost |
+| GMXL | Halton draws, `Draws` 3 and 4, above all when `NRep` is divisible by the prime number that belongs to the scale term: 5 for two attributes, 7 for three, 11 for four, 13 for five, ... Such results are also in the line above | first version | the scale was divided by its mean over the respondents separately for each draw number, but in a Halton sequence the draws of the respondents with the same number are then nearly equal, so that the heterogeneity was divided out and `tau` grew without need: 70.2 instead of 0.8 with two attributes and `NRep = 1000`; 0.78 with 1001. Sobol draws, the default, are not affected |
 | GMXL | `Draws = 5` | 27 October 2026 | the same draws for all respondents: no scale heterogeneity, `tau` stays at its starting value |
 | GMXL | choice tasks of a respondent with different numbers of available alternatives | February 2016 | alternatives of different tasks were mixed (LL -144.75 instead of -136.83 at the same parameters), or the model stopped |
 | GMXL | `Dist = -1` with `Draws` 1 or 2, or with `FullCov = 1` unless started from an MXL with the same `Dist` | first version | the "constant" stayed random |
@@ -590,6 +591,8 @@ model ended with an error, in most cases after the estimation, and returned noth
   *added* to a coefficient is scaled; in `exp(b)*exp(eta)` it is a factor, scaled or not it gives the same, so that gamma applies
   to the normal and spike coefficients only. An estimated gamma without such a coefficient is an error (`GMXL:Gamma0`). The
   gradient of these models is now analytical. Type II and models without lognormal coefficients give identical results.
+- With Halton draws (`Draws` 3 and 4) the scale has its mean of 1 over all respondents and draws together, as in HMNL, HMXL, HLC and MIMIC, and
+  not over the respondents for each draw number (table A). The other types of draws give identical results.
 - `Draws = 5` uses the Sobol layout `'global'`, because respondents have to differ in their draws.
 - Starting values of a lognormal coefficient from MNL as in MXL: the standard deviation of its logarithm starts at 1, large effects of `Xm`
   are divided by the coefficient. With `Xm` and a cost in thousands GMXL stopped at its starting values.

@@ -5,6 +5,9 @@ function test_gmxl_options(parts)
 % 'scale'  The scale term is log-normal with every type of draws. With quasi-random
 %          draws (Draws = 3-7, the default included) its draws were left uniform on
 %          (0,1), so that the scale was log-uniform and tau about 3.5 times too large.
+% 'halton' With Halton draws (Draws 3 and 4) the scale has its mean of 1 over all respondents and draws: over the
+%          respondents alone, for each draw number, tau was 70 instead of 0.8 when NRep was divisible by the
+%          prime number of the scale term. Gradient, and tau against Sobol draws.
 % 'constant' A constant coefficient (Dist = -1) has no random part: it kept one with
 %          Draws = 1 and 2 and, with FullCov = 1, through its loadings on the other
 %          coefficients, which stayed at their starting values and entered the
@@ -49,7 +52,7 @@ function test_gmxl_options(parts)
 %          differences of the gradient (trust-region algorithm, OptimOpt.Hessian 'off').
 % Part 'scale' also checks that the respondents do not share the draws of the scale
 % term (Draws = 5 with the layout 'respondent' removed the scale heterogeneity).
-if nargin < 1, parts = {'scale','constant','onetask','xs','start','lognormal','gamma','weibull','lengths','count','uneven','respondent','inputs','hessian','held'}; end
+if nargin < 1, parts = {'scale','halton','constant','onetask','xs','start','lognormal','gamma','weibull','lengths','count','uneven','respondent','inputs','hessian','held'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -306,6 +309,25 @@ assert(isequal(r.bhat(k),b(k)) && isequal(a.bhat(k),b(k)) && abs(r.LL-a.LL) < 1e
 fprintf('GMXL_HELD_PASS trust-region with the built-in Hessian: held at %s, LL %.5f as with quasi-newton\n',mat2str(b(k)',4),r.LL);
 end
 
+%% The scale with Halton draws
+function part_halton()
+tau = zeros(2); se = tau; LL = tau;
+for K = 2:3 % NRep = 1000 is divisible by 5, the prime of the scale term of two attributes, not by 7, that of three
+    [I,R,E,O,b] = choices(struct('N',200)); k = 4-K:3; I.Xa = I.Xa(:,k); E.NVarA = K; E.NamesA = E.NamesA(k); E.Dist = zeros(1,K); E.HessEstFix = 5;
+    for d = 1:2, E.Draws = 3*d; E.NRep = 976+24*d; r = estimate(b([k,3+k,7]),I,R,E,O); tau(K-1,d) = r.DetailsTau(1); se(K-1,d) = r.DetailsTau(1,3); LL(K-1,d) = r.LL; end % Halton, scrambled Sobol
+end
+assert(all(abs(diff(tau,1,2)) < .3*se(:,2)) && all(abs(diff(LL,1,2)) < 1),'GMXL, 2 and 3 attributes: tau %s with 1000 Halton draws, %s (s.e. %s) with 1024 Sobol draws; LL %s and %s.',mat2str(tau(:,1)',4),mat2str(tau(:,2)',4),mat2str(se(:,2)',2),mat2str(LL(:,1)',7),mat2str(LL(:,2)',7));
+fprintf('GMXL_HALTON_PASS tau %.3f and %.3f with 1000 Halton draws, %.3f (%.3f) and %.3f (%.3f) with 1024 Sobol draws\n',tau(:,1),[tau(:,2),se(:,2)]');
+for v = {{struct,3,0,0},{struct('NM',1,'NT',1),3,1,0},{struct('NS',1,'NT',2,'missing',1),4,0,.3}}
+    [opt,d,full,gamma] = v{1}{:}; [I,R,E,O,b] = choices(opt); E.Draws = d; E.NRep = 35; E.FullCov = full; E.Gamma0 = gamma; x = b;
+    if full, L = diag(b(4:6))+[0 0 0;.3 0 0;-.2 .25 0]; x = [b(1:3);L(tril(true(3)));b(7:end)]; end
+    if gamma > 0, x = [x;-.5]; end %#ok<AGROW>
+    err = standardNormals(E,4); LL = -sum(direct(I,E,x,err)); g = differences(I,E,x,err); r = estimate(x,I,R,E,O,0); gap = max(abs(r.g(:)-g))/max(abs(g));
+    assert(r.EstimOpt.NumGrad == 0 && abs(r.LL-LL) < 1e-9*abs(LL) && gap < 1e-6,'GMXL, Draws %d, FullCov %d, Gamma0 %.1f: LL %.10f, direct %.10f, gradient differs by %.2g.',d,full,gamma,r.LL,LL,gap);
+    fprintf('GMXL_HALTON_PASS Draws %d, FullCov %d, Gamma0 %.1f, %d covariates of tau: LL %.6f, gradient difference %.1e\n',d,full,gamma,size(b,1)-7-3*isfield(opt,'NM')-isfield(opt,'NS'),LL,gap);
+end
+end
+
 %% Common
 function g = differences(I,E,b,err)
 % Gradient of minus the log-likelihood by central differences of direct().
@@ -318,7 +340,7 @@ end
 
 function f = direct(I,E,b,err)
 % Minus log simulated probability of each respondent's choices (N x 1).
-%   sigma = exp(tau*exp(Xt*bt)*e0)/(its mean over respondents, draw by draw), e0 the last column of err
+%   sigma = exp(tau*exp(Xt*bt)*e0)/(its mean over respondents, draw by draw; over all draws with Halton draws), e0 the last column of err
 %   normal coefficients: beta = sigma*(mu+(1-gamma)*eta)+gamma*eta; spike (Dist 2): max(.,0) of the same
 %   log-normal coefficients (Dist 1): beta = sigma*exp(mu+eta), with every gamma
 %   mu = a+M*Xm, eta = L*e (zero for a constant coefficient)
@@ -331,7 +353,7 @@ if E.FullCov == 0, L = diag(b(p+(1:K))); p = p+K; else, L = zeros(K); L(tril(tru
 M = reshape(b(p+(1:K*n(1))),K,n(1)); p = p+K*n(1); bs = b(p+(1:n(2))); p = p+n(2); bt = b(p+(1:n(3))); p = p+n(3);
 tau = exp(b(p+1)); gamma = E.Gamma0; if gamma ~= 0 && gamma ~= 1, gamma = 1/(1+exp(-b(p+2))); end
 first = (0:N-1)'*A*T+1; ct = ones(N,1); if n(3) > 0, ct = exp(I.Xt(first,:)*bt); end
-s = exp(tau*reshape(err(:,K+1),R,N).*ct'); s = s./mean(s,2); f = zeros(N,1);
+s = exp(tau*reshape(err(:,K+1),R,N).*ct'); if any(E.Draws == [3 4]), s = s/mean(s,'all'); else, s = s./mean(s,2); end, f = zeros(N,1);
 for i = 1:N
     rows = (i-1)*A*T+(1:A*T); X = I.Xa(rows,:); y = reshape(I.Y(rows),A,T); mu = a; P = 0;
     if n(2) > 0, X = X.*exp(I.Xs(rows,:)*bs); end
@@ -368,13 +390,13 @@ end
 function [I,R,E,O,b] = choices(opt)
 % Simulated choices: two dummies and -cost, with a log-normal scale. Options:
 % NM, NS, NT columns of Xm, Xs, Xt; byTask = 1: Xs differs between the choice tasks;
-% T choice tasks; missing = 1: some choice tasks and some last alternatives are missing;
+% N respondents; T choice tasks; missing = 1: some choice tasks and some last alternatives are missing;
 % flip = 1: the cost enters with a plus sign; A alternatives; uneven = 1: all but the first
 % two alternatives are missing in half of the choice tasks of some respondents;
 % constrained = 1: EstimOpt.ConstVarActive = 1 before DataCleanDCE.
-d = struct('NM',0,'NS',0,'NT',0,'byTask',0,'T',6,'missing',0,'flip',0,'A',3,'uneven',0,'constrained',0);
+d = struct('N',50,'NM',0,'NS',0,'NT',0,'byTask',0,'T',6,'missing',0,'flip',0,'A',3,'uneven',0,'constrained',0);
 for k = fieldnames(d)', if ~isfield(opt,k{1}), opt.(k{1}) = d.(k{1}); end, end
-rng(3,'twister'); N = 50; T = opt.T; A = opt.A; K = 3; Q = A-1;
+rng(3,'twister'); N = opt.N; T = opt.T; A = opt.A; K = 3; Q = A-1;
 X = zeros(A,T,N,K); X(1:Q,:,:,1:2) = randi([0 1],Q,T,N,2); price = [1 2 4 6 8]/2; X(1:Q,:,:,3) = -price(randi(5,Q,T,N));
 m = [1.2;1;.6]; s = [.8;.6;.2]; Y = zeros(A,T,N); who = kron((1:N)',ones(A*T,1));
 Xm = randn(N,opt.NM); Xs = .5*randn(N,opt.NS); Xt = .5*randn(N,opt.NT); XsRows = Xs(who,:);
