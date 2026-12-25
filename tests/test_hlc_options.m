@@ -50,7 +50,8 @@ function test_hlc_options(parts)
 %          (BActive) or NumGrad = 1 fminunc differenced a gradient that is a finite difference
 %          and there were no standard errors; with ConstVarActive = 1 fmincon returned its
 %          quasi-Newton approximation; with L-BFGS fminunc returns none and HLC stopped after
-%          the estimation. They equal second differences of the likelihood.
+%          the estimation. They equal second differences of the likelihood. An optimization stopped by
+%          the user's OutputFcn (a time limit) returned no Hessian either and HLC stopped as well.
 % 'robust'  EstimOpt.RobustStd = 1: the sandwich covariance (Results.ihess) was symmetric only up
 %          to rounding, and with an ill-conditioned Hessian HLC stopped after the estimation. It
 %          is symmetric.
@@ -253,7 +254,7 @@ end
 
 %% Standard errors when the optimizer does not return the observed Hessian
 function part_hessian()
-[I,E,b] = choices(); active = ones(1,numel(b)); active(1) = 0; E.NRep = 20;
+[I,E,b] = smaller(); active = ones(1,numel(b)); active(1) = 0; E.NRep = 20;
 [J,R,F,O] = prepare(I,E); F.BActive = active; F.HessEstFix = 0;
 r = estimate(b,J,R,F,O,60); z = draws(r.EstimOpt); x = r.bhat; free = find(active == 1); n = numel(free); H = zeros(n); s = 1e-3*max(1,abs(x)); D = diag(s);
 f = @(y) sum(LL_hlc(r.INPUT.YY,r.INPUT.Xa,r.INPUT.XXc,r.INPUT.Xstr,r.INPUT.Xmea,r.INPUT.Xmea_exp,z,r.EstimOpt,y));
@@ -265,6 +266,8 @@ c = estimate(x,J,R,F,O,60); p = c.std(free)./reference;
 assert(c.EstimOpt.HessEstFix == 3 && all(isfinite(p)) && max(abs(p-1)) < .05,'HLC, ConstVarActive = 1: HessEstFix used %d (3 expected), standard errors relative to second differences %.3f to %.3f.',c.EstimOpt.HessEstFix,min(p),max(p));
 E.ConstVarActive = 0; [J,R,F,O] = prepare(I,E); F.HessEstFix = 0; O.HessianApproximation = 'lbfgs'; l = estimate(x,J,R,F,O,0);
 assert(l.EstimOpt.HessEstFix == 3 && ~isempty(l.hess),'HLC, L-BFGS: HessEstFix used %d (3 expected).',l.EstimOpt.HessEstFix);
+[J,R,F,O] = prepare(I,E); F.HessEstFix = 0; d = estimate(b,J,R,F,O,3); O.OutputFcn = @(v,values,state) strcmp(state,'iter') && values.iteration >= 3; s = estimate(b,J,R,F,O,[]);
+assert(s.exitf == -1 && isequal(s.bhat,d.bhat) && isequal(s.hess,d.hess) && isequaln(s.std,d.std),'HLC stopped by OutputFcn after 3 iterations: exit flag %d; its Hessian is not that of the same point after a limit of 3 iterations.',s.exitf);
 fprintf('HLC_OPTIMIZER_HESSIAN_PASS relative standard errors: BActive %.4f to %.4f, ConstVarActive = 1 %.4f to %.4f\n',min(q),max(q),min(p),max(p));
 end
 
@@ -319,7 +322,7 @@ end
 
 %% Trust-region algorithm
 function part_trustregion()
-[I,E,b] = choices(); [J,R,F,O] = prepare(I,E); quasi = estimate(b,J,R,F,O,[]);
+[I,E,b] = smaller(); [J,R,F,O] = prepare(I,E); quasi = estimate(b,J,R,F,O,[]);
 O.Algorithm = 'trust-region'; first = estimate(b,J,R,F,O,0); r = estimate(b,J,R,F,O,[]); stay = estimate(quasi.bhat,J,R,F,O,[]);
 F.BActive = ones(1,numel(b)); F.BActive(2) = 0; held = estimate(b,J,R,F,O,10); assert(held.bhat(2) == b(2) && held.LL > first.LL,'HLC, trust-region: a parameter held at %.4f ends at %.4f.',b(2),held.bhat(2));
 assert(r.exitf > 0 && r.LL > first.LL+1 && abs(stay.LL-quasi.LL) < 1e-6,'HLC, trust-region: LL %.6f from %.6f; from the quasi-Newton solution %.6f (%.6f).',r.LL,first.LL,stay.LL,quasi.LL);
@@ -328,7 +331,7 @@ end
 
 %% Symmetry of the robust covariance
 function part_robust()
-[I,E,b] = choices(); active = ones(1,numel(b)); active(1) = 0; E.NRep = 20;
+[I,E,b] = smaller(); active = ones(1,numel(b)); active(1) = 0; E.NRep = 20;
 [J,R,F,O] = prepare(I,E); F.BActive = active; F.RobustStd = 1; F.HessEstFix = 3;
 r = estimate(b,J,R,F,O,60);
 assert(isequaln(r.ihess,r.ihess') && isequal(isfinite(r.std(:)'),active == 1),'HLC, RobustStd = 1: %d of %d standard errors, largest difference between the covariance matrix and its transpose %.1e.',sum(isfinite(r.std)),numel(b)-1,max(abs(r.ihess-r.ihess'),[],'all'));
@@ -388,6 +391,11 @@ fprintf('HLC_NO_VARIATION_PASS LL %.6f\n',r.LL);
 end
 
 %% Helpers
+function [I,E,b] = smaller()
+% choices() without the second attribute and the ordered indicator, 10 parameters: for the parts that need the numerical Hessian or many iterations.
+[I,E,b] = choices(); I.Xa(:,2) = []; I.Xmea(:,2) = []; E.MeaSpecMatrix = 0; E.MeaMatrix = 1; b = b([1 3 4 6:12]);
+end
+
 function [I,E,b] = choices()
 % Two latent classes with three attributes; membership depends on a latent variable driven
 % by x and measured by a continuous indicator (OLS) and one with four ordered levels.

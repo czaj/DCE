@@ -824,6 +824,20 @@ R2 = R2_hybrid(INPUT.YY,INPUT.Xa,INPUT.Xstr,INPUT.XXc,[],[],INPUT.MissingInd,err
 
 Results.b0_old = b0;
 
+if EstimOpt.HessEstFix == 0 && (isempty(Results.hess) || any(~isfinite(Results.hess),'all'))
+    % fminunc returns no Hessian if OutputFcn stops it, and NaN for a parameter that is exactly 0, where its step is 0 (a
+    % coefficient without effect that started at 0): the same differences of the likelihood at the solution with the usual step
+    if isempty(Results.hess)
+        cprintf(rgb('DarkOrange'),'WARNING: The optimization was stopped and returned no Hessian - it is calculated at the point reached \n')
+    end
+    OptimOptH = OptimOpt;
+    OptimOptH.OutputFcn = [];
+    OptimOptH.Display = 'off';
+    OptimOptH.MaxIter = 0;
+    OptimOptH.DiffMinChange = eps^(1/4);
+    [~,~,~,~,~,Results.hess] = fminunc(LLfun,Results.bhat,OptimOptH);
+end
+
 if EstimOpt.HessEstFix == 1
     f = LL_hlc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);
     Results.jacobian = numdiff(@(B) INPUT.W.*LL_hlc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),INPUT.W.*f,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
