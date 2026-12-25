@@ -25,17 +25,17 @@ DATA = load(EstimOpt.DataFile); % load data, store it in a structure DATA
 %% ****************************  data description  ****************************
 
 tableDCE = [DATA.ID, DATA.ALT, DATA.CT, DATA.Choice, DATA.SQ, DATA.GOS, DATA.CEN, DATA.VIS==2, DATA.VIS==1, -DATA.FEE/4/10, DATA.TIME, DATA.AGE];
-tableDCE = array2table(tableDCE, 'VariableNames', {'Id', 'Alt', 'CS', 'Choice', 'Status quo', 'Passive protection of all commertial forests', 'Passive protection of all natural regeneration forests', 'Reducing the number of visitors to 7500 per day', 'Reducing the number of visitors to 5000 per day', '-Cost (10 EUR)', 'Time', 'Age'});
+tableDCE = array2table(tableDCE, 'VariableNames', {'Id', 'Alt', 'CS', 'Choice', 'Status quo', 'Passive protection of all commercial forests', 'Passive protection of all natural regeneration forests', 'Reducing the number of visitors to 7500 per day', 'Reducing the number of visitors to 5000 per day', '-Cost (10 EUR)', 'Time', 'Age'});
 
 %% ****************************  model specification  ****************************
 
 EstimOpt.ProjectName = 'demo'; % name of the project, used in the names of the .xlsx results files
 % EstimOpt.OutputDir = fullfile(pwd,'output'); % folder for the results files and the log of the screen output (default: a folder 'output' next to this script)
 
-DATA.Y = DATA.Choice; % exlpanained variable (choice indicator)
+DATA.Y = DATA.Choice; % explained variable (choice indicator)
 
 DATA.Xa = [DATA.SQ, DATA.GOS, DATA.CEN, DATA.VIS==2, DATA.VIS==1, -DATA.FEE/4/10]; % attributes
-EstimOpt.NamesA = {'Status quo';'Passive protection of all commertial forests';'Passive protection of all natural regeneration forests';'Reducing the number of visitors to 7500 per day';'Reducing the number of visitors to 5000 per day';'-Cost (10 EUR)'}; % Names of the attributes
+EstimOpt.NamesA = {'Status quo';'Passive protection of all commercial forests';'Passive protection of all natural regeneration forests';'Reducing the number of visitors to 7500 per day';'Reducing the number of visitors to 5000 per day';'-Cost (10 EUR)'}; % Names of the attributes
 
 % DATA.Xm = []; 
 % EstimOpt.NamesM = {''}; 
@@ -43,7 +43,7 @@ EstimOpt.NamesA = {'Status quo';'Passive protection of all commertial forests';'
 % DATA.Xs = [];  
 % EstimOpt.NamesS = {''};
 
-% INPUT.Xt = []; 
+% DATA.Xt = []; 
 % EstimOpt.NamesT = {''}; 
 
 % DATA.Xc = []; 
@@ -66,12 +66,12 @@ DATA.filter = ones(size(DATA.Y)) == 1; % modify to include only some observation
 
 INPUT.Y = DATA.Y(DATA.filter); 
 INPUT.Xa = DATA.Xa(DATA.filter,:);
-% INPUT.Xm = DATA.Xm(DATA.filter,:); % Explanatory variables of random parameters means / inreactions
+% INPUT.Xm = DATA.Xm(DATA.filter,:); % Explanatory variables of random parameters means / interactions
 % INPUT.Xs = DATA.Xs(DATA.filter,:); % Explanatory variables of scale
 % INPUT.Xt = DATA.Xt(DATA.filter,:); % Explanatory variables of scale variance (GMXL model)
 % INPUT.Xc = DATA.Xc(DATA.filter,:); % Explanatory variables of class membership (Latent class models)
-INPUT.Xmea = DATA.Xmea(DATA.filter,:); % Measurment equations variables (Hybrid models)
-% INPUT.Xmea_exp = DATA.Xmea_exp(DATA.filter,:); % Additional covariates explaining mesurment equations (Hybrid models)
+INPUT.Xmea = DATA.Xmea(DATA.filter,:); % Measurement equations variables (Hybrid models)
+% INPUT.Xmea_exp = DATA.Xmea_exp(DATA.filter,:); % Additional covariates explaining measurement equations (Hybrid models)
 % INPUT.Xstr = DATA.Xstr(DATA.filter,:); % Structural equations variables (Hybrid models)
 
 % INPUT.MissingInd = DATA.SKIP(DATA.filter,:); % use to indicate missing observations, e.g. choice tasks with no answer
@@ -92,7 +92,7 @@ EstimOpt.NP = length(INPUT.Y)/EstimOpt.NCT/EstimOpt.NAlt; % 789; % Number of res
 
 [INPUT, Results, EstimOpt, OptimOpt] = DataCleanDCE(INPUT,EstimOpt);
 
-% EstimOpt.NRep = 1e4; % number of draws for numerical simulation
+% EstimOpt.NRep = 100; % number of draws for numerical simulation (default 1024); 100 draws are enough to try this script, not for results
 % OptimOpt.MaxIter = 1e3; % maximum number of iterations
 % OptimOpt.Algorithm = 'trust-region'; % 'quasi-newton'
 % EstimOpt.NumGrad = 1; % 0
@@ -110,7 +110,7 @@ EstimOpt.NP = length(INPUT.Y)/EstimOpt.NCT/EstimOpt.NAlt; % 789; % Number of res
 
 % EstimOpt.WTP_space = 1; % number of monetary attributes for WTP-space estimation (need to come last in Xa)
 % EstimOpt.WTP_matrix = []; % specify which monetary parameter is used for which non-monetary attribute for WTP-space models
-% EstimOpt.NLTType = 1 % 1 = Box-Cox transformations; 2 = Yeo-Johnson transofmarions (MNL and MXL only)
+% EstimOpt.NLTType = 1; % 1 = Box-Cox transformations; 2 = Yeo-Johnson transformations (MNL and MXL only)
 % EstimOpt.NLTVariables = []; % choose Xa to be non-linearly transformed (MNL and MXL only)
 
 % Optional: pass starting values either using B_backup (global variable automatically saved at each iteration) or Results.MNL.b0
@@ -121,9 +121,9 @@ Results.MNL = MNL(INPUT,Results,EstimOpt,OptimOpt);
 
 %% ****************************     MXL_d     ****************************
 
-% EstimOpt.FullCov = 0; % Specify if random parametrs are correlated or not (0 = default)
-% EstimOpt.Dist = zeros(size(INPUT.Xa,2),1); % choose Xa parameters' distributions (0 - normal, -1 - constant, 1 - lognormal, 2 - Spike, 3 - triangular, 4 - Weibull, 5 - sinh-arcsinh, 6 - Johnson Sb, 7 - Johnson Su); 
-% EstimOpt.Scores = 1; % Predict individual-specific paramter / WTP scores using bayes rule
+% EstimOpt.FullCov = 0; % Specify if random parameters are correlated or not (0 = default)
+% EstimOpt.Dist = zeros(size(INPUT.Xa,2),1); % choose Xa parameters' distributions (0 - normal, -1 - constant, 1 - lognormal, 2 - max(b,0) of a normal b, 3 - triangular, 4 - Weibull, 5 - sinh-arcsinh, 6 - Johnson Sb, 7 - Johnson Su; MXL has more, the other models only some of them, see their headers)
+% EstimOpt.Scores = 1; % Predict individual-specific parameter / WTP scores using Bayes rule
 
 EstimOpt.Dist = [0;0;0;0;0;1];
 
@@ -177,7 +177,7 @@ Results.LC = LC(INPUT,Results,EstimOpt,OptimOpt);
 
 
 EstimOpt.FullCov = 0;
-% EstimOpt.Scores = 1; % Predict individual-specific paramters / class membership probabilities using Bayes rule
+% EstimOpt.Scores = 1; % Predict individual-specific parameters / class membership probabilities using Bayes rule
 
 Results.LCMXL_d.b0 = [0.038080742683099931545;0.22818487322238015236;0.31742761286104159701;-0.12565440286973314499;-0.16235555344963953361;-0.32269702082043832947;-3.8239003331275562836;1.4181961167717460626;1.9364405524738381725;0.97610731083980306622;0.60158701069160391839;0.39257775070026945663;2.0568840041824745235;0.41568420963400160018;-0.32521857358722161546;0.39496011085925880613;0.33549619261823931948;1.3919258768556674877;2.1335591515587712941;1.2754360293186153275;1.241915301363331281;-0.86532199582279778483;-0.12129102879446600205;1.0419217222020118463;0.4290906748324989084];
 
@@ -197,7 +197,7 @@ Results.LCMXL = LCMXL(INPUT,Results,EstimOpt,OptimOpt);
 %% ****************************     MIMIC     ****************************
 
 
-% EstimOpt.StrNorm = ones(1,9); % standarize mean and variance of explanatory variables in INPUT.Xstr (default = true)
+% EstimOpt.StrNorm = ones(1,9); % standardize mean and variance of explanatory variables in INPUT.Xstr (default = true)
 
 Results.MIMIC.b0 = [2.259614998884304429e-07;0.026333461635994544203;-0.00036443559706179472907];
 
@@ -211,7 +211,7 @@ Results.MIMIC = MIMIC(INPUT,Results,EstimOpt,OptimOpt);
 % EstimOpt.MeaMatrix = [] % Provide a matrix associating measurement equations with LV 
 % EstimOpt.MeaExpMatrix = [] % Provide a matrix associating additional explanatory variables with measurement equations
 % EstimOpt.MeaSpecMatrix = [2 2 1 2 2 0 5 2]; % Specify measurement equation type - 0 = OLS, 1 = MNL, 2 = ordered probit, 3 = Poisson, 4 = Negative Binomial, 5 = ZIP, 6 = ZINB
-% EstimOpt.CountCut = 80 % Provide limit for censoring count variables (in XMea)
+% EstimOpt.CountCut = 80; % Provide limit for censoring count variables (in Xmea)
 % EstimOpt.ScaleLV = 1; % Scale interacted with LV
 
 Results.HMNL.b0 = [-1.0642222680313289107;0.34377512643953744842;0.52930541202094094633;0.0071248707849624007965;-0.037349620942344494146;-0.063724804011940666681;-2.1967769270033246087;0.42363916941303325636;0.45528441671209368691;0.52874334552423507549;0.31621152326530865828;-0.44236918577681716425;-0.00012538777785397854582;0.1701197868570860916;-0.01470207763384337625];
@@ -227,7 +227,7 @@ Results.HLC.b0 = [-1.4149022250171274795;0.5572779698668448578;0.735551310996615
 Results.HLC = HLC(INPUT,Results,EstimOpt,OptimOpt);
 
 
-%% ****************************     HMXL     ****************************
+%% ****************************     HMXL_d     ****************************
 
 
 EstimOpt.FullCov = 0;
