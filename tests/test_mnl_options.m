@@ -25,9 +25,11 @@ function test_mnl_options(parts)
 % 'reject'      a trial point without a finite likelihood (a covariate of scale with values up to 1000)
 %               is rejected, before it stopped the estimation; starting values without one are an error;
 %               a warning if the optimizer stops before the maximum (cost in thousands).
+% 'linesearch'  default standard errors when the last line search of fminunc failed (exit flag 5): it returned
+%               the Hessian of another trial point (in R2026b), and they were up to 49% off, or missing.
 % 'undefined'   RealMin = 1 gives no value to an undefined probability (it was realmin).
 % 'zero'        an attribute that is 0 everywhere has no standard error, the others keep theirs (none had).
-if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup','arguments','monetary','reject','undefined','zero'}; end
+if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup','arguments','monetary','reject','linesearch','undefined','zero'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -153,6 +155,16 @@ assert(strcmp(message,'MNL:NonFiniteStart') && a.RejectedEvaluations == 0,'MNL, 
 D = choices(1,200); b = estimate(D,struct()); D.Xa(:,4) = 1000*D.Xa(:,4); lastwarn('',''); d = estimate(D,struct()); [~,id] = lastwarn;
 assert(d.LL > b.LL-1e-3 || strcmp(id,'MNL:NotAtMaximum'),'MNL, cost in thousands: LL %.4f instead of %.4f without a warning (last: "%s").',d.LL,b.LL,id);
 fprintf('MNL_REJECTED_POINTS_PASS %d rejected, LL %.4f\n',c.RejectedEvaluations,c.LL);
+end
+
+function part_linesearch()
+changed = 0;
+for seed = [2 44 207 505 529 602] % samples in which it happened in R2026b
+    D = choices(seed,40); a = estimate(D,struct('WTP_space',1)); c = estimate(D,struct('WTP_space',1,'HessEstFix',5)); gap = max(abs(a.std./c.std-1)); changed = changed+(a.EstimOpt.HessEstFix == 5);
+    assert(isequal(a.bhat,c.bhat) && gap < 1e-3,'MNL, sample %d, exit flag %d: default SE %s, with HessEstFix = 5 %s.',seed,a.exitf,mat2str(a.std',3),mat2str(c.std',3));
+end
+r = struct('hess',diag([4 100]),'g',[1e-6;0]); assert(hessian_at_solution(r,r.g,[true true]) && ~hessian_at_solution(r,[0;0],[true true]) && hessian_at_solution(r,[0;0],[false true]) && hessian_at_solution(r,r.g+1e-13,[true true]),'hessian_at_solution');
+fprintf('MNL_LINE_SEARCH_HESSIAN_PASS HessEstFix changed in %d of 6 samples\n',changed);
 end
 
 function part_undefined()

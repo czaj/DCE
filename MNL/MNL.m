@@ -624,6 +624,16 @@ if EstimOpt.HessEstFix == 0 && (isempty(Results.hess) || any(~isfinite(Results.h
     end
 end
 
+if EstimOpt.HessEstFix == 0 && isequal(OptimOpt.GradObj,'on') && isequal(OptimOpt.Algorithm,'quasi-newton')
+    [~,g] = LLfun(Results.bhat);
+    if ~hessian_at_solution(Results,g,EstimOpt.BActive == 1)
+        EstimOpt.HessEstFix = 5;
+        if EstimOpt.Display ~= 0
+            cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from 0 to 5 - the last line search failed and the Hessian retained from the optimization is not that of the solution \n')
+        end
+    end
+end
+
 if EstimOpt.HessEstFix == 1
     f = LL_mnl(INPUT.Y,INPUT.Xa,INPUT.Xm,INPUT.Xs,EstimOpt,Results.bhat);
     Results.jacobian = numdiff(@(B) -INPUT.W.*LL_mnl(INPUT.Y,INPUT.Xa,INPUT.Xm,INPUT.Xs,EstimOpt,B),-INPUT.W.*f,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
