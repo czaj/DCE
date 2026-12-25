@@ -50,6 +50,8 @@ BActive_mnl = [reshape(EstimOpt.BActive(1:NClass*NVarA),[NVarA,NClass]);reshape(
 EstimOpt_mnl = EstimOpt;
 EstimOpt_fmnl = EstimOpt;
 EstimOpt_fmnl.BActive = EstimOpt.BActive(NClass*(NVarA+NVarS)+1:end);
+Held_mnl = BActive_mnl == 0; % the masked gradient alone does not hold them with trust-region and the built-in Hessian (as in LC)
+Held_fmnl = EstimOpt_fmnl.BActive(:) == 0;
 
 LL = LL_lc(YY,Xa,Xc,Xs,MissingInd,EstimOpt,B);
 LL = -sum(LL);
@@ -67,12 +69,12 @@ while ((b_diff > TolX) || (LL_diff > TolFun)) && iter <= EstimOpt.EMMaxIter
     Eta_mnl = reshape(permute(Eta(:,:, ones(1, NCT)), [3, 1 ,2]), [NCT*NP, NClass]);
     for i = 1:NClass
         EstimOpt_mnl.BActive = BActive_mnl(:,i)';
-        LLfun = @(Beta) LL_mnl_MATlike(Y,Xa,Xm,Xs,Eta_mnl(:,i),EstimOpt_mnl,OptimOpt,Beta);
+        LLfun = @(Beta) LL_mnl_MATlike(Y,Xa,Xm,Xs,Eta_mnl(:,i),EstimOpt_mnl,OptimOpt,Beta.*~Held_mnl(:,i) + Bmnl(:,i).*Held_mnl(:,i));
         [bi] = fminunc(LLfun,Bmnl(:,i),OptimOpt);
         Bmnl_new(:,i) = bi;
     end
     % Estimating FMNLs for Thetas
-    LLfun = @(Beta) LL_fmnl_MATlike(Eta, Xc, EstimOpt_fmnl, OptimOpt, Beta);
+    LLfun = @(Beta) LL_fmnl_MATlike(Eta, Xc, EstimOpt_fmnl, OptimOpt, Beta.*~Held_fmnl + Theta.*Held_fmnl);
     Theta_new = fminunc(LLfun,Theta,OptimOpt);
     
     % Updating coefficients and Calculating LL

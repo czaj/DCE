@@ -38,7 +38,8 @@ function test_lc_options(parts)
 %          holding a coefficient of class 1 held it in every class, and holding any other one
 %          stopped LC ("... the gradient should have 3 elements"). EM leaves the held parameter
 %          and only that one at its starting value, raises the likelihood and stays at the
-%          solution of the direct estimation; EMMaxIter = n runs n iterations (it ran n-1).
+%          solution of the direct estimation; EMMaxIter = n runs n iterations (it ran n-1). The same
+%          with the trust-region algorithm and the Hessian it builds itself (EM stopped).
 % 'skipped'  covariates of class membership that are empty (NaN) in the rows of skipped choice
 %          tasks: they were read from the first row of every respondent, so LC stopped if a first
 %          choice task was skipped. The result is the one with the values given in every row.
@@ -198,6 +199,11 @@ for k = 1:4
     F.EM = 1; F.EMPolishMaxIter = 0; F.EMMaxIter = 20; r = estimate(b,J,R,F,O,[]); stay = estimate(direct.bhat,J,R,F,O,[]); gap(k) = direct.LL-stay.LL;
     assert(r.bhat(at(k)) == b(at(k)) && nnz(r.bhat == b) == 1,'LC, EM with a held %s: parameters %s kept their starting values, %d expected.',names{k},mat2str(find(r.bhat == b)'),at(k));
     assert(r.LL > first.LL+1 && ~r.EM.LLdecreased && abs(gap(k)) < 1e-4,'LC, EM with a held %s: LL %.6f from %.6f; started at the solution of the direct estimation %.6f (%.6f).',names{k},r.LL,first.LL,stay.LL,direct.LL);
+end
+trust = O; trust.Algorithm = 'trust-region'; trust.Hessian = 'off'; F.EMMaxIter = 5;
+for k = 1:4
+    F.BActive = ones(1,n); F.BActive(at(k)) = 0; r = estimate(b,J,R,F,trust,[]); s = estimate(b,J,R,F,O,[]);
+    assert(r.bhat(at(k)) == b(at(k)) && abs(r.LL-s.LL) < 1e-2,'LC, EM with a held %s and trust-region: it ends at %.4f (start %.4f), LL %.6f, quasi-Newton %.6f.',names{k},r.bhat(at(k)),b(at(k)),r.LL,s.LL);
 end
 F.EMMaxIter = 3; r = estimate(b,J,R,F,O,[]);
 assert(r.EM.iterations == 3 && r.EM.hitMaxIter && numel(r.EM.LLtrace) == 4,'LC, EMMaxIter = 3: %d iterations.',r.EM.iterations);
