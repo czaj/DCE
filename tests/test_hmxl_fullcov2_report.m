@@ -85,7 +85,8 @@ for dist = {[0 0 0],[0 -1 0]}
     got = {r.DetailsCOV(:,3), r.DetailsCORR(:,3), r.DetailsV(~fixed,3)};
     assert(all(isfinite(got{2}(end))),'LV correlation SE not finite');
     for k = 1:3
-        ok = isfinite(got{k}) & got{k} > 1e-8;
+        assert(all(isfinite(got{k})),'covariance tables: SE not finite');
+        ok = got{k} > 1e-8;
         assert(all(abs(got{k}(ok) - se{k}(ok)) <= 1e-5*max(1,se{k}(ok))),'covariance tables: SE');
     end
     rho = r.DetailsCORR(end,1);

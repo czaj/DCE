@@ -227,7 +227,7 @@ R = MXL(Im,Results,E,OptimOpt);
 S = R.diagnostics.Simulator;
 assert(isnan(S.MedianESS) && ~isempty(S.ESSNote),'unsupported specification not reported')
 assert(isfinite(S.RotatedMaxAbsGradient),'the rotated gradient was not evaluated')
-assert(isfinite(R.LL) && all(isfinite(R.std(R.std > 0))),'the model did not estimate')
+assert(isfinite(R.LL) && all(isfinite(R.std)),'the model did not estimate')
 fprintf('SIM_DIAG_FALLBACK_PASS "%s", draw-set shift %.3g SE\n',S.ESSNote,S.RotatedStepSE);
 
 
