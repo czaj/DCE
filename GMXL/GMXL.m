@@ -626,6 +626,14 @@ if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGra
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0 && isequal(OptimOpt.GradObj,'on'));
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
 end
+if EstimOpt.HessEstFix == 5 && any(EstimOpt.Dist == 2)
+    EstimOpt.HessEstFix = 3;
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - the likelihood with Dist = 2 has kinks. The numerical Hessian is usually not positive definite and gives no standard errors; EstimOpt.HessEstFix = 1 (BHHH) gives them \n')
+end
+differences = 'ex-post calculated as central differences of the analytical gradient'; % HessEstFix = 5
+if ~(isequal(OptimOpt.GradObj,'on') && EstimOpt.NumGrad == 0)
+    differences = 'ex-post calculated as central differences of the log-likelihood (hessianFromValues)';
+end
 if EstimOpt.RobustStd == 1 && (EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2)
     EstimOpt.RobustStd = 0;
     cprintf(rgb('DarkOrange'),'WARNING: Setting off robust standard errors, they do not matter for BHHH approximation of hessian \n')
@@ -657,7 +665,7 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
         case 5
-            cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
+            cprintf('*Black',[differences ' \n'])
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -681,7 +689,7 @@ else
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
         case 5
-            cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
+            cprintf('*Black',[differences ' \n'])
     end
 end
 
@@ -808,9 +816,7 @@ elseif EstimOpt.HessEstFix == 5
     if isequal(OptimOpt.GradObj,'on') && EstimOpt.NumGrad == 0
         Results.hess = hessianFromGradient(@(B) gmxlGradient(INPUT,EstimOpt,err_sliced,B),Results.bhat,EstimOpt.BActive);
     else
-        cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - central differences of the gradient need the analytical gradient (EstimOpt.NumGrad = 0) \n')
-        EstimOpt.HessEstFix = 3;
-        Results.hess = hessian(@(B) sum(INPUT.W.*LL_gmxl(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,INPUT.XXt,err_sliced,EstimOpt,B),1),Results.bhat);
+        [Results.hess,EstimOpt.HessEstFix] = hessianFromValues(@(B) sum(INPUT.W.*LL_gmxl(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,INPUT.XXt,err_sliced,EstimOpt,B),1),Results.bhat,EstimOpt.BActive);
     end
 end
 
@@ -1094,7 +1100,7 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
         case 4
             outHessian = [outHessian,'ex-post calculated analytically'];
         case 5
-            outHessian = [outHessian,'ex-post calculated as central differences of the analytical gradient'];
+            outHessian = [outHessian,differences];
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -1118,7 +1124,7 @@ else
         case 4
             outHessian = [outHessian,'ex-post calculated analytically'];
         case 5
-            outHessian = [outHessian,'ex-post calculated as central differences of the analytical gradient'];
+            outHessian = [outHessian,differences];
     end
 end
 

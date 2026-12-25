@@ -278,7 +278,7 @@ if EstimOpt.ConstVarActive ~= 0 % stop before the lines that read fminunc option
     error('MDCEV:ConstraintsUnsupported','Constrained MDCEV optimization is not supported; use BActive with a user-supplied gradient.')
 end
 if isfield(EstimOpt,'HessEstFix') == 0 || isempty(EstimOpt.HessEstFix)
-    EstimOpt.HessEstFix = 0;
+    EstimOpt.HessEstFix = 5; % as in the DataClean functions
 end 
 if isfield(EstimOpt,'RobustStd') && ~isempty(EstimOpt.RobustStd) && EstimOpt.RobustStd ~= 0
     if EstimOpt.Display ~= 0

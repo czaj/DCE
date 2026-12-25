@@ -44,7 +44,7 @@ function test_lcmxl_options(parts)
 % 'labels'  Draws = 7 (MLHS) had no description in the output: the row "Simulation with" was
 %          empty. With a user-supplied Hessian and ApproxHess = 0 the output said "analytical",
 %          although the model always supplies BHHH.
-% 'hessian'  standard errors when the Hessian the optimizer returns (HessEstFix = 0, the default)
+% 'hessian'  standard errors when the Hessian the optimizer returns (HessEstFix = 0)
 %          is not the observed one: with a numerical gradient (NumGrad = 1, which LCMXL itself
 %          sets for Dist = 2) fminunc differenced a gradient that is a finite difference and
 %          there were no standard errors; with ConstVarActive = 1 fmincon returned its
@@ -52,18 +52,18 @@ function test_lcmxl_options(parts)
 %          it, fminunc returns none and LCMXL stopped after the estimation. They equal those of
 %          the analytical gradient under fminunc with the same BActive.
 % 'kinks'  Dist = 2 with trust-region and the user-supplied (BHHH) Hessian: the standard errors come
-%          from that matrix, also with the default Hessian. The numerical Hessian, which replaces
+%          from that matrix, also with HessEstFix = 0. The numerical Hessian, which replaces
 %          it where the gradient is numerical, is not positive definite because max(b,0) has a kink
 %          wherever a draw crosses zero, and there were no standard errors. The same with the Hessian
 %          that trust-region builds itself, for which LCMXL supplies the BHHH matrix, too.
 % 'gradient'  unavailable alternatives, two monetary attributes in WTP-space, a coefficient that
 %          is lognormal in one class only: LCMXL switched to the numerical gradient ("not
-%          supported by analytical gradient"), much slower and, with the default Hessian, without
+%          supported by analytical gradient"), much slower and, with HessEstFix = 0, without
 %          standard errors, although its likelihood has the analytical gradient. It equals
 %          central differences, is used, and there are standard errors.
 % 'dispersion'  Dist = -1 with correlations (FullCov = 1): only the row of the constant coefficient
 %          in the Cholesky factor was held, at its starting values: from LCMXL_d its column stayed
-%          free without any effect on the likelihood, the default Hessian gave no standard errors
+%          free without any effect on the likelihood, HessEstFix = 0 gave no standard errors
 %          and k counted those loadings; with loadings in the given starting values the
 %          coefficient was random. The table showed the starting value (0.3) as the st. deviation
 %          of a constant coefficient. Rows and columns are zero and held, as in MXL.
@@ -94,7 +94,7 @@ function test_lcmxl_options(parts)
 %          BActive = 0: it moved, and the table showed it as held. It stays at its starting
 %          value, and the solution is that of the quasi-Newton algorithm.
 % 'zero'   an attribute without any effect (it never varies) gets no standard errors, the other
-%          parameters keep theirs with the default Hessian also if the model has a constant
+%          parameters keep theirs with HessEstFix = 0 also if the model has a constant
 %          coefficient (its st. deviation is held at 0) or if coefficients without effect start at
 %          0: fminunc differences with a step of 0 for a parameter that is exactly 0 (NaN). The
 %          numerical Hessian (HessEstFix = 3) finds the parameters without effect as well.
@@ -272,9 +272,9 @@ assert(r.EstimOpt.HessEstFix == 5 && all(isfinite(ratio)) && max(abs(ratio-1)) <
     'LCMXL, ConstVarActive = 1: HessEstFix used %d (5 expected), standard errors relative to those of fminunc %.3f to %.3f.',r.EstimOpt.HessEstFix,min(ratio),max(ratio));
 E.ConstVarActive = 0; [J,R,F,O] = prepare(I,E); F.BActive = active; F.HessEstFix = 0; F.NumGrad = 1;
 c = estimate(held.bhat,J,R,F,O,[]); q = c.std(free)./held.std(free);
-assert(c.EstimOpt.HessEstFix == 3 && all(isfinite(q)) && max(abs(q-1)) < .02,'LCMXL, NumGrad = 1 with the default Hessian: HessEstFix used %d (3 expected), %d of %d standard errors, relative to those of the analytical gradient %.3f to %.3f.',c.EstimOpt.HessEstFix,sum(isfinite(q)),sum(free),min(q),max(q));
+assert(c.EstimOpt.HessEstFix == 3 && all(isfinite(q)) && max(abs(q-1)) < .02,'LCMXL, NumGrad = 1 with HessEstFix = 0: HessEstFix used %d (3 expected), %d of %d standard errors, relative to those of the analytical gradient %.3f to %.3f.',c.EstimOpt.HessEstFix,sum(isfinite(q)),sum(free),min(q),max(q));
 F.NumGrad = 0; O.HessianApproximation = 'lbfgs'; l = estimate(held.bhat,J,R,F,O,[]); p = l.std(free)./held.std(free);
-assert(l.EstimOpt.HessEstFix == 5 && all(isfinite(p)) && max(abs(p-1)) < .02,'LCMXL, L-BFGS with the default Hessian: HessEstFix used %d (5 expected), %d of %d standard errors, relative to those of BFGS %.3f to %.3f.',l.EstimOpt.HessEstFix,sum(isfinite(p)),sum(free),min(p),max(p));
+assert(l.EstimOpt.HessEstFix == 5 && all(isfinite(p)) && max(abs(p-1)) < .02,'LCMXL, L-BFGS with HessEstFix = 0: HessEstFix used %d (5 expected), %d of %d standard errors, relative to those of BFGS %.3f to %.3f.',l.EstimOpt.HessEstFix,sum(isfinite(p)),sum(free),min(p),max(p));
 [J,R,F,O] = prepare(I,E); F.HessEstFix = 0; O.OutputFcn = @(x,values,state) strcmp(state,'iter') && values.iteration >= 3; s = estimate(b,J,R,F,O,[]);
 assert(s.exitf == -1 && s.EstimOpt.HessEstFix == 5,'LCMXL, stopped by an output function: exit flag %d, HessEstFix used %d (5 expected).',s.exitf,s.EstimOpt.HessEstFix);
 fprintf('LCMXL_OPTIMIZER_HESSIAN_PASS relative standard errors: ConstVarActive = 1 %.4f to %.4f, NumGrad = 1 %.4f to %.4f, L-BFGS %.4f to %.4f\n',min(ratio),max(ratio),min(q),max(q),min(p),max(p));
@@ -350,7 +350,7 @@ for k = 1:3
     assert(r.EstimOpt.NumGrad == 0 && gap < 1e-6,'LCMXL, %s: NumGrad %d, analytical gradient differs from central differences by %.1e.',examples{k,1},r.EstimOpt.NumGrad,gap);
 end
 [I,E,b] = choices(true); [J,R,F,O] = prepare(I,E); F.HessEstFix = 0; r = estimate(b,J,R,F,O,[]);
-assert(all(isfinite(r.std)) && r.EstimOpt.HessEstFix == 0,'LCMXL, unavailable alternatives with the default Hessian: %d of %d standard errors.',sum(isfinite(r.std)),numel(b));
+assert(all(isfinite(r.std)) && r.EstimOpt.HessEstFix == 0,'LCMXL, unavailable alternatives with the Hessian of the optimizer: %d of %d standard errors.',sum(isfinite(r.std)),numel(b));
 fprintf('LCMXL_GRADIENT_PASS largest difference from central differences %.1e\n',gap);
 end
 

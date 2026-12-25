@@ -1,7 +1,7 @@
 function test_standard_errors(models)
-% The ordinary standard errors of LC, LCMXL, GMXL, LML and HLC. The default ones (HessEstFix = 0, the
-% Hessian kept by the optimizer) equal those of the numerical Hessian (HessEstFix = 3; in LCMXL those
-% of the differences of the gradient, HessEstFix = 5), with weights. The robust ones (RobustStd = 1;
+% The ordinary standard errors of LC, LCMXL, GMXL, LML and HLC. Those of HessEstFix = 0 (the Hessian
+% kept by the optimizer) equal those of the numerical Hessian (HessEstFix = 3; in LCMXL those of the
+% differences of the gradient, HessEstFix = 5), with weights. The robust ones (RobustStd = 1;
 % LML has none) equal a sandwich made here from a newly computed Hessian and the scores of the
 % respondents (HessEstFix = 1), without weights.
 %   test_standard_errors({'LC','GMXL'})   selected models
@@ -16,7 +16,7 @@ for m = cellstr(models)
         '%s: exit flag %d, standard errors %s, smallest eigenvalue of the Hessian %.3g, SE(BHHH)/SE(H) %.3g.',m{1},ref.exitf,mat2str(ref.std(1:n)',3),D.MinEigHessian,D.MedianSERatioBHHH);
     E.HessEstFix = 0; r = estimate(m{1},ref.bhat(1:n),I,R,E,O);
     assert(r.EstimOpt.HessEstFix == 0,'%s: HessEstFix = 0 was changed to %d.',m{1},r.EstimOpt.HessEstFix);
-    check(m{1},'default',r.std(1:n)./ref.std(1:n),timer);
+    check(m{1},'optimizer',r.std(1:n)./ref.std(1:n),timer);
     if strcmp(m{1},'LML'), continue, end
     timer = tic; [I,R,E,O] = choices(m{1},0);
     E.HessEstFix = 5; if hlc, E.HessEstFix = 3; end % HLC has no analytical gradient

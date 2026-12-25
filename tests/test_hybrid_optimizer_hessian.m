@@ -1,6 +1,6 @@
 function test_hybrid_optimizer_hessian
 % Standard errors of MIMIC, HMNL and HMXL when the Hessian returned by the optimizer
-% (HessEstFix = 0, the default) is not the observed Hessian (data of
+% (HessEstFix = 0) is not the observed Hessian (data of
 % hybrid_public_fixture, estimation to convergence from the data-generating values).
 %
 % Reference: the same model with a parameter held by BActive, fminunc and
@@ -30,32 +30,32 @@ for m = {'MIMIC','HMNL','HMXL'}
     free = active == 1;
     assert(all(isfinite(reference.std(free))),'%s: the reference has no standard errors.',m{1});
 
-    r = run(F,'BActive',active,'ConstVarActive',1);
+    r = run(F,'BActive',active,'HessEstFix',0,'ConstVarActive',1);
     ratio = r.std(free)./reference.std(free);
     assert(r.EstimOpt.HessEstFix == 5 && all(isfinite(ratio)) && all(abs(ratio-1) < 0.05),...
         '%s, ConstVarActive = 1: HessEstFix used %g, SE relative to the observed Hessian between %.3f and %.3f.',m{1},r.EstimOpt.HessEstFix,min(ratio),max(ratio));
     assert(abs(r.LL-reference.LL) < 1e-3 && r.bhat(F.index.bstr(2)) == F.b0(F.index.bstr(2)),'%s, ConstVarActive = 1: another solution (LL %.6f, reference %.6f).',m{1},r.LL,reference.LL);
     fprintf('HYBRID_CONSTRAINED_SE_PASS %s (SE ratio %.4f to %.4f)\n',m{1},min(ratio),max(ratio));
 
-    r = run(F,'BActive',active,'NumGrad',1);
+    r = run(F,'BActive',active,'HessEstFix',0,'NumGrad',1);
     ratio = r.std(free)./reference.std(free);
     assert(r.EstimOpt.HessEstFix == 3 && all(isfinite(ratio)) && all(abs(ratio-1) < 0.05),...
         '%s, NumGrad = 1: HessEstFix used %g, %d of %d standard errors finite, ratio between %.3f and %.3f.',m{1},r.EstimOpt.HessEstFix,sum(isfinite(ratio)),numel(ratio),min(ratio),max(ratio));
     fprintf('HYBRID_NUMERICAL_GRADIENT_SE_PASS %s (SE ratio %.4f to %.4f)\n',m{1},min(ratio),max(ratio));
 
-    r = run(F,'BActive',active,'lbfgs',true);
+    r = run(F,'BActive',active,'HessEstFix',0,'lbfgs',true);
     ratio = r.std(free)./reference.std(free);
     assert(r.EstimOpt.HessEstFix == 5 && all(isfinite(ratio)) && all(abs(ratio-1) < 0.05) && abs(r.LL-reference.LL) < 1e-3,...
         '%s, L-BFGS: HessEstFix used %g, LL %.6f (reference %.6f), SE ratio between %.3f and %.3f.',m{1},r.EstimOpt.HessEstFix,r.LL,reference.LL,min(ratio),max(ratio));
     fprintf('HYBRID_LBFGS_SE_PASS %s (SE ratio %.4f to %.4f)\n',m{1},min(ratio),max(ratio));
 
-    r = run(F,'BActive',active,'stop',3); s = run(F,'BActive',active,'stop',3,'HessEstFix',5);
+    r = run(F,'BActive',active,'stop',3,'HessEstFix',0); s = run(F,'BActive',active,'stop',3,'HessEstFix',5);
     assert(r.exitf == -1 && r.EstimOpt.HessEstFix == 5 && any(isfinite(r.std)) && isequaln(r.std,s.std) && isequal(r.bhat,s.bhat),...
         '%s stopped by OutputFcn: exit flag %g, HessEstFix used %g, %d standard errors finite.',m{1},r.exitf,r.EstimOpt.HessEstFix,sum(isfinite(r.std)));
     fprintf('HYBRID_STOPPED_SE_PASS %s (LL %.4f after three iterations)\n',m{1},r.LL);
 end
 G = hybrid_public_fixture('MIMIC');
-r = run(hybrid_public_fixture('HMNL'),'lbfgs',true,'start',struct('MIMIC',struct('bhat',G.b0)));
+r = run(hybrid_public_fixture('HMNL'),'HessEstFix',0,'lbfgs',true,'start',struct('MIMIC',struct('bhat',G.b0)));
 assert(all(isfinite(r.std)) && r.exitf > 0,'HMNL from MIMIC results with L-BFGS: exit flag %g.',r.exitf);
 fprintf('HMNL_LBFGS_AUXILIARY_MNL_PASS LL %.4f\n',r.LL);
 end

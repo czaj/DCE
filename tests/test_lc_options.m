@@ -30,7 +30,7 @@ function test_lc_options(parts)
 % 'unused'  covariates of means (INPUT.Xm), which LC does not have: with given starting values
 %          they were ignored without a word, with starting values from MNL the model stopped
 %          with "Run correct MNL options". Now a warning and an error that names the reason.
-% 'hessian'  standard errors when the Hessian the optimizer returns (HessEstFix = 0, the default)
+% 'hessian'  standard errors when the Hessian the optimizer returns (HessEstFix = 0)
 %          is not the observed one: with NumGrad = 1, and with BActive and missing choice tasks,
 %          where LC takes the numerical gradient itself, fminunc differenced a gradient that is a
 %          finite difference (no standard errors, or wrong ones); with ConstVarActive = 1 fmincon
@@ -66,7 +66,7 @@ function test_lc_options(parts)
 %          BActive = 0: it moved, and the table showed it as held. It stays at its starting
 %          value, and the solution is that of the quasi-Newton algorithm.
 % 'zero'   an attribute without any effect (it never varies) gets no standard errors, the other
-%          parameters keep theirs. With the default Hessian they had none if a coefficient of that
+%          parameters keep theirs. With HessEstFix = 0 they had none if a coefficient of that
 %          attribute started at 0, or if another parameter was held at 0: fminunc differences with
 %          a step of 0 for a parameter that is exactly 0 and returns NaN. With the numerical Hessian
 %          (HessEstFix = 3) they had none either: the cross terms of a parameter without effect are

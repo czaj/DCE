@@ -230,7 +230,7 @@ end
 [I,R,E,O] = choices();
 for D = {[2 4 1],[4 3 1],[5 4 1],[6 4 1],[7 4 1]}
     E.Dist = D{1}; E.HessEstFix = 5; [r,text] = estimate([],I,R,E,O,5);
-    assert(contains(text,'user-supplied gradient off') && r.EstimOpt.NumGrad == 1 && r.EstimOpt.HessEstFix == 3 && isfinite(r.LL),'MXL, Dist %s must use the numerical gradient and say so.',mat2str(E.Dist));
+    assert(contains(text,'user-supplied gradient off') && r.EstimOpt.NumGrad == 1 && any(r.EstimOpt.HessEstFix == [3 5]) && contains(text,'central differences of the log-likelihood') == ~any(E.Dist == 2) && isfinite(r.LL),'MXL, Dist %s must use the numerical gradient and say so.',mat2str(E.Dist));
     fprintf('MXL_MIXED_PASS Dist %s: LL %.4f\n',mat2str(E.Dist),r.LL);
 end
 E.Dist = [4 0 1]; [r,text] = estimate([],I,R,E,O,5);

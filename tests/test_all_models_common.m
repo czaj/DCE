@@ -10,6 +10,8 @@ function test_all_models_common(parts,models,complete)
 % that need a numerical Hessian or many iterations (the same lines are in the other models);
 % complete = true runs these as well.
 %
+% 'default'   Without a value of the user HessEstFix is 5, the observed Hessian from central differences at the solution:
+%             of the analytical gradient, or of the log-likelihood in HLC and with NumGrad = 1 (GWMNL then takes 1).
 % 'backup'    The global B_backup: values of the user are starting values; those that an estimation has left
 %             only for a second run of the same model on the same data, or with EstimOpt.UseBackup = 1.
 % 'retained'  EstimOpt.HessEstFix = 0 takes the Hessian of the optimizer. Where the
@@ -39,7 +41,7 @@ function test_all_models_common(parts,models,complete)
 % log-likelihood along C*v is v'*C*v if C is the inverse of the Hessian; checked for two v, with the
 % log-likelihood that the model returns at the point.
 known = {'MNL','MXL','GMXL','LML','GWMNL','LC','LCMXL','HLC','HMNL','HMXL','MIMIC','MDCEV','MMDCEV'};
-if nargin < 1 || isempty(parts), parts = {'backup','retained','linesearch','noeffect','held','stream','start','calls'}; end
+if nargin < 1 || isempty(parts), parts = {'default','backup','retained','linesearch','noeffect','held','stream','start','calls'}; end
 if nargin < 2 || isempty(models), models = known; end
 if nargin < 3, complete = false; end
 slow = {'MXL','GMXL','LCMXL','HLC','HMNL','HMXL','MIMIC','MMDCEV'};
@@ -56,6 +58,19 @@ for m = cellstr(models)
 end
 assert(isempty(failed),'%d common rule(s) broken: %s',numel(failed),strjoin(failed,' | '));
 fprintf('test_all_models_common passed\n');
+end
+
+%% The default of HessEstFix
+function problems = part_default(S)
+problems = {}; V = {S};
+if any(strcmp(S.name,{'GWMNL','MDCEV','MMDCEV'})), V{2} = S; V{2}.E = rmfield(S.E,'HessEstFix'); end % without the DataClean functions
+for i = 1:numel(V)
+    [r,text] = estimate(V{i},S.b,{},{}); problems = check(problems,'no HessEstFix given',S,r,1:S.n);
+    if ~isfield(r,'error') && (r.EstimOpt.HessEstFix ~= 5 || contains(text,'EstimOpt.HessEstFix from')), problems{end+1} = sprintf('no HessEstFix given: %d used, 5 expected',r.EstimOpt.HessEstFix); end %#ok<AGROW>
+end
+if S.short, return, end
+other = 5-4*strcmp(S.name,'GWMNL'); [r,text] = estimate(S,S.b,{'NumGrad',1},{}); problems = check(problems,'no HessEstFix given, NumGrad = 1',S,r,1:S.n);
+if ~isfield(r,'error') && (r.EstimOpt.HessEstFix ~= other || contains(text,'EstimOpt.HessEstFix from 5 to 1') ~= (other == 1)), problems{end+1} = sprintf('no HessEstFix given, NumGrad = 1: %d used, %d expected',r.EstimOpt.HessEstFix,other); end
 end
 
 %% Starting values from B_backup

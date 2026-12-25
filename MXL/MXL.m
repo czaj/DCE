@@ -938,6 +938,16 @@ if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGra
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
 end
+% LL_mxl returns scores without an error also for the specifications it has none for
+hasScores = isempty(EstimOpt.ExpB) && ~any(EstimOpt.Dist > 1 & ~ismember(EstimOpt.Dist,[4 9:17]));
+if EstimOpt.HessEstFix == 5 && any(EstimOpt.Dist == 2)
+    EstimOpt.HessEstFix = 3;
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - the likelihood with Dist = 2 has kinks. The numerical Hessian is usually not positive definite and gives no standard errors; EstimOpt.HessEstFix = 1 (BHHH) gives them \n')
+end
+differences = 'ex-post calculated as central differences of the analytical gradient'; % HessEstFix = 5
+if ~hasScores
+    differences = 'ex-post calculated as central differences of the log-likelihood (hessianFromValues)';
+end
 
 if any(INPUT.W ~= 1) && ((EstimOpt.ApproxHess == 0 && EstimOpt.NumGrad == 0) || EstimOpt.HessEstFix == 4)
     error('MXL:WeightsWithAnalyticalHessian', ...
@@ -986,7 +996,7 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
         case 5
-            cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
+            cprintf('*Black',[differences ' \n'])
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -1010,7 +1020,7 @@ else
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
         case 5
-            cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
+            cprintf('*Black',[differences ' \n'])
     end
 end
 fprintf('\n')
@@ -1209,8 +1219,6 @@ Results.b0_old = b0;
 
 LLfun2 = @(B) LL_mxl(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,err_mtx,EstimOpt,B);
 
-% LL_mxl returns scores without an error also for the specifications it has none for
-hasScores = isempty(EstimOpt.ExpB) && ~any(EstimOpt.Dist > 1 & ~ismember(EstimOpt.Dist,[4 9:17]));
 if EstimOpt.HessEstFix == 0 && (isempty(Results.hess) || any(~isfinite(Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1)),'all'))
     % The step with which fminunc differences is zero for a parameter that is exactly 0 (one without effect on the
     % likelihood that started there): NaN. No Hessian at all if an output function of the user stopped the optimizer.
@@ -1248,15 +1256,14 @@ elseif EstimOpt.HessEstFix == 4
     [Results.LLdetailed,~,Results.hess] = LLfun2(Results.bhat);
     % no weighting?
 elseif EstimOpt.HessEstFix == 5
-    if ~hasScores
-        cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - analytical gradient not available for this specification \n')
-        EstimOpt.HessEstFix = 3;
-        Results.LLdetailed = LLfun2(Results.bhat);
-        Results.hess = hessian(@(B) sum(INPUT.W.*LLfun2(B)),Results.bhat);
-    else
+    if hasScores
         [Results.LLdetailed,Results.jacobian] = LLfun2(Results.bhat);
         Results.jacobian = Results.jacobian.*INPUT.W;
         Results.hess = hessianFromGradient(@(B) mxlGradient(LLfun2,INPUT.W,B),Results.bhat,EstimOpt.BActive);
+    else
+        Results.LLdetailed = LLfun2(Results.bhat);
+        Results.jacobian = numdiff(@(B) INPUT.W.*LLfun2(B),INPUT.W.*Results.LLdetailed,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
+        [Results.hess,EstimOpt.HessEstFix] = hessianFromValues(@(B) sum(INPUT.W.*LLfun2(B)),Results.bhat,EstimOpt.BActive);
     end
 end
 Results.LLdetailed = Results.LLdetailed.*INPUT.W;
@@ -2057,7 +2064,7 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
         case 4
             outHessian = [outHessian,'ex-post calculated analytically'];
         case 5
-            outHessian = [outHessian,'ex-post calculated as central differences of the analytical gradient'];
+            outHessian = [outHessian,differences];
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -2081,7 +2088,7 @@ else
         case 4
             outHessian = [outHessian,'ex-post calculated analytically'];
         case 5
-            outHessian = [outHessian,'ex-post calculated as central differences of the analytical gradient'];
+            outHessian = [outHessian,differences];
     end
 end
 Tail(17,2) = {outHessian};
@@ -2379,8 +2386,7 @@ function EstimOpt = hessSettingsOff(EstimOpt,reason,fixHessEstFix)
 % names every setting it changes. EstimOpt.ApproxHess only concerns what the
 % optimizer is given, so the ex-post estimator the user asked for is kept;
 % EstimOpt.HessEstFix = 4 is the one value that cannot be kept here, because it
-% is the missing analytical Hessian, and becomes 5 (central differences of the
-% analytical gradient) when a gradient is available and 0 otherwise.
+% is the missing analytical Hessian, and becomes the default, 5.
 if nargin < 3 || isempty(fixHessEstFix)
     fixHessEstFix = true;
 end
@@ -2390,11 +2396,7 @@ if EstimOpt.ApproxHess ~= 1
     EstimOpt.ApproxHess = 1;
 end
 if fixHessEstFix && EstimOpt.HessEstFix == 4
-    if EstimOpt.NumGrad == 0
-        HessEstFixNew = 5;
-    else
-        HessEstFixNew = 0;
-    end
+    HessEstFixNew = 5;
     parts{end+1} = sprintf('EstimOpt.HessEstFix from 4 to %d',HessEstFixNew);
     EstimOpt.HessEstFix = HessEstFixNew;
 end

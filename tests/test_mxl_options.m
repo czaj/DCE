@@ -5,7 +5,7 @@ function test_mxl_options(parts)
 %               the gradient with FullCov 0 and 1, and parameters with BActive = 0 stay with
 %               trust-region and this Hessian. Before, FullCov = 0 had the derivatives of another
 %               model (mean + sd^2*draw): SE of the standard deviations divided by 2*sd.
-% 'optimizer'   NumGrad = 1, ConstVarActive = 1 and L-BFGS with the default HessEstFix = 0 give the
+% 'optimizer'   NumGrad = 1, ConstVarActive = 1 and L-BFGS with HessEstFix = 0 give the
 %               standard errors of the observed Hessian. Before, the difference of a numerical
 %               gradient (noise, usually no standard errors), the quasi-Newton approximation of
 %               fmincon, and an error after the estimation with L-BFGS.
@@ -65,11 +65,11 @@ end
 
 function part_optimizer()
 D = choices(2,120); F = struct('Dist',[0 0 1],'HessEstFix',5); a = estimate(D,F);
-[c,text] = estimate(D,struct('Dist',[0 0 1],'NumGrad',1),a.bhat); gap = se(c,a);
+[c,text] = estimate(D,struct('Dist',[0 0 1],'HessEstFix',0,'NumGrad',1),a.bhat); gap = se(c,a);
 assert(gap < 5e-3 && c.EstimOpt.HessEstFix == 3 && contains(text,'HessEstFix from 0 to 3'),'MXL, NumGrad = 1: SE differ by %.2g from those of the analytical gradient.',gap);
-F.BActive = [1 1 1 1 0 1]; b = [a.bhat(1:4);.4;a.bhat(6)]; h = estimate(D,F,b); F = rmfield(F,'HessEstFix'); F.ConstVarActive = 1; k = estimate(D,F,b); gap(2) = se(k,h);
+F.BActive = [1 1 1 1 0 1]; b = [a.bhat(1:4);.4;a.bhat(6)]; h = estimate(D,F,b); F.HessEstFix = 0; F.ConstVarActive = 1; k = estimate(D,F,b); gap(2) = se(k,h);
 assert(k.bhat(5) == .4 && abs(k.LL-h.LL) < 1e-4 && gap(2) < 5e-3 && k.EstimOpt.HessEstFix == 5,'MXL, ConstVarActive = 1: held parameter %.4f, LL %.4f instead of %.4f, SE differ by %.2g.',k.bhat(5),k.LL,h.LL,gap(2));
-F = struct('Dist',[0 0 1],'HessianApproximation','lbfgs'); c = estimate(D,F,a.bhat); gap(3) = se(c,a); assert(gap(3) < 5e-3 && c.EstimOpt.HessEstFix == 5,'MXL, L-BFGS: SE differ by %.2g.',gap(3));
+F = struct('Dist',[0 0 1],'HessEstFix',0,'HessianApproximation','lbfgs'); c = estimate(D,F,a.bhat); gap(3) = se(c,a); assert(gap(3) < 5e-3 && c.EstimOpt.HessEstFix == 5,'MXL, L-BFGS: SE differ by %.2g.',gap(3));
 fprintf('MXL_OPTIMIZER_HESSIAN_PASS SE differ by %.1e with NumGrad = 1, %.1e with ConstVarActive = 1, %.1e with L-BFGS\n',gap);
 end
 
@@ -103,8 +103,9 @@ for k = 1:numel(r.bhat), e = zeros(size(r.bhat)); e(k) = 1e-5*max(1,abs(r.bhat(k
 name = sprintf('Dist %s, ExpB %d, HessEstFix %d',mat2str(F.Dist),isfield(F,'ExpB'),r.EstimOpt.HessEstFix); differ = NaN;
 assert(isequal(size(r.jacobian),size(J)),'MXL, %s: %d scores for %d parameters.',name,size(r.jacobian,2),numel(r.bhat));
 gap = max(abs(r.jacobian-J),[],'all')/max(abs(J),[],'all');
-if all(isfinite(r.std)) % not with Dist 6 and 7 in this sample
-    if isfield(F,'RobustStd'), H = inv(r.hess); want = sqrt(diag(H*(J'*J)*H)); else, want = sqrt(diag(inv(J'*J))); end, differ = max(abs(r.std./want-1));
+k = isfinite(r.std); % none with Dist 6 and 7 in this sample; not for the logarithm of a standard deviation that has gone to 0 (ExpB)
+if any(k)
+    G = J(:,k); if isfield(F,'RobustStd'), H = inv(r.hess); want = sqrt(diag(H*(G'*G)*H)); else, want = sqrt(diag(inv(G'*G))); end, differ = max(abs(r.std(k)./want-1));
 end
 assert(gap < 1e-4 && (differ < 1e-2 || any(ismember(F.Dist,[6 7]))),'MXL, %s: scores differ by %.2g from finite differences, standard errors by %.2g.',name,gap,differ);
 fprintf('MXL_SCORES_PASS %s: scores %.1e, standard errors %.1e\n',name,gap,differ);
@@ -119,7 +120,7 @@ end
 P = D; P.Xa(:,1) = abs(P.Xa(:,1))+.5; F = struct('Dist',[0 0 0],'HessEstFix',5,'NLTVariables',1,'NLTType',1); a = estimate(P,F); F.NumGrad = 1; c = estimate(P,F,a.bhat); gap(2) = se(c,a);
 assert(gap(2) < 1e-3,'MXL, transformed variable, NumGrad = 1, HessEstFix = 5: SE differ by %.2g.',gap(2));
 D = choices(4,200); F = struct('Dist',[0 0 0],'ExpB',[0 0 0 1 1 1],'HessEstFix',3); a = estimate(D,F,[.9;.7;-.8;-.3;-.4;-.5]); F.HessEstFix = 4; [c,text] = estimate(D,F,[.9;.7;-.8;-.3;-.4;-.5]); gap(3) = se(c,a);
-assert(gap(3) < .03 && contains(text,'HessEstFix from 4 to 0'),'MXL, ExpB with HessEstFix = 4: SE differ by %.2g from the numerical Hessian.',gap(3));
+assert(gap(3) < .03 && c.EstimOpt.HessEstFix == 5 && contains(text,'HessEstFix from 4 to 5'),'MXL, ExpB with HessEstFix = 4: SE differ by %.2g from the numerical Hessian.',gap(3));
 fprintf('MXL_DERIVATIVES_PASS SE differ by %.1e (FullCov = 1), %.1e (transformed variable), %.1e (ExpB)\n',gap);
 end
 
@@ -302,7 +303,7 @@ fprintf('MXL_THREE_ARGUMENTS_PASS\n');
 end
 
 function part_zero()
-D = choices(2,100); D.Xa = [D.Xa(:,1:2),zeros(size(D.Xa,1),1),D.Xa(:,3)]; F = struct('Dist',[0 0 0 1],'HessEstFix',5); a = estimate(D,F); G = rmfield(F,'HessEstFix'); [c,text] = estimate(D,G);
+D = choices(2,100); D.Xa = [D.Xa(:,1:2),zeros(size(D.Xa,1),1),D.Xa(:,3)]; F = struct('Dist',[0 0 0 1],'HessEstFix',5); a = estimate(D,F); G = F; G.HessEstFix = 0; [c,text] = estimate(D,G);
 assert(isequal(find(isnan(c.std))',[3 7]) && se(c,a) < 1e-3 && contains(text,'HessEstFix from 0 to 5') && c.stats(9) == 8,'MXL, an attribute that is always 0: SE %s, with HessEstFix = 5 %s.',mat2str(c.std',3),mat2str(a.std',3));
 b = a.bhat; b(6) = 0; for h = [0 3 5], F.HessEstFix = h; F.BActive = [1 1 1 1 1 0 1 1]; c = estimate(D,F,b); assert(isequal(find(isnan(c.std))',[3 6 7]) && c.stats(9) == 7,'MXL, a parameter held at 0 and an attribute that is always 0, HessEstFix = %d: SE %s.',h,mat2str(c.std',3)); end
 fprintf('MXL_ZERO_PARAMETER_PASS\n');

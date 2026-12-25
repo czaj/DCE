@@ -1123,6 +1123,10 @@ if EstimOpt.HessEstFix == 0 && ~EstimOpt.HybridFitOnly && (EstimOpt.ConstVarActi
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
 end
+if EstimOpt.HessEstFix == 5 && ~EstimOpt.HybridFitOnly && any(EstimOpt.Dist == 2)
+    EstimOpt.HessEstFix = 3;
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - the likelihood with Dist = 2 has kinks. The numerical Hessian is usually not positive definite and gives no standard errors; EstimOpt.HessEstFix = 1 (BHHH) gives them \n')
+end
 if ~isequal(OptimOpt.Algorithm,'quasi-newton') && isequal(OptimOpt.Hessian,'user-supplied') && EstimOpt.ApproxHess == 0
     EstimOpt.ApproxHess = 1;
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.ApproxHess from 0 to 1 - the Hessian supplied to the optimizer is BHHH, analytical Hessian not available for HMNL \n')
@@ -1321,14 +1325,8 @@ elseif EstimOpt.HessEstFix == 4
     EstimOpt.HessEstFix = 3;
     Results.hess = hessian(@(B) sum(INPUT.W.*LL_hmnl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat);
 elseif EstimOpt.HessEstFix == 5
-    if any(EstimOpt.Dist == 2)
-        cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - analytical gradient not available for this specification \n')
-        EstimOpt.HessEstFix = 3;
-        Results.hess = hessian(@(B) sum(INPUT.W.*LL_hmnl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat);
-    else
-        LLscore = @(B) LL_hmnl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B);
-        Results.hess = hessianFromGradient(@(B) hybridGradient(LLscore,INPUT.W,B),Results.bhat,EstimOpt.BActive);
-    end
+    LLscore = @(B) LL_hmnl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B);
+    Results.hess = hessianFromGradient(@(B) hybridGradient(LLscore,INPUT.W,B),Results.bhat,EstimOpt.BActive);
 end
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
     Results.hess = Results.jacobian(:,EstimOpt.BActive == 1)'*Results.jacobian(:,EstimOpt.BActive == 1);

@@ -7,13 +7,14 @@ function test_draws_hessian_options(parts)
 % 'gmxl'   HessEstFix = 4 and 5, which stopped after the estimation and lost it.
 %          The Hessian equals finite differences of the gradient of the model,
 %          also with weights and with a constrained parameter.
-% 'hlc'    the same for HLC, which has no analytical gradient: 4 and 5 give the
-%          numerical Hessian (3), equal to second differences of the likelihood.
+% 'hlc'    the same for HLC, which has no analytical gradient: 4 gives the numerical
+%          Hessian (3), 5 differences of the log-likelihood, equal to second differences.
 % 'hybrid' HMNL, HMXL and MIMIC: 4 stopped them after the estimation, and so did 5
 %          in HMXL with Dist = 2 (in HMNL it used a wrong gradient). Both give 3.
 % 'vce'    MDCEV and MMDCEV: the same for 4.
 % 'lml'    LML: 4 (gives 3) and 5, equal to finite differences of its gradient.
-% 'mxl'    MXL: 5 gives 3 where there is no analytical gradient (Dist = 2, 5-7, ExpB).
+% 'mxl'    MXL: 5 uses differences of the log-likelihood where there is no analytical gradient (Dist = 5-7, ExpB), and gives 3 with
+%          Dist = 2, whose likelihood has kinks.
 % 'mdcev'  MDCEV and MMDCEV with the default Display and NumGrad, with which MDCEV returned
 %          empty results: the same estimates as with Display = 0 and as with NumGrad = 1.
 if nargin < 1, parts = {'lcmxl','gmxl','hlc','hybrid','vce','lml','mxl','mdcev'}; end
@@ -43,6 +44,7 @@ end
 E.Draws = 6; E.Dist = [2 0 1 0 2 1]; r = estimate('LCMXL',b,I,R,E,O,15);
 start = estimate('LCMXL',b,I,R,E,O,0);
 assert(r.LL > start.LL+1 && all(isfinite(r.bhat)),'LCMXL with Dist = 2 does not improve on its starting values.');
+numericalInstead('LCMXL',b,I,R,E,O,5,3); % the likelihood has kinks
 fprintf('LCMXL_DIST2_ESTIMATION_PASS LL %.4f from %.4f\n',r.LL,start.LL);
 end
 
@@ -108,8 +110,8 @@ for variant = 1:3
     assert(all(isnan(r{5}.std(~active))) && contains(text{5},'central differences of the analytical gradient'),'GMXL: constrained parameter or the printed label.');
     fprintf('GMXL_HESSIAN_PASS variant %d: LL %.4f, Hessian difference %.1e, SE difference %.1e\n',variant,r{5}.LL,gap,gapSE);
 end
-F = E; F.NumGrad = 1; F.HessEstFix = 5; [a,text] = estimate('GMXL',b,I,R,F,O,3); F.HessEstFix = 3; c = estimate('GMXL',b,I,R,F,O,3);
-assert(isequaln(a.std,c.std) && contains(text,'HessEstFix from 5 to 3'),'GMXL without the analytical gradient: HessEstFix 5 must give the numerical Hessian and say so.');
+F = E; F.NumGrad = 1; likelihoodInstead('GMXL',b,I,R,F,O,3);
+F = E; F.Dist = [2 0 1]; numericalInstead('GMXL',b,I,R,F,O,5,3); % kinks
 fprintf('GMXL_NUMERICAL_GRADIENT_PASS\n');
 end
 
@@ -130,9 +132,9 @@ for i = 1:K, near(i,:) = [f(x+D(:,i)),f(x-D(:,i))]; H(i,i) = (sum(near(i,:))-2*f
 for i = 1:K, for j = 1:i-1, H(i,j) = (f(x+D(:,i)+D(:,j))+f(x-D(:,i)-D(:,j))-sum(near(i,:))-sum(near(j,:))+2*f0)/(2*s(i)*s(j)); H(j,i) = H(i,j); end, end
 gapSE = max(abs(r{5}.std./sqrt(diag(inv(H)))-1));
 assert(gapSE < 1e-3,'HLC, HessEstFix 5: SE differ from second differences by %.2g.',gapSE);
-for h = [4 5]
-    assert(isequal(r{h}.hess,r{3}.hess) && isequaln(r{h}.std,r{3}.std) && contains(text{h},sprintf('HessEstFix from %d to 3',h)),'HLC: HessEstFix %d must give the numerical Hessian and say so.',h);
-end
+assert(isequal(r{4}.hess,r{3}.hess) && isequaln(r{4}.std,r{3}.std) && contains(text{4},'HessEstFix from 4 to 3'),'HLC: HessEstFix 4 must give the numerical Hessian and say so.');
+gap = max(abs(r{5}.std./r{3}.std-1));
+assert(r{5}.EstimOpt.HessEstFix == 5 && gap < 1e-3 && contains(text{5},'central differences of the log-likelihood (hessianFromValues)') && ~contains(text{5},'HessEstFix from'),'HLC: HessEstFix 5 used %d, SE differ by %.2g from those of the numerical Hessian.',r{5}.EstimOpt.HessEstFix,gap);
 fprintf('HLC_HESSIAN_PASS LL %.4f, SE difference from second differences %.1e\n',r{5}.LL,gapSE);
 end
 
@@ -227,7 +229,7 @@ for variant = 1:3
     assert(~any(r.std(~active) > 0) && contains(text,'central differences of the analytical gradient'),'LML: constrained parameter or the printed label.');
     fprintf('LML_HESSIAN_PASS variant %d: LL %.4f, Hessian difference %.1e, SE difference %.1e\n',variant,r.LL,gap,gapSE);
 end
-F = E; F.NumGrad = 1; numericalInstead('LML',b,I,R,F,O,5,3);
+F = E; F.NumGrad = 1; likelihoodInstead('LML',b,I,R,F,O,3);
 fprintf('LML_NUMERICAL_GRADIENT_PASS\n');
 end
 
@@ -236,7 +238,7 @@ function part_mxl()
 [I,R,E,O,b] = choices('GMXL'); b = b(1:6);
 for v = {{'Dist',[2 0 1],b},{'Dist',[5 0 1],[]},{'Dist',[6 0 1],[]},{'Dist',[7 0 1],[]},{'ExpB',[0 0 1 0 0 0]',b}}
     F = E; if strcmp(v{1}{1},'ExpB'), F.Dist = [0 0 0]; end
-    F.(v{1}{1}) = v{1}{2}; r = numericalInstead('MXL',v{1}{3},I,R,F,O,5,5);
+    F.(v{1}{1}) = v{1}{2}; if F.Dist(1) == 2, r = numericalInstead('MXL',v{1}{3},I,R,F,O,5,5); else, r = likelihoodInstead('MXL',v{1}{3},I,R,F,O,5); end
     fprintf('MXL_NO_GRADIENT_PASS %s %s: LL %.4f\n',v{1}{1},mat2str(v{1}{2}),r.LL);
 end
 E.HessEstFix = 5; [r,text] = estimate('MXL',b,I,R,E,O,5);
@@ -244,6 +246,17 @@ assert(r.EstimOpt.HessEstFix == 5 && ~contains(text,'HessEstFix from'),'MXL: Hes
 end
 
 %% Common
+function r = likelihoodInstead(model,b,I,R,E,O,varargin)
+% HessEstFix = 5 without an analytical gradient: differences of the log-likelihood, equal to the numerical Hessian (3) or, if
+% they have a negative curvature, replaced by it, with a message. The Hessians are compared, scaled to a unit diagonal: some of
+% these points are no maximum, and some models are not identified.
+E.HessEstFix = 3; a = estimate(model,b,I,R,E,O,varargin{:}); E.HessEstFix = 5; [r,text] = estimate(model,b,I,R,E,O,varargin{:}); used = r.EstimOpt.HessEstFix; s = sqrt(abs(diag(a.hess)));
+gap = Inf; if isequal(size(r.hess),size(a.hess)), gap = max(abs((r.hess-a.hess)./(s*s')),[],'all'); end
+assert(isequal(a.bhat,r.bhat) && any(r.hess(:) ~= 0) && contains(text,'central differences of the log-likelihood (hessianFromValues)') && contains(text,'HessEstFix from 5 to 3') == (used == 3) && gap < 1e-3*(used == 5)+eps,...
+    '%s without the analytical gradient: HessEstFix 5 used %d, the scaled Hessian differs by %.2g from the numerical one; SE %s and %s.',model,used,gap,mat2str(r.std',3),mat2str(a.std',3));
+fprintf('%s_LIKELIHOOD_DIFFERENCES_PASS HessEstFix used %d, the scaled Hessian differs by %.1e from the numerical one\n',model,used,gap);
+end
+
 function r = numericalInstead(model,b,I,R,E,O,option,varargin)
 % HessEstFix = option gives exactly the numerical Hessian (3) and says so.
 E.HessEstFix = 3; a = estimate(model,b,I,R,E,O,varargin{:}); E.HessEstFix = option; [r,text] = estimate(model,b,I,R,E,O,varargin{:});

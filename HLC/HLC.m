@@ -756,6 +756,10 @@ if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGra
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
 end
+if EstimOpt.HessEstFix == 4
+    EstimOpt.HessEstFix = 3;
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 4 to 3 - analytical Hessian not available for HLC \n')
+end
 
 cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
 
@@ -783,7 +787,7 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
         case 5
-            cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
+            cprintf('*Black','ex-post calculated as central differences of the log-likelihood (hessianFromValues) \n')
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -807,7 +811,7 @@ else
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
         case 5
-            cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
+            cprintf('*Black','ex-post calculated as central differences of the log-likelihood (hessianFromValues) \n')
     end
 end
 
@@ -866,10 +870,8 @@ elseif EstimOpt.HessEstFix == 3
     % the numerical Hessian goes into Results.hess; assigning it to
     % Results.jacobian left Results.hess unset and failed below
     Results.hess = hessian(@(B) sum(INPUT.W.*LL_hlc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat);
-elseif EstimOpt.HessEstFix == 4 || EstimOpt.HessEstFix == 5
-    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from %d to 3 - analytical gradient and Hessian not available for HLC \n',EstimOpt.HessEstFix)
-    EstimOpt.HessEstFix = 3;
-    Results.hess = hessian(@(B) sum(INPUT.W.*LL_hlc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat);
+elseif EstimOpt.HessEstFix == 5
+    [Results.hess,EstimOpt.HessEstFix] = hessianFromValues(@(B) sum(INPUT.W.*LL_hlc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat,EstimOpt.BActive);
 end
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
     Results.hess = Results.jacobian'*Results.jacobian;
@@ -1147,6 +1149,8 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
             outHessian = [outHessian,'ex-post calculated numerically'];
         case 4
             outHessian = [outHessian,'ex-post calculated analytically'];
+        case 5
+            outHessian = [outHessian,'ex-post calculated as central differences of the log-likelihood (hessianFromValues)'];
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -1169,6 +1173,8 @@ else
             outHessian = [outHessian,'ex-post calculated numerically'];
         case 4
             outHessian = [outHessian,'ex-post calculated analytically'];
+        case 5
+            outHessian = [outHessian,'ex-post calculated as central differences of the log-likelihood (hessianFromValues)'];
     end
 end
 

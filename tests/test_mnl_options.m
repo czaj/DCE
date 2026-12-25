@@ -4,7 +4,7 @@ function test_mnl_options(parts)
 % 'underflow'   the log-probability of an alternative far below the best one is finite, and
 %               ConstVarActive = 1 (fmincon) gives the estimates of BActive. Before, fmincon stopped
 %               at its first step ("returned Inf or -Inf") on ordinary data.
-% 'optimizer'   NumGrad = 1, ConstVarActive = 1 and L-BFGS with the default HessEstFix = 0 give the
+% 'optimizer'   NumGrad = 1, ConstVarActive = 1 and L-BFGS with HessEstFix = 0 give the
 %               standard errors of the observed Hessian. Before, the difference of a numerical
 %               gradient (off by up to 24%, or not available), the quasi-Newton approximation of
 %               fmincon, and an error after the estimation with L-BFGS.
@@ -47,13 +47,13 @@ end
 
 function part_optimizer()
 for space = 0:1
-    D = choices(31+space,300); a = estimate(D,struct('WTP_space',space,'HessEstFix',5)); [c,text] = estimate(D,struct('WTP_space',space,'NumGrad',1,'Display',1)); gap = max(abs(c.std./a.std-1));
+    D = choices(31+space,300); a = estimate(D,struct('WTP_space',space,'HessEstFix',5)); [c,text] = estimate(D,struct('WTP_space',space,'HessEstFix',0,'NumGrad',1,'Display',1)); gap = max(abs(c.std./a.std-1));
     assert(abs(c.LL-a.LL) < 1e-5 && gap < 5e-3 && c.EstimOpt.HessEstFix == 3 && contains(text,'HessEstFix from 0 to 3'),'MNL, WTP_space %d, NumGrad = 1: SE differ by %.2g from those of the analytical gradient.',space,gap);
     fprintf('MNL_NUMERICAL_GRADIENT_SE_PASS WTP_space %d: SE differ by %.1e\n',space,gap);
 end
-D = choices(606,200); b0 = [.1;.1;.3;.1]; k = [1 2 4]; a = estimate(D,struct('BActive',[1 1 0 1],'HessEstFix',4),b0); c = estimate(D,struct('BActive',[1 1 0 1],'ConstVarActive',1),b0); gap = max(abs(c.std(k)./a.std(k)-1));
+D = choices(606,200); b0 = [.1;.1;.3;.1]; k = [1 2 4]; a = estimate(D,struct('BActive',[1 1 0 1],'HessEstFix',4),b0); c = estimate(D,struct('BActive',[1 1 0 1],'HessEstFix',0,'ConstVarActive',1),b0); gap = max(abs(c.std(k)./a.std(k)-1));
 assert(gap < 1e-3 && c.EstimOpt.HessEstFix == 5,'MNL, ConstVarActive = 1: SE differ by %.2g.',gap);
-for h = {'lbfgs',{'lbfgs',5}}, c = estimate(D,struct('BActive',[1 1 0 1],'HessianApproximation',h),b0); gap(end+1) = max(abs(c.std(k)./a.std(k)-1)); assert(gap(end) < 1e-3 && c.EstimOpt.HessEstFix == 5,'MNL, L-BFGS: SE differ by %.2g.',gap(end)); end %#ok<AGROW>
+for h = {'lbfgs',{'lbfgs',5}}, c = estimate(D,struct('BActive',[1 1 0 1],'HessEstFix',0,'HessianApproximation',h),b0); gap(end+1) = max(abs(c.std(k)./a.std(k)-1)); assert(gap(end) < 1e-3 && c.EstimOpt.HessEstFix == 5,'MNL, L-BFGS: SE differ by %.2g.',gap(end)); end %#ok<AGROW>
 fprintf('MNL_CONSTRAINED_SE_PASS SE differ by %.1e, with L-BFGS by %.1e and %.1e\n',gap);
 end
 
@@ -117,10 +117,10 @@ fprintf('MNL_EXPB_TABLE_PASS table differs from the model without ExpB by %.1e\n
 end
 
 function part_labels()
-D = choices(62,100); F = struct('Algorithm','trust-region','Hessian','user-supplied','ApproxHess',0,'Display',1); [r,text] = estimate(D,F); a = estimate(D,struct('HessEstFix',1));
+D = choices(62,100); F = struct('HessEstFix',0,'Algorithm','trust-region','Hessian','user-supplied','ApproxHess',0,'Display',1); [r,text] = estimate(D,F); a = estimate(D,struct('HessEstFix',1));
 assert(max(abs(r.std./a.std-1)) < 1e-4 && ~contains(text,'user-supplied, analytical,') && contains(text,'user-supplied, BHHH'),'MNL, user-supplied Hessian: the output does not say that it is the BHHH matrix.');
 [r,text] = estimate(D,struct('WTP_space',1,'HessEstFix',4,'Display',1)); assert(r.EstimOpt.HessEstFix == 5 && ~contains(text,'calculated analytically') && contains(text,'differences of the analytical gradient'),'MNL, HessEstFix = 4 in WTP-space: label of the Hessian.');
-[~,text] = estimate(D,struct('NumGrad',1,'HessEstFix',5,'Display',1)); assert(contains(text,'differences of the numerical gradient'),'MNL, HessEstFix = 5 with NumGrad = 1: label of the Hessian.');
+[~,text] = estimate(D,struct('NumGrad',1,'HessEstFix',5,'Display',1)); assert(contains(text,'central differences of the log-likelihood') && ~contains(text,'HessEstFix from'),'MNL, HessEstFix = 5 with NumGrad = 1: label of the Hessian.');
 assert(numel(strfind(estimateText(D,struct('WTP_space',1)),'max|dB|')) == 1,'MNL in WTP-space: the iterations of the auxiliary model are printed.');
 fprintf('MNL_LABELS_PASS\n');
 end
@@ -160,8 +160,8 @@ end
 function part_linesearch()
 changed = 0;
 for seed = [2 44 207 505 529 602] % samples in which it happened in R2026b
-    D = choices(seed,40); a = estimate(D,struct('WTP_space',1)); c = estimate(D,struct('WTP_space',1,'HessEstFix',5)); gap = max(abs(a.std./c.std-1)); changed = changed+(a.EstimOpt.HessEstFix == 5);
-    assert(isequal(a.bhat,c.bhat) && gap < 1e-3,'MNL, sample %d, exit flag %d: default SE %s, with HessEstFix = 5 %s.',seed,a.exitf,mat2str(a.std',3),mat2str(c.std',3));
+    D = choices(seed,40); a = estimate(D,struct('WTP_space',1,'HessEstFix',0)); c = estimate(D,struct('WTP_space',1,'HessEstFix',5)); gap = max(abs(a.std./c.std-1)); changed = changed+(a.EstimOpt.HessEstFix == 5);
+    assert(isequal(a.bhat,c.bhat) && gap < 1e-3,'MNL, sample %d, exit flag %d: SE with HessEstFix = 0 %s, with HessEstFix = 5 %s.',seed,a.exitf,mat2str(a.std',3),mat2str(c.std',3));
 end
 r = struct('hess',diag([4 100]),'g',[1e-6;0]); assert(hessian_at_solution(r,r.g,[true true]) && ~hessian_at_solution(r,[0;0],[true true]) && hessian_at_solution(r,[0;0],[false true]) && hessian_at_solution(r,r.g+1e-13,[true true]),'hessian_at_solution');
 fprintf('MNL_LINE_SEARCH_HESSIAN_PASS HessEstFix changed in %d of 6 samples\n',changed);

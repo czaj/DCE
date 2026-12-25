@@ -409,7 +409,7 @@ else
 end
 
 if isfield(EstimOpt,'HessEstFix') == 0 || isempty(EstimOpt.HessEstFix)
-    EstimOpt.HessEstFix = 0;
+    EstimOpt.HessEstFix = 5; % as in the DataClean functions
 end 
 if isfield(EstimOpt,'RobustStd') && ~isempty(EstimOpt.RobustStd) && EstimOpt.RobustStd ~= 0
     if EstimOpt.Display ~= 0

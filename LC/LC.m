@@ -375,6 +375,10 @@ if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGra
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
 end
+differences = 'ex-post calculated as central differences of the analytical gradient'; % HessEstFix = 5
+if EstimOpt.NumGrad ~= 0
+    differences = 'ex-post calculated as central differences of the log-likelihood (hessianFromValues)';
+end
 
 cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
 
@@ -402,7 +406,7 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
         case 5
-            cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
+            cprintf('*Black',[differences ' \n'])
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -426,7 +430,7 @@ else
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
         case 5
-            cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
+            cprintf('*Black',[differences ' \n'])
     end
 end
 
@@ -573,9 +577,7 @@ elseif EstimOpt.HessEstFix == 5
     if EstimOpt.NumGrad == 0
         Results.hess = hessianFromGradient(@(B) lcGradient(INPUT,EstimOpt,B),Results.bhat,EstimOpt.BActive);
     else
-        cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - central differences of the gradient need the analytical gradient (EstimOpt.NumGrad = 0) \n')
-        EstimOpt.HessEstFix = 3;
-        Results.hess = hessian(@(B) sum(INPUT.W.*LL_lc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xs,INPUT.MissingInd,EstimOpt,B)),Results.bhat);
+        [Results.hess,EstimOpt.HessEstFix] = hessianFromValues(@(B) sum(INPUT.W.*LL_lc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xs,INPUT.MissingInd,EstimOpt,B)),Results.bhat,EstimOpt.BActive);
     end
 end
 
@@ -831,7 +833,7 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
         case 4
             outHessian = [outHessian,'ex-post calculated analytically'];
         case 5
-            outHessian = [outHessian,'ex-post calculated as central differences of the analytical gradient'];
+            outHessian = [outHessian,differences];
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -855,7 +857,7 @@ else
         case 4
             outHessian = [outHessian,'ex-post calculated analytically'];
         case 5
-            outHessian = [outHessian,'ex-post calculated as central differences of the analytical gradient'];
+            outHessian = [outHessian,differences];
     end
 end
 

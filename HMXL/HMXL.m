@@ -1095,6 +1095,15 @@ if EstimOpt.HessEstFix == 0 && ~EstimOpt.HybridFitOnly && (EstimOpt.ConstVarActi
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
 end
+hasScores = ~(any(EstimOpt.Dist > 1) || (EstimOpt.FullCov == 2 && legacyHybrid && (EstimOpt.mCT == 1 || any(EstimOpt.MissingAlt(:) == 1) || EstimOpt.NLatent > 1 || any(EstimOpt.MeaSpecMatrix > 0)))); % analytical ones
+if EstimOpt.HessEstFix == 5 && ~EstimOpt.HybridFitOnly && any(EstimOpt.Dist == 2)
+    EstimOpt.HessEstFix = 3;
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - the likelihood with Dist = 2 has kinks. The numerical Hessian is usually not positive definite and gives no standard errors; EstimOpt.HessEstFix = 1 (BHHH) gives them \n')
+end
+differences = 'central differences of analytical gradient'; % HessEstFix = 5
+if ~hasScores
+    differences = 'central differences of the log-likelihood (hessianFromValues)';
+end
 if ~isequal(OptimOpt.Algorithm,'quasi-newton') && isequal(OptimOpt.Hessian,'user-supplied') && EstimOpt.ApproxHess == 0
     EstimOpt.ApproxHess = 1;
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.ApproxHess from 0 to 1 - the Hessian supplied to the optimizer is BHHH, analytical Hessian not available for HMXL \n')
@@ -1129,7 +1138,7 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
         case 5
-            cprintf('*Black','central differences of analytical gradient \n')
+            cprintf('*Black',[differences ' \n'])
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -1153,7 +1162,7 @@ else
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
         case 5
-            cprintf('*Black','central differences of analytical gradient \n')
+            cprintf('*Black',[differences ' \n'])
     end
 end
 
@@ -1294,13 +1303,11 @@ elseif EstimOpt.HessEstFix == 4
     EstimOpt.HessEstFix = 3;
     Results.hess = hessian(@(B) sum(INPUT.W.*LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat);
 elseif EstimOpt.HessEstFix == 5
-    if any(EstimOpt.Dist > 1) || (EstimOpt.FullCov == 2 && legacyHybrid && (EstimOpt.mCT == 1 || any(EstimOpt.MissingAlt(:) == 1) || EstimOpt.NLatent > 1 || any(EstimOpt.MeaSpecMatrix > 0)))
-        cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - analytical gradient not available for this specification \n')
-        EstimOpt.HessEstFix = 3;
-        Results.hess = hessian(@(B) sum(INPUT.W.*LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B),1),Results.bhat);
-    else
-        LLscore = @(B) LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B);
+    LLscore = @(B) LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,B);
+    if hasScores
         Results.hess = hessianFromGradient(@(B) hybridGradient(LLscore,INPUT.W,B),Results.bhat,EstimOpt.BActive);
+    else
+        [Results.hess,EstimOpt.HessEstFix] = hessianFromValues(@(B) sum(INPUT.W.*LLscore(B),1),Results.bhat,EstimOpt.BActive);
     end
 end
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
@@ -1777,7 +1784,7 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
         case 4
             outHessian = [outHessian,'ex-post calculated analytically'];
         case 5
-            outHessian = [outHessian,'central differences of analytical gradient'];
+            outHessian = [outHessian,differences];
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -1801,7 +1808,7 @@ else
         case 4
             outHessian = [outHessian,'ex-post calculated analytically'];
         case 5
-            outHessian = [outHessian,'central differences of analytical gradient'];
+            outHessian = [outHessian,differences];
     end
 end
 

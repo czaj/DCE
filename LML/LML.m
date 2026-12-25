@@ -567,6 +567,10 @@ if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGra
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0 && isequal(OptimOpt.GradObj,'on'));
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
 end
+differences = 'central differences of the analytical gradient'; % HessEstFix = 5
+if ~(isequal(OptimOpt.GradObj,'on') && EstimOpt.NumGrad == 0)
+    differences = 'central differences of the log-likelihood (hessianFromValues)';
+end
 
 if EstimOpt.NumGrad == 1 && EstimOpt.ApproxHess == 0
     cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied exact Hessian off - exact Hessian only available if analytical gradient on \n')
@@ -609,7 +613,7 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
         case 5
-            cprintf('*Black','central differences of the analytical gradient \n')
+            cprintf('*Black',[differences ' \n'])
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -633,7 +637,7 @@ else
         case 4
             cprintf('*Black','ex-post calculated analytically \n')
         case 5
-            cprintf('*Black','central differences of the analytical gradient \n')
+            cprintf('*Black',[differences ' \n'])
     end
 end
 fprintf('\n')
@@ -785,14 +789,11 @@ if EstimOpt.NoOutput == 0
         Results.LLdetailed = LLfun2(Results.bhat);
         Results.hess = hessian(@(B) sum(INPUT.W.*LLfun2(B)),Results.bhat);
     elseif EstimOpt.HessEstFix == 5
+        Results.LLdetailed = LLfun2(Results.bhat);
         if isequal(OptimOpt.GradObj,'on') && EstimOpt.NumGrad == 0
-            Results.LLdetailed = LLfun2(Results.bhat);
             Results.hess = hessianFromGradient(@(B) lmlGradient(LLfun2,INPUT.W,B),Results.bhat,EstimOpt.BActive);
         else
-            cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - central differences of the gradient need the analytical gradient (EstimOpt.NumGrad = 0) \n')
-            EstimOpt.HessEstFix = 3;
-            Results.LLdetailed = LLfun2(Results.bhat);
-            Results.hess = hessian(@(B) sum(INPUT.W.*LLfun2(B)),Results.bhat);
+            [Results.hess,EstimOpt.HessEstFix] = hessianFromValues(@(B) sum(INPUT.W.*LLfun2(B)),Results.bhat,EstimOpt.BActive);
         end
     end
     R2 = mean(exp(-Results.LLdetailed./NCTMiss),1); % per choice task answered (NCTMiss = NCT without missing choice tasks)
@@ -1027,7 +1028,7 @@ if EstimOpt.NoOutput == 0
             case 4
                 outHessian = [outHessian,'ex-post calculated analytically'];
             case 5
-                outHessian = [outHessian,'central differences of the analytical gradient'];
+                outHessian = [outHessian,differences];
         end
     else
         if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -1051,7 +1052,7 @@ if EstimOpt.NoOutput == 0
             case 4
                 outHessian = [outHessian,'ex-post calculated analytically'];
             case 5
-                outHessian = [outHessian,'central differences of the analytical gradient'];
+                outHessian = [outHessian,differences];
         end
     end
     Tail(18,2) = {outHessian};

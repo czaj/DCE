@@ -46,7 +46,8 @@ function test_hlc_options(parts)
 %          were ignored without a word: now a warning.
 % 'labels'  Draws = 7 (MLHS) had no description in the output: the row "Simulation with" was
 %          empty; the heading of the measurement equations was misspelt, as in HMNL, HMXL, MIMIC.
-% 'hessian'  standard errors when the Hessian the optimizer returns (HessEstFix = 0, the default)
+% 'hessian'  the default, HessEstFix = 5 (differences of the log-likelihood), does not depend on the units of the
+%          attributes; standard errors when the Hessian the optimizer returns (HessEstFix = 0)
 %          is not the observed one: HLC has no analytical gradient, so with a held parameter
 %          (BActive) or NumGrad = 1 fminunc differenced a gradient that is a finite difference
 %          and there were no standard errors; with ConstVarActive = 1 fmincon returned its
@@ -88,7 +89,7 @@ function test_hlc_options(parts)
 %          same for all respondents were divided by a standard deviation of zero and HLC stopped.
 %          It says which they are and leaves their coefficients without standard errors. A column of 0.1,
 %          whose standard deviation is 1e-17 and not zero, became a column of -1 and no parameter had
-%          a standard error; nor did any with the default Hessian if these coefficients started at 0
+%          a standard error; nor did any with HessEstFix = 0 if these coefficients started at 0
 %          (as they do after MIMIC): fminunc differences with a step of 0 for a parameter that is exactly 0.
 % 'hmnlstart'  starting values from HMNL: for a model in WTP-space HLC divided the first estimates of
 %          HMNL by the cost coefficient also when HMNL was in WTP-space and they were WTP already;
@@ -280,6 +281,8 @@ E.ConstVarActive = 0; [J,R,F,O] = prepare(I,E); F.HessEstFix = 0; O.HessianAppro
 assert(l.EstimOpt.HessEstFix == 3 && ~isempty(l.hess),'HLC, L-BFGS: HessEstFix used %d (3 expected).',l.EstimOpt.HessEstFix);
 [J,R,F,O] = prepare(I,E); F.HessEstFix = 0; d = estimate(b,J,R,F,O,3); O.OutputFcn = @(v,values,state) strcmp(state,'iter') && values.iteration >= 3; s = estimate(b,J,R,F,O,[]);
 assert(s.exitf == -1 && isequal(s.bhat,d.bhat) && isequal(s.hess,d.hess) && isequaln(s.std,d.std),'HLC stopped by OutputFcn after 3 iterations: exit flag %d; its Hessian is not that of the same point after a limit of 3 iterations.',s.exitf);
+[J,R,F,O] = prepare(I,E); F.HessEstFix = 5; a = estimate(x,J,R,F,O,0); u = ones(size(x)); u([1 size(J.Xa,2)+1]) = 1e4; J.Xa(:,1) = J.Xa(:,1)*1e4; r = estimate(x./u,J,R,F,O,0); gap = max(abs(r.std.*u./a.std-1)); % the default
+assert(gap < 1e-3 && a.EstimOpt.HessEstFix == 5 && r.EstimOpt.HessEstFix == 5,'HLC, HessEstFix = 5: standard errors differ by %.2g when an attribute is multiplied by 1e4 (HessEstFix used %d and %d).',gap,a.EstimOpt.HessEstFix,r.EstimOpt.HessEstFix);
 fprintf('HLC_OPTIMIZER_HESSIAN_PASS relative standard errors: BActive %.4f to %.4f, ConstVarActive = 1 %.4f to %.4f\n',min(q),max(q),min(p),max(p));
 end
 
@@ -404,7 +407,7 @@ for value = [2 .1] % the standard deviation of a column of 0.1 is not zero but r
     [r,text] = estimate(start,J,R,F,O,3);
     assert(contains(text,'Structural variable 2 is the same for all respondents') && contains(text,'Covariate 1 of the measurement equations is the same') && isequal(find(isnan(r.std))',[8 11]) && all(isfinite(r.PClass)),'HLC with covariates without variation (%g and %g): parameters %s have no standard error (8 and 11 expected).',value/2,value,mat2str(find(isnan(r.std))'));
     F.HessEstFix = 0; r = estimate(start,J,R,F,O,0); % the Hessian of fminunc at the starting values
-    assert(all(isfinite(r.hess),'all') && isequal(find(r.EstimOpt.BLimit),[8 11]),'HLC with covariates without variation (%g and %g) whose coefficients are 0: %d elements of the default Hessian are not finite, parameters %s have no curvature (8 and 11 expected).',value/2,value,sum(~isfinite(r.hess),'all'),mat2str(find(r.EstimOpt.BLimit)));
+    assert(all(isfinite(r.hess),'all') && isequal(find(r.EstimOpt.BLimit),[8 11]),'HLC with covariates without variation (%g and %g) whose coefficients are 0: %d elements of the Hessian of the optimizer are not finite, parameters %s have no curvature (8 and 11 expected).',value/2,value,sum(~isfinite(r.hess),'all'),mat2str(find(r.EstimOpt.BLimit)));
 end
 fprintf('HLC_NO_VARIATION_PASS LL %.6f\n',r.LL);
 end

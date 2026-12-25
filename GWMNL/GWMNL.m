@@ -121,7 +121,7 @@ end
 
 
 if isfield(EstimOpt,'HessEstFix') == 0
-    EstimOpt.HessEstFix = 1;
+    EstimOpt.HessEstFix = 5;
 end
 
 if isfield(EstimOpt,'NamesA') == 0 || isempty(EstimOpt.NamesA) || length(EstimOpt.NamesA) ~= EstimOpt.NVarA
@@ -274,7 +274,7 @@ if (isfield(EstimOpt, 'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) &&
     end
     OptimOpt.Hessian = 'off';
 end
-if EstimOpt.HessEstFix ~= 1 && ((EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)) || (~isequal(OptimOpt.Algorithm,'quasi-newton') && isequal(OptimOpt.Hessian,'user-supplied')))
+if (EstimOpt.HessEstFix == 5 && EstimOpt.NumGrad ~= 0) || (~any(EstimOpt.HessEstFix == [1 5]) && ((EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)) || (~isequal(OptimOpt.Algorithm,'quasi-newton') && isequal(OptimOpt.Hessian,'user-supplied'))))
     % The Hessian the optimizer returns is not the observed one here: fminunc differences a gradient
     % that is itself a finite difference, with L-BFGS it returns none, and with the user-supplied Hessian
     % the outer product of the scores, which cannot stand on both sides of the clustered sandwich.
@@ -297,11 +297,12 @@ end
 if isequal(OptimOpt.Algorithm,'quasi-newton')
     cprintf('Hessian: '); cprintf('*Black','off, ')
     switch EstimOpt.HessEstFix
-        case 0
-            cprintf('*Black','retained from optimization \n')
         case 1
             cprintf('*Black','ex-post using Dekker (2014) formula \n')
-
+        case 5
+            cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
+        otherwise
+            cprintf('*Black','retained from optimization \n')
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -310,10 +311,12 @@ else
         cprintf('Hessian: '); cprintf('*Black',['built-in, ' optimHessianApproximation(OptimOpt) ', '])
     end
     switch EstimOpt.HessEstFix
-        case 0
-            cprintf('*Black','retained from optimization \n')
         case 1
             cprintf('*Black','ex-post using Dekker (2014) formula \n')
+        case 5
+            cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
+        otherwise
+            cprintf('*Black','retained from optimization \n')
     end
 end
 
@@ -452,7 +455,7 @@ if EstimOpt.BStrap == 0
         LLfun = @(B) LL_gwmnl_MATlike(INPUT.Y, INPUT.Xa, Weights_n, EstimOpt,OptimOpt,B);
         if EstimOpt.StartMatFull == 1
             %[bhat, LL, exitf, output, g, hess] = fminunc(LLfun, b0(:,FindIndx(1)), OptimOpt);
-            if EstimOpt.HessEstFix == 1
+            if any(EstimOpt.HessEstFix == [1 5])
                 [bhat, LL, exitf] = fminunc(LLfun, b0(:,FindIndx(1)), OptimOpt);
             else
                 [bhat, LL, exitf, ~, g, hess] = fminunc(LLfun, b0(:,FindIndx(1)), OptimOpt);
@@ -462,20 +465,23 @@ if EstimOpt.BStrap == 0
                 b0 = gwmnlStart(INPUT.Y,INPUT.Xa,Weights_n,EstimOpt,OptimOpt,b00);
             end
             %[bhat, LL, exitf, output, g, hess] = fminunc(LLfun, b0, OptimOpt);
-            if EstimOpt.HessEstFix == 1
+            if any(EstimOpt.HessEstFix == [1 5])
                 [bhat, LL, exitf] = fminunc(LLfun, b0, OptimOpt);
             else
                 [bhat, LL, exitf, ~, g, hess] = fminunc(LLfun, b0, OptimOpt);
             end
             b0 = bhat;
         end
-        if EstimOpt.HessEstFix ~= 1 && any(~isfinite(hess(:)))
+        if EstimOpt.HessEstFix == 5
+            hess = hessianFromGradient(@(B) gwmnlGradient(LLfun,B),bhat);
+        end
+        if ~any(EstimOpt.HessEstFix == [1 5]) && any(~isfinite(hess(:)))
             % The step with which fminunc differences is zero for a parameter that is exactly 0 (one without effect on the
             % likelihood that started there): NaN.
             cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from %d to 1 (Dekker (2014) formula) for this and the following locations - the Hessian retained from the optimization is not finite, as happens when a parameter has no effect and stays at 0 \n',EstimOpt.HessEstFix)
             EstimOpt.HessEstFix = 1;
         end
-        if EstimOpt.HessEstFix ~= 1 && isequal(OptimOpt.GradObj,'on') && isequal(OptimOpt.Algorithm,'quasi-newton')
+        if ~any(EstimOpt.HessEstFix == [1 5]) && isequal(OptimOpt.GradObj,'on') && isequal(OptimOpt.Algorithm,'quasi-newton')
             [~,gSolution] = LLfun(bhat);
             if ~hessian_at_solution(struct('hess',hess,'g',g),gSolution,true(EstimOpt.NVarA,1))
                 cprintf(rgb('DarkOrange'), 'WARNING: The last line search failed and the Hessian retained from the optimization is not that of the solution - it is calculated again as central differences of the gradient \n')

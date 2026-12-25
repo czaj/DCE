@@ -62,7 +62,7 @@ function test_hybrid_data_handling(parts)
 %               errors of the model without these covariates, also when the value is not
 %               exact in binary (0.1): its computed standard deviation is about 1e-17, not
 %               zero, and no parameter had a standard error. The same with a structural
-%               covariate that is not standardised (StrNorm = 0), and with the default
+%               covariate that is not standardised (StrNorm = 0), and with
 %               HessEstFix = 0 when the coefficients start at zero, as they do by default:
 %               fminunc cannot difference a parameter that is exactly zero (NaN).
 % 'manyindicators' 21 indicators, the first one zero-inflated Poisson: the results of its count
@@ -267,7 +267,7 @@ if ismember('novariation',parts)
         s = run(F,0,'HessEstFix',5,'StrNorm',[1 0]);
         assert(isequal(s.LL,r.LL) && isequaln(s.std,r.std),'%s: %d of the %d other parameters have no standard error with a structural covariate that is not standardised.',...
             m{1},sum(isnan(s.std(others))),numel(others));
-        F.b0(flat) = 0; r = run(F,0,'HessEstFix',5); s = run(F,0);
+        F.b0(flat) = 0; r = run(F,0,'HessEstFix',5); s = run(F,0,'HessEstFix',0);
         assert(all(isfinite(r.std(others))) && isequaln(s.std,r.std) && s.EstimOpt.HessEstFix == 5,...
             '%s: %d of the %d other parameters have no standard error with HessEstFix = 0 and the coefficients without effect at zero.',m{1},sum(isnan(s.std(others))),numel(others));
         fprintf('HYBRID_NO_VARIATION_PASS %s\n',m{1});

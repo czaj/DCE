@@ -89,7 +89,7 @@ for m = {'MDCEV','MMDCEV'}
     O = optimset('Algorithm','quasi-newton','GradObj','on','MaxIter',2,'Display','off');
     E.BActive = []; E.ConstVarActive = []; E.HessEstFix = []; r = estimate(m{1},I,R,E,O);
     assert(all(r.EstimOpt.BActive == 1) && numel(r.EstimOpt.BActive) == k,'%s: an empty BActive must mean no constraint.',m{1});
-    assert(r.EstimOpt.ConstVarActive == 0 && r.EstimOpt.HessEstFix == 0,'%s: empty ConstVarActive and HessEstFix must mean the defaults.',m{1});
+    assert(r.EstimOpt.ConstVarActive == 0 && r.EstimOpt.HessEstFix == 5,'%s: empty ConstVarActive and HessEstFix must mean the defaults.',m{1});
     if strcmp(m{1},'MMDCEV') % the entry of the standard deviation of a fixed coefficient is set by the model
         F = E; F.Dist(2) = -1; r = estimate(m{1},I,R,F,O);
         assert(isequal(find(r.EstimOpt.BActive == 0),F.NVarA+2) && numel(r.EstimOpt.BActive) == k,'MMDCEV: an empty BActive with a fixed coefficient.');
