@@ -246,6 +246,10 @@ if any(EstimOpt.Dist == 5 | EstimOpt.Dist == 6 | EstimOpt.Dist == 7 | EstimOpt.D
     cprintf(' \n');
 end
 
+if (isfield(INPUT,'Xm') && ~isempty(INPUT.Xm)) || (isfield(INPUT,'Xs') && ~isempty(INPUT.Xs))
+    cprintf(rgb('DarkOrange'), 'WARNING: Covariates of means (INPUT.Xm) and of scale (INPUT.Xs) are not available in the LML model and are not used \n')
+end
+
 if EstimOpt.WTP_space > 0 && sum(EstimOpt.Dist(end-EstimOpt.WTP_space+1:end)==1 | EstimOpt.Dist(end-EstimOpt.WTP_space+1:end)==3) > 0 && any(mean(INPUT.Xa(:,end-EstimOpt.WTP_space+1:end)) >= 0)
     cprintf(rgb('DarkOrange'), 'WARNING: Cost attributes with log-normally distributed parameters should enter utility function with a ''-'' sign \n')
 end
@@ -355,8 +359,9 @@ else
         disp('Using the starting values from Backup')
     end
     if  ~exist('b0','var')
-        if isfield(Results_old,'LML_d') && isfield(Results_old.LML_d,'bhat') % starting values provided
-            b0 = [Results_old.LML_d.bhat; zeros(NVarA*(NVarA-1)/2,1)];
+        if isfield(Results_old,'LML_d') && isfield(Results_old.LML_d,'bhat') && numel(Results_old.LML_d.bhat) == NVar && ... % LML_d of the same specification
+                (~isfield(Results_old.LML_d,'EstimOpt') || (isequal(Results_old.LML_d.EstimOpt.NOrder,EstimOpt.NOrder) && isequal(Results_old.LML_d.EstimOpt.Dist(:),EstimOpt.Dist(:))))
+            b0 = [Results_old.LML_d.bhat(1:NVar-EstimOpt.StepVar); zeros(NVarA*(NVarA-1)/2,1); Results_old.LML_d.bhat(NVar-EstimOpt.StepVar+1:end)]; % the correlation terms stand before the parameters of StepFun
         else
             b0 = zeros(NVar + NVarA*(NVarA-1)/2,1);
         end
@@ -441,6 +446,12 @@ else
         EstimOpt_tmp.FullCov = 0; % the bounds are read from the standard deviations of MXL_d
         EstimOpt_tmp.ConstVarActive = 0; % the constraints are on the parameters of LML
         EstimOpt_tmp = rmfield(EstimOpt_tmp,'BActive');
+        EstimOpt_tmp.NLTVariables = []; % options of MXL that LML does not have
+        EstimOpt_tmp.ExpB = [];
+        EstimOpt_tmp.Spike = [];
+        INPUT_tmp = INPUT;
+        INPUT_tmp.Xm = zeros(size(INPUT.Y,1),0); % LML has no covariates of means and of scale: with them the bounds would be those of the intercepts
+        INPUT_tmp.Xs = zeros(size(INPUT.Y,1),0);
         OptimOpt_tmp = optimoptions('fminunc');
         OptimOpt_tmp.Algorithm = 'quasi-newton';
         OptimOpt_tmp.GradObj = 'on';
@@ -450,7 +461,10 @@ else
         OptimOpt_tmp.Diagnostics = 'off';
         OptimOpt_tmp.OptimalityTolerance = 1e-3;
         OptimOpt_tmp.StepTolerance = 1e-3;
-        Results_old.MXL_d = MXL(INPUT,Results_old,EstimOpt_tmp,OptimOpt_tmp);
+        backup = B_backup; % starting values of LML, not of MXL_d
+        B_backup = [];
+        Results_old.MXL_d = MXL(INPUT_tmp,Results_old,EstimOpt_tmp,OptimOpt_tmp);
+        B_backup = backup;
         EstimOpt.Bounds = [Results_old.MXL_d.bhat(1:NVarA) - 2*abs(Results_old.MXL_d.bhat(NVarA+1:NVarA*2)),Results_old.MXL_d.bhat(1:NVarA) + 2*abs(Results_old.MXL_d.bhat(NVarA+1:NVarA*2))];
         if isfield(Results_old.MXL_d,'EstimOpt') && isfield(Results_old.MXL_d.EstimOpt,'Dist') && length(Results_old.MXL_d.EstimOpt.Dist) == NVarA
             % in WTP-space MXL makes the monetary parameter(s) log-normal: their bounds are those of the parameter, not of its log

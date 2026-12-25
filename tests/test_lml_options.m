@@ -26,6 +26,11 @@ function test_lml_options(parts)
 %           deviations, and BActive held parameters of MXL_d or stopped it; it replaced the
 %           results file of an MXL_d of the same project. Results of MXL in WTP-space were
 %           taken as bounds of coefficients in preference space, and the other way round.
+%           The bounds do not depend on INPUT.Xm and Xs and on options of MXL, which LML does
+%           not have, nor on LML's own starting values.
+% 'start'   FullCov = 1 without own starting values starts from LML_d: at its log-likelihood,
+%           also with StepFun (the zeros of the correlation terms stood after its parameters),
+%           and not from an LML_d with other NOrder or Dist, with which it stopped.
 % 'uneven'  The number of available alternatives differs between the choice tasks of a
 %           respondent: the alternatives of different tasks were mixed without a message
 %           when their average number is an integer, otherwise the model stopped.
@@ -40,8 +45,10 @@ function test_lml_options(parts)
 %           model stopped after the estimation when rounding made its variance negative.
 % 'search'  LML_search: for step functions and splines of order 3 and more the random
 %           starting values had the wrong length, so that every trial started from zero, and
-%           starting values given for FullCov = 1 were not used.
-if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','quick','uneven','mnl0','hessian','region','collapse','search'}; end
+%           starting values given for FullCov = 1 were not used. With FullCov = 1 all trials
+%           failed when the previous order was left out (NaN as starting values). The first
+%           trial of FullCov = 1 starts from the same model without correlations.
+if nargin < 1, parts = {'grid','draws','bounds','held','weights','missing','table','quick','start','uneven','mnl0','hessian','region','collapse','search'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -151,7 +158,7 @@ fprintf('LML_TABLE_PASS correlation terms by pair of attributes; functions of di
 end
 
 %% The quick MXL_d of the default bounds
-function part_quick()
+function part_quick() % the MNL of choices(), from which MXL_d starts, starts itself from the last one: 1e-7 apart
 [I,R,E,O] = choices(struct); E = rmfield(E,'Bounds');
 r = estimate([],I,R,E,O,1); want = r.EstimOpt.Bounds;
 for v = {{1,2,0},{0,2,2},{1,2,2},{0,3,2}} % FullCov, NOrder, held parameter of LML
@@ -161,14 +168,36 @@ for v = {{1,2,0},{0,2,2},{1,2,2},{0,3,2}} % FullCov, NOrder, held parameter of L
 end
 [I,R,E,O] = choices(struct('constrained',1)); E = rmfield(E,'Bounds'); E.BActive = [1 0 1 1 1 1];
 r = estimate([],I,R,E,O,1);
-assert(max(abs(r.EstimOpt.Bounds-want),[],'all') < 1e-12,'LML, ConstVarActive = 1: default bounds %s, expected %s.',mat2str(r.EstimOpt.Bounds,4),mat2str(want,4));
+assert(max(abs(r.EstimOpt.Bounds-want),[],'all') < 1e-5,'LML, ConstVarActive = 1: default bounds %s, expected %s.',mat2str(r.EstimOpt.Bounds,4),mat2str(want,4));
 [I,R,E,O] = choices(struct); E = rmfield(E,'Bounds'); % results of MXL_d in WTP-space are not used for a model in preference space
 R.MXL_d = struct('bhat',[2;1.5;.5;.3;.3;.2],'EstimOpt',struct('Dist',[0 0 1],'NVarS',0,'WTP_space',1));
 E.Display = 1; E.OutputDir = tempname; mkdir(E.OutputDir); remove = onCleanup(@() rmdir(E.OutputDir,'s')); %#ok<NASGU>
 r = estimate([],I,R,E,O,1); files = {dir(fullfile(E.OutputDir,'*.xlsx')).name};
-assert(max(abs(r.EstimOpt.Bounds-want),[],'all') < 1e-12,'LML: bounds %s from the results of a model in WTP-space.',mat2str(r.EstimOpt.Bounds,4));
+assert(max(abs(r.EstimOpt.Bounds-want),[],'all') < 1e-5,'LML: bounds %s from the results of a model in WTP-space.',mat2str(r.EstimOpt.Bounds,4));
 assert(isscalar(files) && startsWith(files{1},'LML'),'LML: files written: %s; the quick MXL_d must not write one.',strjoin(files,', '));
-fprintf('LML_QUICK_PASS default bounds %s also with FullCov = 1, BActive, ConstVarActive = 1 and MXL_d results of the other space\n',mat2str(want,3));
+[I,R,E,O] = choices(struct); E = rmfield(E,'Bounds'); x = repelem((1:E.NP)'/E.NP,E.NAlt*E.NCT); r = estimate([],I,R,E,O,1); want = r.EstimOpt.Bounds;
+for v = {{'INPUT.Xm','Xm',x},{'INPUT.Xs','Xs',x},{'NLTVariables','NLTVariables',1},{'own starting values','',(1:6)'/5}} % LML has as many parameters here as MXL_d
+    [name,field,value] = v{1}{:}; J = I; F = E; b = []; covariate = any(strcmp(field,{'Xm','Xs'}));
+    if covariate, J.(field) = value; elseif isempty(field), b = value; else, F.(field) = value; end
+    [r,text] = estimate(b,J,R,F,O,1);
+    assert(max(abs(r.EstimOpt.Bounds-want),[],'all') < 1e-12,'LML with %s: default bounds %s, expected %s.',name,mat2str(r.EstimOpt.Bounds,4),mat2str(want,4));
+    assert(contains(text,'not available in the LML model') == covariate,'LML with %s: message about covariates.',name);
+end
+fprintf('LML_QUICK_PASS default bounds %s also with FullCov = 1, BActive, ConstVarActive = 1, MXL_d results of the other space, Xm, Xs, NLTVariables and own starting values\n',mat2str(want,3));
+end
+
+%% Starting values of FullCov = 1
+function part_start()
+[I,R,E,O] = choices(struct);
+for step = 0:1
+    if step, E.StepFun = @(b) [double(b(1,:) > 1);double(b(2,:) > 1)]; end
+    E.FullCov = 0; R.LML_d = estimate([],I,R,E,O); E.FullCov = 1; r = estimate([],I,R,E,O,0); n = 6+2*step;
+    assert(isequal(r.bhat,[R.LML_d.bhat(1:6);zeros(3,1);R.LML_d.bhat(7:n)]) && abs(r.LL-R.LML_d.LL) < 1e-8,'LML, FullCov = 1, step functions %d: starts at LL %.6f, LML_d has %.6f.',step,r.LL,R.LML_d.LL);
+    for v = {{3,0},{1,0},{2,2},{2,5}} % NOrder and Dist other than in LML_d
+        F = E; [F.NOrder,F.Dist] = v{1}{:}; r = estimate([],I,R,F,O,0); assert(~any(r.bhat) && isfinite(r.LL),'LML, FullCov = 1, NOrder %d, Dist %d after LML_d with NOrder 2, Dist 0: starts at %s.',v{1}{:},mat2str(r.bhat',2));
+    end
+end
+fprintf('LML_START_PASS FullCov = 1 starts at LL %.6f of LML_d of the same specification, otherwise from zeros\n',R.LML_d.LL);
 end
 
 %% Choice tasks with different numbers of alternatives
@@ -201,6 +230,12 @@ assert(numel(start) == 8 && all(cellfun(@any,start([2 4 6 8]))) && all(cellfun(@
 run(:) = false; run(2,3,2) = true; given(2,1:9,3,2) = (1:9)/10; [text,~,~,~] = evalc('LML_search(I,R,E,O,given,NaN,[],run)'); %#ok<ASGLU>
 first = regexp(text,'Starting values: (\[[^\]]*\])','tokens','once');
 assert(isequal(str2num(first{1}),(1:9)/10),'LML_search: the starting values given for FullCov = 1 were not used (%s).',first{1}); %#ok<ST2NM>
+run(:) = false; run(2,1:3,2) = true; [text,~,~,found] = evalc('LML_search(I,R,E,O,[],NaN,[],run)'); % order 3 with correlations, without order 2 and without the model without correlations
+first = regexp(text,'Starting values: (\[[^\]]*\])','tokens'); start = cellfun(@(z) str2num(z{1}),first,'UniformOutput',false); %#ok<ST2NM>
+assert(all(isfinite(found.LL(2,1:3,2,:)),'all') && ~contains(text,'resulted in estimation error') && ~any([start{[1 3 5]}]) && all(cellfun(@any,start([2 4 6]))),'LML_search, FullCov = 1 without the previous order: LL %s.',mat2str(reshape(found.LL(2,1:3,2,:),3,[]),5));
+run(:) = false; run(2,3,:) = true; [text,best] = evalc('LML_search(I,R,E,O,[],NaN,[],run)');
+first = regexp(text,'Starting values: (\[[^\]]*\])','tokens');
+assert(strcmp(first{3}{1},mat2str([best(2,1:6,3,1) 0 0 0],2)),'LML_search, FullCov = 1, Dist = 4: the first trial starts from %s, the model without correlations has %s.',first{3}{1},mat2str(best(2,1:6,3,1),2));
 fprintf('LML_SEARCH_PASS random starting values in the second trials; starting values given for FullCov = 1 are used\n');
 end
 
