@@ -37,7 +37,8 @@ function test_mdcev_options(parts,outDir)
 %               warning; demand without INPUT.I gives MDCEV:Income / MMDCEV:Income. ClusterSE = 1 is
 %               the error MDCEV:ClusterSE: it made the standard errors smaller where the tasks of a
 %               respondent are correlated.
-% 'labels'      Display = 1: 'Optimization algorithm', the heading of a profile with alphas and gammas;
+% 'labels'      Display = 1: 'Optimization algorithm', the heading of a profile with alphas and gammas,
+%               in MMDCEV the estimation method (simulated) and the draws, which its table did not name;
 %               a model without profile parameters (SpecProfile of zeros) prints its table (it stopped
 %               in genOutput after the estimation).
 % 'nocurvature' a good that nobody consumes: its gamma has no effect on the likelihood and gets no
@@ -256,6 +257,15 @@ for m = {'MDCEV','MMDCEV'}
     heads = r.R_out(cellfun(@ischar,r.R_out));
     assert(any(strcmp(heads,'Coefficients of Alpha- and Gamma-profile')) && ~any(strcmp(heads,'Coefficients of Gamma-profile')), ...
         '%s: a profile with alphas and gammas must not be headed as a gamma profile.',m{1});
+    T = r.R_out;
+    assert(strcmp(entryOf(T,'Optimization method'),'quasi-newton') && strcmp(entryOf(T,'Gradient'),'user-supplied, analytical') && startsWith(entryOf(T,'Hessian'),'off, '),'%s: the rows on the optimization.',m{1});
+    if strcmp(m{1},'MDCEV')
+        assert(strcmp(entryOf(T,'Estimation method'),'weighted maximum likelihood'),'MDCEV: estimation method "%s".',entryOf(T,'Estimation method'));
+    else
+        assert(strcmp(entryOf(T,'Estimation method'),'weighted simulated maximum likelihood') && strcmp(entryOf(T,'Simulation with'),'8 pseudo-random draws'),'MMDCEV: estimation method "%s", simulation with "%s".',entryOf(T,'Estimation method'),entryOf(T,'Simulation with'));
+        J = I; J.W = ones(size(I.W)); F = E; F.Draws = 6; r = estimate(m{1},J,R,F,O); T = r.R_out;
+        assert(strcmp(entryOf(T,'Estimation method'),'simulated maximum likelihood') && startsWith(entryOf(T,'Simulation with'),'8 Sobol draws with random linear scramble'),'MMDCEV: estimation method "%s", simulation with "%s".',entryOf(T,'Estimation method'),entryOf(T,'Simulation with'));
+    end
     E.SpecProfile = zeros(2,E.NAlt); E = rmfield(E,'Profile'); b = R.(m{1}).b0; b = [b(1:end-1-E.NVarP);b(end)]; R = struct(m{1},struct('b0',b)); R.([m{1} '_d']) = R.(m{1});
     r = estimate(m{1},I,R,E,O); heads = r.R_out(cellfun(@ischar,r.R_out));
     assert(numel(r.bhat) == numel(b) && r.EstimOpt.Params == numel(b) && any(strcmp(heads,'Coefficients of scale')) && ~any(contains(heads,'-profile')), ...
@@ -321,6 +331,11 @@ global B_backup %#ok<GVMIS>
 kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
 B_backup = [];
 [text,r] = evalc('feval(model,I,R,E,O)'); r.bhat = r.bhat(:);
+end
+
+function v = entryOf(table,name)
+% second column of the row of a results table that begins with name
+v = table{find(cellfun(@(x) ischar(x) && strcmp(x,name),table(:,1)),1),2};
 end
 
 function setBackup(b)
