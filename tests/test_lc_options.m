@@ -15,7 +15,8 @@ function test_lc_options(parts)
 %          values. The result equals the one of fminunc with the same BActive.
 % 'nomnl0'  Results_old without the constants-only model of DataCleanDCE (MNL0), starting
 %          values given: LC stopped after the estimation. The two statistics that need the
-%          model (LL at constants, McFadden's pseudo-R2) are NaN, everything else is there.
+%          model (LL at constants, McFadden's pseudo-R2) are NaN, everything else is there, also
+%          in the table (which had none of the fit statistics).
 % 'oneclass'  EstimOpt.NClass = 1 stopped after the estimation with an unrelated message;
 %          it is refused at the start with the error LC:NClass.
 % 'trialpoints'  a trial point of the optimizer without a finite likelihood (here: an attribute
@@ -128,6 +129,10 @@ with = estimate(b,I,R,E,O,[]);
 r = estimate(b,I,rmfield(R,'MNL0'),E,O,[]);
 assert(isequal(r.bhat,with.bhat) && isequaln(r.std,with.std),'LC without Results_old.MNL0: estimates or standard errors differ.');
 assert(all(isnan(r.stats(2:3))) && isequal(r.stats([1 4:9]),with.stats([1 4:9])),'LC without Results_old.MNL0: LL at constants and McFadden''s pseudo-R2 should be NaN, the other statistics as with it.');
+out = tempname; mkdir(out); tidy = onCleanup(@() rmdir(out,'s')); %#ok<NASGU>
+E.Display = 1; E.OutputDir = out; r = estimate(b,I,rmfield(R,'MNL0'),E,O,[]);
+first = r.R_out(:,1); first(~cellfun(@ischar,first)) = {''}; row = @(name) r.R_out{strcmp(first,name),2};
+assert(isequal(row('LL at convergence'),r.LL) && isequal(row('k (parameters)'),numel(b)) && isempty(row('LL at constant(s) only')),'LC without Results_old.MNL0: the table has no log-likelihood or number of parameters.');
 fprintf('LC_NO_MNL0_PASS LL %.6f\n',r.LL);
 end
 

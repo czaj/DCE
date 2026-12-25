@@ -29,7 +29,8 @@ function test_lcmxl_options(parts)
 %          10000 draws were used whatever its value.
 % 'nomnl0'  Results_old without the constants-only model of DataCleanDCE (MNL0), starting
 %          values given: LCMXL stopped after the estimation. The two statistics that need
-%          the model are NaN, everything else is there.
+%          the model are NaN, everything else is there, also in the table (which had none of
+%          the fit statistics).
 % 'oneclass'  EstimOpt.NClass = 1 stopped after the estimation with an unrelated message;
 %          it is refused at the start with the error LCMXL:NClass.
 % 'censored'  Dist = 2 with a number of available alternatives that differs between the
@@ -204,6 +205,10 @@ with = estimate(b,J,R,F,O,5);
 r = estimate(b,J,rmfield(R,'MNL0'),F,O,5);
 assert(isequal(r.bhat,with.bhat) && isequaln(r.std,with.std),'LCMXL without Results_old.MNL0: estimates or standard errors differ.');
 assert(all(isnan(r.stats(2:3))) && isequal(r.stats([1 4:9]),with.stats([1 4:9])),'LCMXL without Results_old.MNL0: LL at constants and McFadden''s pseudo-R2 should be NaN, the other statistics as with it.');
+out = tempname; mkdir(out); tidy = onCleanup(@() rmdir(out,'s')); %#ok<NASGU>
+F.Display = 1; F.OutputDir = out; r = estimate(b,J,rmfield(R,'MNL0'),F,O,1);
+first = r.R_out(:,1); first(~cellfun(@ischar,first)) = {''}; row = @(name) r.R_out{strcmp(first,name),2};
+assert(isequal(row('LL at convergence'),r.LL) && isequal(row('k (parameters)'),numel(b)) && isempty(row('LL at constant(s) only')),'LCMXL without Results_old.MNL0: the table has no log-likelihood or number of parameters.');
 fprintf('LCMXL_NO_MNL0_PASS LL %.6f\n',r.LL);
 end
 
