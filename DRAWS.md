@@ -4,6 +4,8 @@ Update **DCE and Tools together**. Sobol estimation defaults to `Draws=6`
 (scrambled Sobol), `NRep=1024`, `HaltonSkip=0`, `HaltonLeap=0` and
 `SobolLayout='respondent'`. Explicit counts such as 1000 or 5000 are honored
 without rounding. Halton retains skip 1; non-Sobol rules default to 1000 draws.
+`DataCleanDCE` fills in these defaults, so set `Draws` before it: `Draws=3` or `4`
+set afterwards keeps the skip of Sobol draws, 0, and with it the point 0 (below).
 
 Powers of two preserve Sobol net balance when points are not skipped or thinned.
 They are unrelated to respondent count. Balance does not establish adequate
@@ -18,7 +20,7 @@ Czajkowski and Budziński compared repeated fits across simulators, dimensions a
 1. Check the original score, the Newton step in units of SE and the free-parameter Hessian of the negative LL. A positive-definite observed Hessian and a small step support local convergence on the current objective. Try multiple starts on the same draws and compare their LLs to find better local solutions.
 2. Kish ESS, `1/sum(w.^2)` for normalized respondent weights, measures concentration. The default warning flags more than 5% of all respondents with ESS below 10. The output separately counts respondents without a finite ESS. The legacy field `ISCeiling = NRep/MedianESS` bounds the possible increase in this particular weight statistic. Integration error, gradients, SEs and runtime depend on the integrand and the algorithm. [Elvira, Martino and Robert](https://arxiv.org/abs/1809.04129)
 3. Rotating respondent draw blocks changes which draws integrate each panel. `RotatedStepSE` uses the rotated score and original curvature. `PairedStepSE` uses the difference between rotated and original scores when both are available. The flag requires a paired score change. Without the original score only the unpaired step is reported. Both are local approximations. An unchanged block assignment supplies no comparison. A large change calls for independent refits. A small change in one rotation can coexist with severely understated SEs. `DrawsSuggested` remains present as NaN for compatibility. The convergence rate, the draw budget and any claim of model misspecification require separate evidence.
-4. In DCE estimators using the shared Hessian diagnostics, indefinite or numerically singular free curvature leaves the point estimates and Hessian available and suppresses model-based inference. A free coefficient whose Hessian column is exactly zero carries no information at the estimate. It keeps its value, is reported without an SE and still counts among the estimated parameters; the SEs of the other coefficients come from the remaining block. Coefficients fixed by the user (`BActive = 0`) stay outside the free block. The median SE(BHHH)/SE(H) compares the outer product of scores with curvature. The interval [0.8, 1.25] is descriptive. Disagreement can reflect sampling variation, misspecification, lack of convergence or integration error. Agreement in one fit can coexist with unstable parameters across seeds. For reporting model-based SEs in ordinary MXL, request `RobustStd=0` and `HessEstFix=5` (fresh central differences of the analytical gradient).
+4. In DCE estimators using the shared Hessian diagnostics, indefinite or numerically singular free curvature leaves the point estimates and Hessian available and suppresses model-based inference. A free coefficient without effect on the likelihood (its own second derivative is exactly zero) carries no information at the estimate. It keeps its value, is reported without an SE and still counts among the estimated parameters; the SEs of the other coefficients come from the remaining block, whatever `HessEstFix`. Coefficients fixed by the user (`BActive = 0`) stay outside the free block. The median SE(BHHH)/SE(H) compares the outer product of scores with curvature. The interval [0.8, 1.25] is descriptive. Disagreement can reflect sampling variation, misspecification, lack of convergence or integration error. Agreement in one fit can coexist with unstable parameters across seeds. For reporting model-based SEs in ordinary MXL, request `RobustStd=0` and `HessEstFix=5` (fresh central differences of the analytical gradient). The default 0 gives the same with `fminunc` and is changed to 5 or 3, with a message, where the optimizer keeps no usable Hessian.
 5. Compare full fits on independent draw sequences, including coefficients, economically relevant contrasts and SEs. For different simulators, score candidate solutions on a common, sufficiently accurate integration rule before comparing LL. Independent seeds complement multiple starts on the same objective.
 
 ## Optional importance sampling after ordinary MXL
@@ -143,7 +145,12 @@ or evaluation is split into blocks. The caller's random stream is restored.
 Keep seed, dimensions, skip/leap and respondent ordering fixed for paired
 comparisons. These are positional indices, not respondent identifiers;
 reordering/subsetting data can change assignments. Explicitly unscrambled
-Sobol (`Draws=5`) uses a common deterministic net across respondents.
+Sobol (`Draws=5`) uses a common deterministic net across respondents, whose first
+point is 0 in every dimension, about 8 standard deviations below the mean. With few
+draws it matters: in a hybrid model with 256 draws the log-likelihood was 3 to 4
+points off, against less than 0.1 with `Draws=6`. Prefer `Draws=6`. GMXL, whose scale
+is normalised over respondents, needs draws that differ between them and uses
+`SobolLayout='global'` with `Draws=5`.
 
 Halton draws (`Draws=3`, or `Draws=4` with RR2 scrambling) are deterministic:
 the seed does not change them. `EstimOpt.HaltonShift = 1` randomizes them by a
@@ -161,7 +168,8 @@ position i uses substream i of a `mrg32k3a` stream seeded by `Seed1`, so the
 draws do not depend on NP or on block evaluation, and different seeds give
 independent draw sets. Skip, leap and `HaltonShift` do not apply. `Draws=2`
 (Latin hypercube through `lhsnorm`) differs: each point has its own position
-within its stratum, and it uses the global stream.
+within its stratum. `Draws=1` and `2` are taken from a stream seeded by `Seed1`.
+Whatever the type of draws, the models put back the random stream of the caller.
 
 Output retains R consecutive rows per respondent and the existing dimension
 order. Exact uniform endpoints become `eps/2` and `1-eps/2` before inverse-CDF
