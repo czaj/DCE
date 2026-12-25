@@ -20,7 +20,7 @@ for model = {'MDCEV','MMDCEV'}
             errDefault = max(abs([mean(D,2)',D(:)'*sin(1:numel(D))']-reference{k,2}));
             budgetDefault = max(abs(sum(D.*c.data.priceMat,1)-c.data.I'));
             assert(errDefault < 1e-9 && budgetDefault < 1e-9 && max(abs(D-single),[],'all') < 1e-9,'%s, default draws',c.name);
-            r.EstimOpt = c.opt; r.EstimOpt.Draws = 6; r.EstimOpt.SobolLayout = 'global';
+            r.EstimOpt = c.opt; r.EstimOpt.Draws = 1; r.EstimOpt.SobolLayout = 'global'; % the taste draws are given (data.err); after Sobol taste draws the error draws would take other dimensions than in the baseline
             r.EstimOpt.HaltonSkip = 1; r.EstimOpt.HaltonLeap = 0; r.EstimOpt.Seed2 = 123;
             rng(123); t = tic; expected = feval(['baseline_',fun],r,[]); oldSeconds = toc(t);
             rng(123); t = tic; actual = feval(fun,r,[]); newSeconds = toc(t);

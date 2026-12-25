@@ -14,11 +14,15 @@ function test_mdcev_reference(parts)
 %              (two and three goods), so the expression is a proper density of expenditures.
 % 'demand'     Tools/mdcevDemand equals the enumeration algorithm of Pinjari and Bhat (2011),
 %              written here independently, also for alphas and gammas that differ between goods.
+% 'expected'   MMDCEV_demand and MDCEV_demand equal the expected quantities computed as integrals (two
+%              goods, one normal coefficient), task by task. MMDCEV_demand paired the taste draws
+%              with error draws that were functions of them (two scrambled Sobol nets with the
+%              same point index): single tasks were off by up to 22% whatever NSim.
 % 'recovery'   MDCEV on 1500 and MMDCEV on 120 x 5 simulated tasks (exact utility maximisation):
 %              the log-likelihood at the estimates equals the loop, exceeds the one at the true
 %              values, and every estimate is within four standard errors of the truth.
 % Fast (about half a minute), CPU, writes no file. Needs Tools on the path.
-if nargin < 1, parts = {'likelihood','density','demand','recovery'}; end
+if nargin < 1, parts = {'likelihood','density','demand','expected','recovery'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     rng(20261224,'twister'); % every part has its own fixed data, whichever parts are run
@@ -134,6 +138,36 @@ for kind = 1:3
 end
 assert(worst < 1e-9 && zeros_ > 50,'mdcevDemand differs from the enumeration algorithm by %.3g (%d corner solutions).',worst,zeros_);
 fprintf('MDCEV_DEMAND_PASS %.1e, %d goods not consumed\n',worst,zeros_);
+end
+
+%% Expected demand, one task at a time
+function part_expected()
+NP = 8; b = .5; s = 1; gamma = [.7;1.5]; sigma = .6; NSim = 1024;
+X = [linspace(-1.5,1.5,NP);zeros(1,NP)]; price = .6+rand(2,NP); E = 2+4*rand(1,NP); fixed = zeros(2,NP); mixed = fixed;
+for n = 1:NP
+    dx = X(1,n)-X(2,n); q = @(w) firstGood(w,price(:,n),gamma,E(n));          % quantity of good 1 given w = log(psi_1/psi_2)
+    logistic = @(l) 1./(4*cosh(l/2).^2);                                      % density of the difference of two extreme value errors
+    fixed(1,n) = integral(@(l) q(b*dx+sigma*l).*logistic(l),-40,40,'AbsTol',1e-7,'RelTol',1e-7);
+    mixed(1,n) = integral2(@(z,l) q((b+s*z)*dx+sigma*l).*exp(-z.^2/2)/sqrt(2*pi).*logistic(l),-7,7,-30,30,'AbsTol',1e-5,'RelTol',1e-5);
+end
+fixed(2,:) = (E-price(1,:).*fixed(1,:))./price(2,:); mixed(2,:) = (E-price(1,:).*mixed(1,:))./price(2,:);
+r.INPUT = struct('Xa',X(:),'Y',zeros(2,NP),'priceMat',price,'I',E(:),'Xm',[],'Xu',[]); r.bhat = [b;log(gamma);log(sigma)];
+r.EstimOpt = struct('NAlt',2,'NCT',1,'NP',NP,'NSim',NSim,'NVarA',1,'NVarM',0,'NVarU',0,'NVarP',2,'SpecProfile',[0 0;1 2],'Display',0);
+gap = max(abs(MDCEV_demand(r,[])-fixed)./fixed,[],'all');
+assert(gap < .02,'MDCEV_demand differs from the expected quantities by up to %.1f%%.',100*gap);
+r.INPUT.Xa = reshape(X,2,1,NP); r.bhat = [b;s;log(gamma);log(sigma)]; r.EstimOpt.FullCov = 0; r.EstimOpt.Dist = 0; r.EstimOpt.NRep = NSim;
+for d = {{6,'respondent',.01},{6,'global',.01},{4,'respondent',.03},{1,'respondent',.1}} % type of the taste draws, layout, largest relative error allowed
+    m = r; m.EstimOpt.Draws = d{1}{1}; m.EstimOpt.SobolLayout = d{1}{2}; m.EstimOpt = dceSimulationDefaults(m.EstimOpt); % the settings of the draws as MMDCEV stores them
+    gapm = max(abs(MMDCEV_demand(m,[])-mixed)./mixed,[],'all');
+    assert(gapm < d{1}{3},'MMDCEV_demand, Draws = %d, %s layout: a quantity differs from the expected one by %.1f%%.',d{1}{1:2},100*gapm);
+    fprintf('MMDCEV_EXPECTED_DEMAND_PASS Draws = %d, %s layout: largest relative error %.4f (MDCEV %.4f)\n',d{1}{1:2},gapm,gap);
+end
+end
+
+function x = firstGood(w,p,gamma,E)
+% Gamma profile, two goods: both consumed, or a corner.
+m1 = exp(w)/p(1); m2 = 1/p(2); lambda = (gamma(1)*p(1)*m1+gamma(2)*p(2)*m2)/(E+gamma'*p);
+x = min(max(gamma(1)*(m1./lambda-1),0),E/p(1));
 end
 
 %% Parameter recovery through the public functions

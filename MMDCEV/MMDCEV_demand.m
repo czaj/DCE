@@ -73,7 +73,10 @@ if isfield(EstimOpt,'Seed2') && ~isempty(EstimOpt.Seed2)
 else
     demandOpt.Seed1=mod(demandOpt.Seed1+104729,2^32);
 end
-block = min(EstimOpt.NP,max(1,floor(64*1024^2/(8*8*NAlt*EstimOpt.NSim*EstimOpt.NCT))));
+% Sobol and Halton draws are functions of the index of the draw. In the dimensions that the taste draws use the error draws
+% would depend on them (correlations of 0.3 to 0.9), so they take the next dimensions of the sequence.
+tasteDim = 0; if isfield(EstimOpt,'Draws') && ismember(EstimOpt.Draws,3:6), tasteDim = NVarA; end
+block = min(EstimOpt.NP,max(1,floor(64*1024^2/(8*8*(tasteDim+NAlt)*EstimOpt.NSim*EstimOpt.NCT))));
 if isfield(EstimOpt,'VCEBlockSize') && ~isempty(EstimOpt.VCEBlockSize), block = EstimOpt.VCEBlockSize; end
 validateattributes(block,{'numeric'},{'scalar','integer','positive','finite'});
 D = zeros(NAlt,N);
@@ -82,7 +85,7 @@ for first = 1:block:EstimOpt.NP
     tasks = (first-1)*EstimOpt.NCT+1:ids(end)*EstimOpt.NCT;
     betasZ = pagemtimes(Xa(:,:,ids),bMatrix(:,:,ids));
     betasZ = reshape(permute(reshape(betasZ,[NAlt,EstimOpt.NCT,EstimOpt.NSim,numel(ids)]),[1 2 4 3]),NAlt,numel(tasks),EstimOpt.NSim);
-    epsDraw = dceQuasiDraws(demandOpt,NAlt,tasks);
+    epsDraw = dceQuasiDraws(demandOpt,tasteDim+NAlt,tasks); epsDraw = epsDraw(:,tasteDim+1:end);
     epsDraw = permute(reshape(-log(-log(epsDraw')),[NAlt,EstimOpt.NSim,numel(tasks)]),[1 3 2]);
     logMU = betasZ+scale*epsDraw-log(priceMat(:,tasks));
     aa = alphas(:,min(tasks,size(alphas,2))); gg = gammas(:,min(tasks,size(gammas,2)));

@@ -190,8 +190,12 @@ MDCEV demand defaults to 512 simulations. MMDCEV defaults to the largest power
 of two not exceeding `min(512,NRep)`; explicit NSim is unchanged. Demand errors
 use observation/task positions and an independent seed: `Seed2` modulo 2^32,
 or `Seed1+104729` modulo 2^32 when Seed2 is absent. This avoids reusing taste
-scrambles. Simulations remain blocked in memory; the new demand randomization
-changes predictions relative to the earlier global-RNG implementation.
+scrambles. After Sobol or Halton taste draws the errors of MMDCEV take the
+dimensions of the Sobol sequence that follow the NVarA ones of the tastes: two
+scrambles of the same dimension are functions of each other, so errors in the
+dimensions of the tastes are not independent of them. Simulations remain blocked
+in memory; the new demand randomization changes predictions relative to the
+earlier global-RNG implementation.
 
 Hybrid latent normalization still depends on sample/draw moments despite
 nested draws. Use `hybrid_rebase_start` where applicable when moving a fitted
