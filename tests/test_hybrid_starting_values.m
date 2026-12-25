@@ -20,7 +20,10 @@ function test_hybrid_starting_values(parts)
 %              started at the coefficient itself. With a cost in thousands (0.05 to 0.2)
 %              and an MNL coefficient of 10 the start was exp(10), two thousand times too
 %              large, and HMNL stopped with "HMNL:NonFiniteStart".
-if nargin < 1 || isempty(parts), parts = {'sigma','lognormal','hmnl'}; end
+% 'backup'     A matrix in the global B_backup (GWMNL leaves one, a column for each respondent)
+%              is not taken for starting values, also with as many rows as the model has
+%              parameters. Before the fix all its elements were, and the model stopped.
+if nargin < 1 || isempty(parts), parts = {'sigma','lognormal','hmnl','backup'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 
@@ -78,16 +81,32 @@ if ismember('hmnl',parts)
     assert(s.b0_old(3) == 0 && isfinite(s.LL) && s.exitf ~= -999,'HMNL from MNL: a lognormal coefficient that MNL has at zero starts at %.4f.',s.b0_old(3));
     fprintf('HMNL_LOGNORMAL_START_PASS LL %.4f\n',r.LL);
 end
+
+if ismember('backup',parts)
+    first = [0;0.8;0.7]; % first element of the starting values MIMIC makes itself, HMNL takes from MNL, HMXL from MXL_d
+    for m = {'MIMIC','HMNL','HMXL'; 1 2 3}
+        F = hybrid_public_fixture(m{1}); h = [0.6;-0.4;0.9;F.b0(7:end)]; dist = struct('Dist',[0 0 0]);
+        R = struct('MNL',struct('bhat',[0.8;-0.6;1]),'MXL_d',struct('bhat',[0.7;-0.5;-0.4;0.6;0.5;0.3],'EstimOpt',dist),'HMNL',struct('bhat',h,'EstimOpt',dist));
+        if m{2} == 2, R = rmfield(R,{'MXL_d','HMNL'}); end
+        r = run(m{1},F.INPUT,F.EstimOpt,R,0,repmat(F.b0,1,3));
+        assert(numel(r.b0_old) == numel(F.b0) && r.b0_old(1) == first(m{2}) && isfinite(r.LL),'%s took %d starting values from a matrix in B_backup.',m{1},numel(r.b0_old));
+        r = run(m{1},F.INPUT,F.EstimOpt,R,0,F.b0);
+        assert(isequal(r.b0_old,F.b0),'%s did not take the starting values from B_backup.',m{1});
+    end
+    fprintf('HYBRID_BACKUP_MATRIX_PASS\n');
+end
 end
 
-function r = run(model,INPUT,E,R0,iterations)
+function r = run(model,INPUT,E,R0,iterations,backup)
 % DataCleanDCE and the model without b0, with the fields of R0 as earlier results, quietly.
+% backup: what the global B_backup holds at the call (nothing by default).
 global B_backup %#ok<GVMIS>
+if nargin < 6, backup = []; end
 E.OutputDir = tempdir;
 [~,I,R,E,O] = evalc('DataCleanDCE(INPUT,E)');
 for f = fieldnames(R0)', R.(f{1}) = R0.(f{1}); end
 O.MaxIterations = iterations; O.Display = 'off'; O.OutputFcn = [];
-B_backup = [];
+B_backup = backup;
 [~,r] = evalc('feval(model,I,R,E,O)');
 B_backup = [];
 end
