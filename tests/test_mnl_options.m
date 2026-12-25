@@ -22,7 +22,10 @@ function test_mnl_options(parts)
 % 'backup'      a matrix in the global B_backup, as GWMNL leaves it, is not taken for starting values.
 % 'arguments'   the call with three arguments, MNL(INPUT,EstimOpt,OptimOpt).
 % 'monetary'    WTP_space = 2 with a single non-monetary attribute (the gradient stopped).
-if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup','arguments','monetary'}; end
+% 'reject'      a trial point without a finite likelihood (a covariate of scale with values up to 1000)
+%               is rejected, before it stopped the estimation; starting values without one are an error;
+%               a warning if the optimizer stops before the maximum (cost in thousands).
+if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup','arguments','monetary','reject'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -138,6 +141,16 @@ for m = 2:3 % the attribute in which the WTP is expressed
     assert(abs(c.LL-a.LL) < 1e-6 && abs(c.bhat(1)-a.bhat(1)/a.bhat(m)) < 1e-3,'MNL, WTP_space = 2, WTP_matrix = %d: LL %.6f instead of %.6f, WTP %.4f instead of %.4f.',m,c.LL,a.LL,c.bhat(1),a.bhat(1)/a.bhat(m));
 end
 fprintf('MNL_TWO_MONETARY_PASS LL %.4f\n',c.LL);
+end
+
+function part_reject()
+D = choices(6,200); D.Xs = repelem(rand(RandStream('mt19937ar','Seed',8),200,1),18); F = struct('HessEstFix',5); a = estimate(D,F); D.Xs = 1000*D.Xs; [c,text] = estimate(D,F);
+assert(c.RejectedEvaluations > 0 && contains(text,'rejected by the optimizer') && abs(c.LL-a.LL) < 1e-3 && abs(1000*c.bhat(5)-a.bhat(5)) < 1e-2,'MNL, covariate of scale up to 1000: %d points rejected, LL %.4f instead of %.4f.',c.RejectedEvaluations,c.LL,a.LL);
+message = ''; try, estimate(D,F,[a.bhat(1:4);5]); catch ME, message = ME.identifier; end
+assert(strcmp(message,'MNL:NonFiniteStart') && a.RejectedEvaluations == 0,'MNL, starting values without a finite likelihood: "%s".',message);
+D = choices(1,200); b = estimate(D,struct()); D.Xa(:,4) = 1000*D.Xa(:,4); lastwarn('',''); d = estimate(D,struct()); [~,id] = lastwarn;
+assert(d.LL > b.LL-1e-3 || strcmp(id,'MNL:NotAtMaximum'),'MNL, cost in thousands: LL %.4f instead of %.4f without a warning (last: "%s").',d.LL,b.LL,id);
+fprintf('MNL_REJECTED_POINTS_PASS %d rejected, LL %.4f\n',c.RejectedEvaluations,c.LL);
 end
 
 function text = estimateText(D,F)

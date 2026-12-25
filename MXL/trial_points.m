@@ -7,8 +7,8 @@ function out = trial_points(action,model,varargin)
 %   LL = trial_points('check',model,LL,g,f,j)         at the end of LL_*_MATlike:
 %       LL, or NaN if LL or its gradient g is not finite and real. f and j are the
 %       values and scores per respondent, or empty if a parameter exceeds its limit and
-%       the likelihood was not computed. The first point after 'begin' is the
-%       starting point, where this is the error <model>:NonFiniteStart.
+%       the likelihood was not computed, or their sums (MNL). The first point after 'begin'
+%       is the starting point, where this is the error <model>:NonFiniteStart.
 %   Results = trial_points('finish',model,Results,LL)  after the optimizer: error
 %       <model>:NonFiniteSolution if there is no finite solution; otherwise adds
 %       Results.RejectedEvaluations and warns if there were any.
@@ -29,6 +29,9 @@ switch action
                 atStart = false;
                 if isempty(f)
                     error([model ':NonFiniteStart'],'The %s starting values are not finite or exceed EstimOpt.MaxAbsB in absolute value.',model);
+                end
+                if isscalar(f)
+                    error([model ':NonFiniteStart'],'The %s log-likelihood or its gradient is not finite at the starting values. Use other starting values or rescale the attributes.',model)
                 end
                 bad = find(~isfinite(f(:)));
                 if isempty(bad), bad = find(any(~isfinite(j),2)); end

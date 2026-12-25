@@ -544,6 +544,11 @@ held = EstimOpt.BActive(:) == 0;
 if any(held) % the function given to the optimizer does not depend on the held parameters: no setting of the optimizer can move them
     LLfun = @(B) LL_mnl_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xm,INPUT.Xs,INPUT.W,EstimOpt,OptimOpt,B.*~held+b0.*held);
 end
+if exist('trial_points','file') ~= 2
+    addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'MXL'));
+end
+OptimOpt = trial_points('begin','MNL',OptimOpt);
+LLfun = @(B) checkedPoint(LLfun,B); % not in LL_mnl_MATlike, which LC (EM_LC) uses with an optimizer of its own
 
 if EstimOpt.ConstVarActive == 0
     if EstimOpt.HessEstFix == 0
@@ -568,6 +573,7 @@ end
 
 % save tmp_MNL_output
 
+Results = trial_points('finish','MNL',Results,LL);
 Results.LL = -LL;
 Results.b0_old = b0;
 
@@ -889,6 +895,17 @@ OptimOpt.GradObj = 'on';
 OptimOpt.Hessian = 'off';
 [~,g] = LL_mnl_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xm,INPUT.Xs,INPUT.W,EstimOpt,OptimOpt,b);
 g = g(:);
+end
+
+function [f,g,h] = checkedPoint(LLfun,B)
+% Trial points without a finite likelihood: f = NaN, the optimizer rejects the point, as in the other models.
+g = [];
+switch nargout
+    case {0,1}, f = LLfun(B);
+    case 2, [f,g] = LLfun(B);
+    otherwise, [f,g,h] = LLfun(B);
+end
+f = trial_points('check','MNL',f,g,f,g(:)');
 end
 
 function label = optimHessianApproximation(OptimOpt)
