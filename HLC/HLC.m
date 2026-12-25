@@ -221,9 +221,11 @@ if isfield(INPUT,'Xmea_exp') == 0 || numel(INPUT.Xmea_exp) == 0 % additional cov
     INPUT.Xmea_exp = [];
     EstimOpt.MeaExpMatrix = zeros(1,size(INPUT.Xmea,2));
 else
-    if isfield(EstimOpt,'MeaExpMatrix') == 0 || length(EstimOpt.MeaExpMatrix) ~= size(INPUT.Xmea,2)
+    if isfield(EstimOpt,'MeaExpMatrix') == 0 || isempty(EstimOpt.MeaExpMatrix)
         EstimOpt.MeaExpMatrix = ones(1,size(INPUT.Xmea,2));
         cprintf(rgb('DarkOrange'),'WARNING: MeaExpMatrix not defined - assuming that every measurement equation is explained with additional covariates \n')
+    elseif ~isvector(EstimOpt.MeaExpMatrix) || numel(EstimOpt.MeaExpMatrix) ~= size(INPUT.Xmea,2)
+        error('Additional covariates of measurement equations erroneously defined (EstimOpt.MeaExpMatrix must have one element per indicator: 1 - all columns of INPUT.Xmea_exp enter its equation, 0 - none)')
     else
         EstimOpt.MeaExpMatrix = EstimOpt.MeaExpMatrix(:)';
     end

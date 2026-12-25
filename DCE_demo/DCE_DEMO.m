@@ -212,7 +212,7 @@ Results.MIMIC = MIMIC(INPUT,Results,EstimOpt,OptimOpt);
 
 % EstimOpt.NLatent = 1; % number of Latent Variables
 % EstimOpt.MeaMatrix = [] % Provide a matrix associating measurement equations with LV 
-% EstimOpt.MeaExpMatrix = [] % Provide a matrix associating additional explanatory variables with measurement equations
+% EstimOpt.MeaExpMatrix = [1 0 1]; % One element per indicator (column of INPUT.Xmea): 1 = all variables of INPUT.Xmea_exp enter its measurement equation, 0 = none of them
 % EstimOpt.MeaSpecMatrix = [2 2 1 2 2 0 5 2]; % Specify measurement equation type - 0 = OLS, 1 = MNL, 2 = ordered probit, 3 = Poisson, 4 = Negative Binomial, 5 = ZIP, 6 = ZINB
 % EstimOpt.CountCut = 80; % Provide limit for censoring count variables (in Xmea)
 % EstimOpt.ScaleLV = 1; % Scale interacted with LV

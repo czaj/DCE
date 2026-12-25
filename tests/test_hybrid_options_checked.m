@@ -26,7 +26,13 @@ function test_hybrid_options_checked(parts)
 %              texts: MIMIC gives the results of the call with four, HMNL and HMXL, which
 %              need starting values, say so. Before the fix all three stopped with a message
 %              about the options of the optimizer.
-if nargin < 1 || isempty(parts), parts = {'dist','start','firsteval','approxhess','arguments'}; end
+% 'meaexp'     EstimOpt.MeaExpMatrix is a vector with one element per indicator. A matrix
+%              (covariates x indicators) and a vector of another length are an error in all
+%              four hybrid models. Before the fix the matrix passed the check when its longer
+%              side was the number of indicators; its first elements were used, so that the
+%              covariates entered other equations than asked for, without a message, and HLC
+%              took ones for a vector of a wrong length.
+if nargin < 1 || isempty(parts), parts = {'dist','start','firsteval','approxhess','arguments','meaexp'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 
@@ -124,6 +130,26 @@ if ismember('arguments',parts)
         assert(contains(message,'No starting values available'),'%s(INPUT,EstimOpt,OptimOpt): expected the message about starting values, got "%s".',m{1},message);
     end
     fprintf('HYBRID_THREE_ARGUMENTS_PASS LL %.4f\n',b.LL);
+end
+
+if ismember('meaexp',parts)
+    for m = {'MIMIC','HMNL','HMXL','HLC'}
+        F = hybrid_public_fixture(strrep(m{1},'HLC','MIMIC'),'mea',[0 0 0],'Q',2);
+        for bad = {[1 0 0;0 1 1],[1 0 1;0 1 1;1 1 0],[1 0],[1 0 1 1]}
+            message = '';
+            if strcmp(m{1},'HLC'), F.model = 'HLC'; F.EstimOpt.NClass = 2; F.EstimOpt.WTP_space = 0; end
+            try
+                run(F,1,'MeaExpMatrix',bad{1});
+            catch ex
+                message = ex.message;
+            end
+            assert(contains(message,'one element per indicator'),'%s with MeaExpMatrix = %s: expected the message about its size, got "%s".',m{1},mat2str(bad{1}),message);
+        end
+        fprintf('HYBRID_MEAEXPMATRIX_PASS %s\n',m{1});
+    end
+    F = hybrid_public_fixture('MIMIC','mea',[0 0 0],'Q',2); keep = true(numel(F.b0),1); keep([10 11 15 16]) = false; F.b0 = F.b0(keep); % covariates in the first equation only
+    a = run(F,1,'MeaExpMatrix',[1 0 0]); b = run(F,1,'MeaExpMatrix',[1;0;0]);
+    assert(numel(a.bhat) == 13 && isequal(a.bhat,b.bhat) && isequal(a.LL,b.LL) && size(a.Xmea1,1) == 5 && size(a.Xmea2,1) == 3,'MIMIC: MeaExpMatrix as a row and as a column differ, or the covariates are not in the first equation only.');
 end
 end
 
