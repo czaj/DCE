@@ -750,6 +750,12 @@ elseif EstimOpt.Draws == 2 % LHS
     err_mtx = reshape(err_mtx,[EstimOpt.NRep*EstimOpt.NP,EstimOpt.NLatent+EstimOpt.NVarA+1]);
     err_mtx = err_mtx(:,2+EstimOpt.NVarA:end);
 elseif EstimOpt.Draws >= 3 % Quasi random draws
+    if EstimOpt.Draws == 5 && strcmp(EstimOpt.SobolLayout,'respondent') && ~any(b0(end-numel(EstimOpt.NamesMea_tmp)+find(ismember(EstimOpt.NamesMea_tmp,EstimOpt.NamesLV))))
+        % With loadings of zero the score of a loading depends only on the differences between
+        % the means of the draws of the respondents: with the same draws for everybody it is zero.
+        cprintf(rgb('DarkOrange'),'WARNING: Setting EstimOpt.SobolLayout to ''global'' - with Draws = 5 the layout ''respondent'' gives all respondents the same draws, and the optimizer cannot leave starting values without latent variables \n')
+        EstimOpt.SobolLayout = 'global';
+    end
     fprintf('QMC draws (type %d; skip = %g; leap = %g)\n',EstimOpt.Draws,EstimOpt.HaltonSkip,EstimOpt.HaltonLeap);
     err_mtx = dceQuasiDraws(EstimOpt,EstimOpt.NLatent+EstimOpt.NVarA+1);
 	err_mtx = err_mtx(:,2+EstimOpt.NVarA:end);

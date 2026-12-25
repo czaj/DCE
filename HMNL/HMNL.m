@@ -1036,6 +1036,12 @@ elseif EstimOpt.Draws == 2 % LHS
     err_mtx = lhsnorm(zeros(drawDim*EstimOpt.NP,1),diag(ones(drawDim*EstimOpt.NP,1)),EstimOpt.NRep);
     err_mtx = reshape(err_mtx,EstimOpt.NRep*EstimOpt.NP,drawDim);
 elseif EstimOpt.Draws >= 3 % Quasi random draws
+    if EstimOpt.Draws == 5 && strcmp(EstimOpt.SobolLayout,'respondent') && ~any(b0([hybrid_lv_indices('HMNL',EstimOpt),end-numel(EstimOpt.NamesMea_tmp)+find(ismember(EstimOpt.NamesMea_tmp,EstimOpt.NamesLV))']))
+        % As in MIMIC: with effects and loadings of zero (start from MNL) their scores depend only on the differences
+        % between the means of the draws of the respondents: with the same draws for everybody they are zero.
+        cprintf(rgb('DarkOrange'),'WARNING: Setting EstimOpt.SobolLayout to ''global'' - with Draws = 5 the layout ''respondent'' gives all respondents the same draws, and the optimizer cannot leave starting values without latent variables \n')
+        EstimOpt.SobolLayout = 'global';
+    end
     fprintf('QMC draws (type %d; skip = %g; leap = %g)\n',EstimOpt.Draws,EstimOpt.HaltonSkip,EstimOpt.HaltonLeap);
     err_mtx = dceQuasiDraws(EstimOpt,drawDim);
     if EstimOpt.NP*EstimOpt.NRep < 3e+7

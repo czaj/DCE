@@ -32,7 +32,13 @@ function test_hybrid_starting_values(parts)
 % 'backup'     A matrix in the global B_backup (GWMNL leaves one, a column for each respondent)
 %              is not taken for starting values, also with as many rows as the model has
 %              parameters. Before the fix all its elements were, and the model stopped.
-if nargin < 1 || isempty(parts), parts = {'sigma','lognormal','hmnl','units','backup'}; end
+% 'draws5'     MIMIC from its own starting values and HMNL from MNL, with Draws = 5: the effects and
+%              loadings of the latent variable start at zero, and the default layout gives all
+%              respondents the same draws. Before the fix the score was then zero, and both returned
+%              the model without the latent variable after one iteration, with a positive exit flag.
+%              Now they take the draws from one sequence (SobolLayout = 'global') and say so; with
+%              other starting values the layout stays as it is.
+if nargin < 1 || isempty(parts), parts = {'sigma','lognormal','hmnl','units','backup','draws5'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 
@@ -138,9 +144,25 @@ if ismember('backup',parts)
     end
     fprintf('HYBRID_BACKUP_MATRIX_PASS\n');
 end
+
+if ismember('draws5',parts)
+    for m = {'MIMIC','HMNL'}
+        F = hybrid_public_fixture(m{1},'NP',150,'mea',[0 2 0]); E = F.EstimOpt; E.NRep = 64; E.HybridFitOnly = 1; R = struct;
+        if strcmp(m{1},'HMNL')
+            [~,I,R0,E0,O] = evalc('DataCleanDCE(rmfield(F.INPUT,{''Xstr'',''Xmea''}),rmfield(setfield(E,''OutputDir'',tempdir),{''Dist'',''NLatent'',''MeaSpecMatrix'',''MeaMatrix''}))'); O.Display = 'off'; %#ok<ASGLU>
+            [~,R.MNL] = evalc('MNL(I,R0,E0,O)');
+        end
+        a = run(m{1},F.INPUT,E,R,400); E.Draws = 5; [r,text] = run(m{1},F.INPUT,E,R,400); LL0 = r.MIMIC0.LL; if isfield(R,'MNL'), LL0 = LL0+R.MNL.LL; end
+        assert(r.LL > LL0+10 && abs(r.LL-a.LL) < 1 && strcmp(r.EstimOpt.SobolLayout,'global') && contains(text,'SobolLayout'),...
+            '%s, Draws = 5, own starting values: LL %.4f; without the latent variable %.4f, with Draws = 6 %.4f.',m{1},r.LL,LL0,a.LL);
+        s = run(m{1},F.INPUT,E,R,2,r.bhat);
+        assert(strcmp(s.EstimOpt.SobolLayout,'respondent'),'%s, Draws = 5 from estimates: the layout of the draws is %s.',m{1},s.EstimOpt.SobolLayout);
+        fprintf('HYBRID_DRAWS5_PASS %s: LL %.4f, with Draws = 6 %.4f, without the latent variable %.4f\n',m{1},r.LL,a.LL,LL0);
+    end
+end
 end
 
-function r = run(model,INPUT,E,R0,iterations,backup)
+function [r,text] = run(model,INPUT,E,R0,iterations,backup)
 % DataCleanDCE and the model without b0, with the fields of R0 as earlier results, quietly.
 % backup: what the global B_backup holds at the call (nothing by default).
 global B_backup %#ok<GVMIS>
@@ -150,6 +172,6 @@ E.OutputDir = tempdir;
 for f = fieldnames(R0)', R.(f{1}) = R0.(f{1}); end
 O.MaxIterations = iterations; O.Display = 'off'; O.OutputFcn = [];
 B_backup = backup;
-[~,r] = evalc('feval(model,I,R,E,O)');
+[text,r] = evalc('feval(model,I,R,E,O)');
 B_backup = [];
 end
