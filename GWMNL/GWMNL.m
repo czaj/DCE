@@ -15,7 +15,7 @@ function Results = GWMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 % Set them by e.g. EstimOpt.ProjectName = 'Project'
 %
 % INPUT.Crds (required) - NP x 2, the coordinates of each respondent. For each location an MNL is estimated in which the respondents are weighted by
-% distance. INPUT.Crds2 - further variables that weight the respondents, with EstimOpt.BandVal2 (their bandwidths; BandIndx assigns the columns to them).
+% distance. INPUT.Crds2 - further variables that weight the respondents (one row for each), with EstimOpt.BandVal2 (their bandwidths; BandIndx assigns the columns to them).
 % All choice tasks have to be answered; INPUT.Xm, Xs and W are not used. There is no results table and no results file: use the fields of Results (bhat and
 % std are NVarA x NP). Results of BandSearch: BandVal and CV, which is the AIC that the search minimises, not a cross-validation score.
 %
@@ -25,7 +25,7 @@ function Results = GWMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	BandVal = 3; default bandwidth value
 % •	BandLower = 0; bandwidth lower bound
 % •	BandUpper = 5; bandwidth upper bound
-% •	Clustered = 1; uses clustered standard errors, set to 0 otherwise
+% •	Clustered = 1; standard errors clustered by respondent, none for local models with fewer effective respondents than parameters + 1; 0 - from the inverse of the Hessian
 % •	WeightSum = 1; no particular summing, set to 2 for summing to 1, set to 3 for summing to NP
 % •	BStrap = 0; set to 1 for bootstrapping (from MATLAB's random stream: set it with rng)
 % o	NBStrap = 100; No of bootstrap replications

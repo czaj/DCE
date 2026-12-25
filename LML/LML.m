@@ -23,14 +23,14 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	3 - Legendre polynomial (log-normal),
 % o	4 - Step function,
 % o	5 - Linear Spline,
-% o	6 - Cubic Spline,
-% o	7 - Piece-wise Cubic Spline,
-% o	8 - Piece-wise Cubic Hermite Interpolating Spline
+% o	6 - Cubic Spline: cubic cardinal splines cut to the two segments next to their knot (kinks at the knots),
+% o	7 - Piece-wise quadratic,
+% o	8 - Piece-wise Cubic Hermite Interpolating Spline: piecewise cubic with zero slope at the knots
 % •	NOrder = 3; auxiliary variable for distributions of random parameters:
 % o	dist=0 or dist=1 - for approximate it is Order of approximation,
 % o	dist=2 or dist=3 - for Legendre polynomial(s) it is their order,
 % o	dist=4 - for step function it is number of step function segments,
-% o	dist=5,6,7,8 - for splines it’s number of spline knots (including bonds)
+% o	dist=5,6,7,8 - number of knots between the bounds: NOrder + 2 knots with the bounds, NOrder + 1 parameters for each attribute (the height at the upper bound is zero)
 % •	NGrid = 1000; number of points of the grid between the bounds
 % •	Bounds – NVarA x 2, [lower upper] for each coefficient; default: mean -/+ 2 standard deviations of the MXL or MXL_d in Results_old (in the same
 %   space), otherwise of an MXL_d that LML estimates for it. A 2 x 2 matrix is read as [lower lower; upper upper]
@@ -227,7 +227,7 @@ if ~isfield(EstimOpt,'NOrder')
     EstimOpt.NOrder = 3;
 end
 
-disp(['Random parameters distributions: ', num2str(EstimOpt.Dist),' (0 - approximate normal, 1 - approximate lognormal, 2 - Legendre polynomial (normal), 3 - Legendre polynomial (log-normal), 4 - Step function, 5 - Linear Spline, 6 - Cubic Spline, 7 - Piece-wise Cubic Spline, 8 - Piece-wise Cubic Hermite Interpolating Spline'])
+disp(['Random parameters distributions: ', num2str(EstimOpt.Dist),' (0 - approximate normal, 1 - approximate lognormal, 2 - Legendre polynomial (normal), 3 - Legendre polynomial (log-normal), 4 - Step function, 5 - Linear Spline, 6 - Cubic Spline (cut to two segments), 7 - Piece-wise quadratic, 8 - Piece-wise Cubic Hermite Interpolating Spline)'])
 if any(EstimOpt.Dist == 0 | EstimOpt.Dist == 1)
     cprintf('Order of approximation for normal / lognormal distribution(s): ');
     cprintf('*blue',[num2str(EstimOpt.NOrder) ' ']);

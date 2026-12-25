@@ -84,7 +84,7 @@ function Results = MIMIC(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	2 - Latin Hypercube,
 % o	3 - Halton,
 % o	4 - Halton RR scrambled,
-% o	5 - Sobol,
+% o	5 - Sobol (SobolLayout becomes 'global' when the starting values have no latent variable: with the same draws for all respondents the model could not leave them),
 % o	6 - Sobol MAO scrambled
 % o	7 - modified Latin hypercube (MLHS)
 % •	NRep = 1024; Sobol default (1000 for other rules); specify no. of draws for numerical simulation

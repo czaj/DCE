@@ -150,7 +150,9 @@ point is 0 in every dimension, about 8 standard deviations below the mean. With 
 draws it matters: in a hybrid model with 256 draws the log-likelihood was 3 to 4
 points off, against less than 0.1 with `Draws=6`. Prefer `Draws=6`. GMXL, whose scale
 is normalised over respondents, needs draws that differ between them and uses
-`SobolLayout='global'` with `Draws=5`.
+`SobolLayout='global'` with `Draws=5`. So do MIMIC and HMNL when their starting values
+have no latent variable (the default ones of MIMIC, and those of HMNL from MNL): with
+the same draws for all respondents the optimizer could not leave them.
 
 Halton draws (`Draws=3`, or `Draws=4` with RR2 scrambling) are deterministic:
 the seed does not change them. `EstimOpt.HaltonShift = 1` randomizes them by a

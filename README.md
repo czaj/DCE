@@ -164,7 +164,7 @@ Options are fields of `EstimOpt`; `help MXL` (or another model) lists those of a
 | `HessEstFix` | 0 | Hessian for the standard errors: 0 as returned by the optimizer, 1 BHHH, 2 high-precision BHHH, 3 numerical, 4 analytical (MNL and MXL, some specifications), 5 central differences of the analytical gradient. A model that does not have 4 or 5 changes it and says so; see also the [rules](#rules-common-to-all-models) |
 | `RobustStd` | 0 | 1 = robust (sandwich) standard errors |
 | `BActive` | 1 for every parameter | one entry per parameter, in the order of `Results.bhat`; 0 holds that parameter at its starting value |
-| `Display` | 1 | 0 = no results table **and no results file**; the iterations of the optimizer are still printed (see below) |
+| `Display` | 1 | 0 = no results table **and no results file**; the iterations of the optimizer are still printed (see below). MNL, LC, MDCEV and MMDCEV then do not print their settings either; the other models still do (HMXL about 30 lines) |
 | `ProjectName` | | used in the name of the results file |
 | `OutputDir` | folder `output` next to the calling script | folder for the results files and the log; it is created if necessary |
 | `OutputFilePrefix` | | when set, it is the whole name of the results file (without `.xlsx`), for every model called with it |
@@ -177,11 +177,12 @@ Options are fields of `EstimOpt`; `help MXL` (or another model) lists those of a
 
 `OptimOpt`, returned by `DataCleanDCE`, holds the options of the optimizer (`fminunc`, quasi-newton, at most 10000 iterations) and can be changed in the usual way, for example `OptimOpt.MaxIter = 500`. For a quiet run set `EstimOpt.Display = 0`, `OptimOpt.Display = 'off'` and `OptimOpt.OutputFcn = []`: MNL then prints nothing but warnings, the other models a few lines on their settings. (The output function is also what keeps `B_backup`, described below, up to date.)
 
-**Starting values.** Give them as `Results.NAME.b0 = [...]` before calling the model stored as `NAME` (as in `DCE_demo/DCE_DEMO.m`); `NAME` is `MXL_d`, `GMXL_d`, `LCMXL_d`, `LML_d`, `HMXL_d` or `MMDCEV_d` with `FullCov = 0`, the name of the model otherwise (`HMXL_e` for HMXL with `FullCov = 2`). Without them a model takes the global variable `B_backup` when its length fits, and otherwise the results of simpler models that it finds in `Results` under these names:
+**Starting values.** Give them as `Results.NAME.b0 = [...]` before calling the model stored as `NAME` (as in `DCE_demo/DCE_DEMO.m`); `NAME` is `MXL_d`, `GMXL_d`, `LCMXL_d`, `LML_d`, `HMXL_d` or `MMDCEV_d` with `FullCov = 0`, the name of the model otherwise (`HMXL_e` for HMXL with `FullCov = 2`). Without them a model takes the global variable `B_backup` when it is a vector of the right length, and otherwise the results of simpler models that it finds in `Results` under these names:
 
 | Model | takes starting values from the first of these that exists |
 |---|---|
-| `MNL`, `MDCEV` | a linear regression |
+| `MNL` | a linear regression |
+| `MDCEV` | 0 for the coefficients, see [VCE/README.md](VCE/README.md) |
 | `MXL_d`; `MXL` | `MNL` (estimated if missing); `MXL_d`, `MNL` |
 | `GMXL_d`; `GMXL` | `MXL_d`, `MNL`; `MXL`, `GMXL_d`, `MXL_d`, `MNL` |
 | `LC` | `MNL` |
@@ -198,11 +199,12 @@ The number and type of draws matter for the estimates, the standard errors and t
 
 ## Rules common to all models
 
-- **Standard errors** come from the inverse of the observed Hessian. The default `HessEstFix = 0` takes the Hessian that the optimizer returns; with `fminunc` these are finite differences at the solution, and the standard errors are those of `HessEstFix = 5`. When the optimizer keeps no Hessian that gives valid standard errors, the models change the option to 5 or, without an analytical gradient, to 3 (GWMNL to 1), and print `WARNING: Changing EstimOpt.HessEstFix from 0 to 5 - ...`. That is the case with a numerical gradient (`NumGrad = 1`), with `ConstVarActive = 1`, with L-BFGS, when an `OutputFcn` stops the optimization, and when a free parameter is exactly 0 at the solution. With a trust-region algorithm and `OptimOpt.Hessian = 'user-supplied'` the Hessian is the BHHH matrix, as the output says: set `HessEstFix = 5` there.
-- **A parameter without effect on the likelihood**, for example that of an attribute that is 0 for everybody in a subsample, is reported without a standard error (`NaN`); the others keep theirs. It counts in k, AIC and BIC, but not in the row "Parameters without SE". Take the variable out, or hold the parameter with `BActive = 0`.
+- **Standard errors** come from the inverse of the observed Hessian. The default `HessEstFix = 0` takes the Hessian that the optimizer returns; with `fminunc` these are finite differences at the solution, and the standard errors are those of `HessEstFix = 5`. When the optimizer keeps no Hessian that gives valid standard errors, the models change the option to 5 or, without an analytical gradient, to 3 (GWMNL to 1), and print `WARNING: Changing EstimOpt.HessEstFix from 0 to 5 - ...`. That is the case with a numerical gradient (`NumGrad = 1`), with `ConstVarActive = 1`, with L-BFGS, when an `OutputFcn` stops the optimization, when a free parameter is exactly 0 at the solution, and when the last line search failed (exit flag 5) and the optimizer returned the Hessian of another point. With a trust-region algorithm and `OptimOpt.Hessian = 'user-supplied'` the Hessian is the BHHH matrix, as the output says: set `HessEstFix = 5` there.
+- **A parameter without effect on the likelihood**, for example that of an attribute that is 0 for everybody in a subsample, is reported without a standard error (`NaN`); the others keep theirs. It counts in k, AIC and BIC, and in the row "Parameters without SE". Take the variable out, or hold the parameter with `BActive = 0`.
+- **A model that is not identified** has no standard errors at all, and a warning names the parameters: a constant for every alternative, dummies for all levels or categories, the same variable in two units. `Results.diagnostics.Identified` is `false` when the scores show it. Without an analytical gradient (`NumGrad = 1`, HLC) there are no scores and only a singular Hessian is recognised. Leave out one category.
 - **`BActive = 0` holds a parameter at its starting value** with every algorithm of the optimizer. Give the starting values yourself: otherwise the parameter is held at whatever value the model starts from.
 - **Random numbers.** The draws depend only on `Seed1`. The models put MATLAB's global random stream back after drawing, so data that you simulate in a loop around a model differ between the replications. LC, LCMXL and HLC multiply starting values that they take from simpler models by random numbers from that stream, and LC uses it for the standard errors of the average class probabilities: call `rng` before them for identical results.
-- **Starting values** that contain `NaN`, or at which the likelihood is not finite, are the error `<MODEL>:NonFiniteStart`. During the search such points are rejected and counted in `Results.RejectedEvaluations`; a warning says when the optimizer stopped at them.
+- **Starting values** that contain `NaN` or `Inf`, or at which the likelihood is not finite, are the error `<MODEL>:NonFiniteStart`. During the search such points are rejected and counted in `Results.RejectedEvaluations`; a warning says when the optimizer stopped at them.
 - **Censored coefficients** (`Dist = 2`, `max(b,0)`): the simulated likelihood has a kink wherever a draw crosses zero, so the observed Hessian usually gives no standard errors. Use `HessEstFix = 1` for them.
 
 ## What an estimation produces
@@ -217,10 +219,10 @@ The number and type of draws matter for the estimates, the standard errors and t
 | `ihess`, `hess` | covariance matrix of the estimates and the Hessian it comes from |
 | `LL` | log-likelihood at the estimates |
 | `exitf`, `output` | exit flag and output structure of the optimizer |
-| `stats` | LL, LL of the constants-only model, McFadden's pseudo-R², Ben-Akiva-Lerman's pseudo-R², AIC/n, BIC/n, observations, respondents, parameters |
+| `stats` | LL, LL of the constants-only model, McFadden's pseudo-R², Ben-Akiva-Lerman's pseudo-R², AIC/n, BIC/n, observations, respondents, parameters. In MDCEV and MMDCEV the LL of the constants-only model and McFadden's pseudo-R² are `NaN`: their likelihood is a density |
 | `DetailsA`, `DetailsV`, ... | in most models, the blocks of the table (means, standard deviations, ...): estimate, an unused column, standard error, p-value |
 | `R_out` | the whole results table as a cell array, as it is written to the results file |
-| `diagnostics` | checks of the Hessian (`MedianSERatioBHHH`, `MinEigHessian`, `MaxAbsGradient`, `MaxNewtonStepSE`, `NNonFiniteSE`) and, in `diagnostics.Simulator`, of the draws (effective draws per respondent, sensitivity of the estimates to the draws); see [DRAWS.md](DRAWS.md) |
+| `diagnostics` | checks of the Hessian (`MedianSERatioBHHH`, `MinEigHessian`, `MaxAbsGradient`, `MaxNewtonStepSE`, `NNonFiniteSE`, `Identified`) and, in `diagnostics.Simulator`, of the draws (effective draws per respondent, sensitivity of the estimates to the draws); see [DRAWS.md](DRAWS.md) |
 | `EstimOpt`, `OptimOpt`, `INPUT` | the options and the data the model was estimated with |
 | `OutputFile`, `OutputLog` | full paths of the results file and of the log (not with `Display = 0`) |
 
@@ -281,7 +283,7 @@ run_DCE_tests('list')              % every test with its group
 run_DCE_tests('mxl')               % the tests with 'mxl' in the name
 ```
 
-or `matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"`, which ends with exit code 1 when a test fails. Each test prints `PASS` or `FAIL` with its time, and a summary follows. The fast tests (46) take a quarter of an hour or more together on three threads, depending on what else the computer is doing, the slow ones (5) from two minutes to more than a quarter of an hour each. Twelve more tests compare with earlier versions of the code, need a GPU or need saved results that are not in the repository; `run_DCE_tests('list')` names them with the reason, and their headers and the validation notes say how to run them. The tests check numerical paths and options on small synthetic data and on the demo data, not the statistical adequacy of a model.
+or `matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"`, which ends with exit code 1 when a test fails. Each test prints `PASS` or `FAIL` with its time, and a summary follows. The fast tests (49) take 20 to 30 minutes together on three threads, depending on what else the computer is doing, the slow ones (5) from two minutes to more than a quarter of an hour each. Twelve more tests compare with earlier versions of the code, need a GPU or need saved results that are not in the repository; `run_DCE_tests('list')` names them with the reason, and their headers and the validation notes say how to run them. The tests check numerical paths and options on small synthetic data and on the demo data, not the statistical adequacy of a model.
 
 ## More documentation
 
