@@ -22,10 +22,11 @@ function test_lc_options(parts)
 % 'trialpoints'  a trial point of the optimizer without a finite likelihood (here: an attribute
 %          in units a thousand times smaller, so that the first step is far too long) stopped
 %          LC: "Supplied function ... returned NaN". The optimizer now rejects such points and
-%          goes on (Results.RejectedEvaluations counts them, a warning says so); starting
-%          values without a finite likelihood stop with the error LC:NonFiniteStart, also with
-%          RealMin = 1 and a numerical gradient, where NaN became the logarithm of realmin and the
-%          starting values were returned as the solution.
+%          goes on (Results.RejectedEvaluations counts them, a warning says so, and another one if
+%          it stopped before the maximum, as here); starting values without a finite likelihood
+%          stop with the error LC:NonFiniteStart, also with RealMin = 1 and a numerical gradient,
+%          where NaN became the logarithm of realmin and the starting values were returned as the
+%          solution.
 % 'unused'  covariates of means (INPUT.Xm), which LC does not have: with given starting values
 %          they were ignored without a word, with starting values from MNL the model stopped
 %          with "Run correct MNL options". Now a warning and an error that names the reason.
@@ -158,6 +159,7 @@ J = I; J.Xa(:,3) = 1000*J.Xa(:,3); start = b; start([3 6]) = b([3 6])/1000; % th
 first = estimate(start,J,R,E,O,0);
 [r,text] = estimate(start,J,R,E,O,[]);
 assert(good.RejectedEvaluations == 0 && r.RejectedEvaluations > 0 && contains(text,'without a finite likelihood were rejected'),'LC: %d trial points rejected with the attribute in other units (some and a warning expected), %d with the original one (none expected).',r.RejectedEvaluations,good.RejectedEvaluations);
+assert(r.LL > good.LL-.01 || contains(text,'stopped before the maximum'),'LC with a badly scaled attribute: no warning that the optimizer stopped %.2f log-likelihood points below the maximum.',good.LL-r.LL);
 assert(all(isfinite(r.bhat)) && r.LL > first.LL && r.LL <= good.LL+1e-6,'LC with a badly scaled attribute: LL %.6f, at the starting values %.6f, at the optimum in the original units %.6f.',r.LL,first.LL,good.LL);
 id = '';
 try

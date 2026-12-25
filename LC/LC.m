@@ -610,6 +610,9 @@ Results.ihess = direcXpnd(Results.ihess',EstimOpt.BActive);
 % matrices computed above and never change the estimate or its standard errors
 [Results.diagnostics,DiagnosticsTail] = dceHessDiagnostics(Results,EstimOpt,INPUT.W,'LC', ...
     @(B) LL_lc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xs,INPUT.MissingInd,EstimOpt,B),EstimOpt.RobustStd == 1);
+if Results.RejectedEvaluations > 0 && ~(Results.diagnostics.MaxNewtonStepSE <= 0.1) % NaN: no maximum either, the Hessian is not positive definite
+    cprintf(rgb('DarkOrange'),'WARNING: After the rejected trial points the optimizer stopped before the maximum (largest Newton step: %.2g standard errors) - do not use these results, rescale the attributes or use other starting values \n',Results.diagnostics.MaxNewtonStepSE)
+end
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
         [~, Results.jacobian] = LL_lc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xs,INPUT.MissingInd,EstimOpt,Results.bhat);
