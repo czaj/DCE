@@ -6,7 +6,8 @@ function test_output_fields(outDir)
 %   Screen output saved to: <full path>
 % Checked with MNL on simulated data: a relative output folder, the log, a
 % second run, which keeps the file of the first one, a third one that replaces
-% it (xlsOverwrite = 1), an output folder that cannot be created, Display = 0,
+% it (xlsOverwrite = 1), a second stage, which replaces the file of the first
+% one and no other, an output folder that cannot be created, Display = 0,
 % and a genOutput without the two names (an older Tools), with which the
 % estimation must still finish. Needs Tools with printOutputLinks.
 if nargin < 1 || isempty(outDir), outDir = tempname; end
@@ -66,6 +67,18 @@ assert(strcmp(r2(1).OutputFile,other) && strcmp(r2(2).OutputFile,other) && after
     strcmp(L{end-1},['Results saved to: ' other]),'xlsOverwrite = 1: %s and %s',r2.OutputFile);
 fprintf('OUTPUT_FIELDS_PASS xlsOverwrite = 1 replaces the file\n');
 
+% The second stage of an estimation replaces the file of the first one. A run with another specification
+% that was stopped before its first iteration and is started again does not
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+B_backup = []; es = e; es.ProjectName = 'stage'; o1 = oo; o1.OutputFcn = @outputf; o2 = o1; o2.FunctionTolerance = 1e-9; o3 = o1; o3.OutputFcn = @stopped; s = old; ew = es; ew.WTP_space = 1; ew.WTP_matrix = 2; %#ok<NASGU>
+[~,s.MNL] = evalc('MNL(in,s,es,o1)'); f1 = s.MNL.OutputFile; [txt,s.MNL] = evalc('MNL(in,s,es,o2)');
+assert(strcmp(s.MNL.OutputFile,f1) && contains(txt,'This run replaces the file of the previous stage'),'The second stage wrote %s.',s.MNL.OutputFile);
+stage2 = fileread(f1); id = ''; try, evalc('MNL(in,s,ew,o3)'); catch ex, id = ex.identifier; end
+[txt,r6] = evalc('MNL(in,s,ew,o1)');
+assert(strcmp(id,'test:stopped') && ~strcmp(r6.OutputFile,f1) && strcmp(fileread(f1),stage2) && ~contains(txt,'continues') && ~isequal(r6.b0_old,s.MNL.bhat),'A model in WTP-space, started again after it was stopped, wrote %s.',r6.OutputFile);
+fprintf('OUTPUT_FIELDS_PASS a second stage replaces the file of the first one, another specification does not\n');
+
 % an output folder that cannot be created does not stop the estimation
 fid = fopen(fullfile(outDir,'a file'),'w'); fclose(fid);
 e3 = e; e3.OutputDir = fullfile(outDir,'a file','below');
@@ -113,6 +126,13 @@ assert(~isfield(r5,'OutputFile') && ~isfield(r5,'OutputLog'),'Fields that an old
 assert(isequaln(r5.R_out(:,1),r.R_out(:,1)) && max(abs(r5.bhat - r.bhat)) < 1e-4 && ...
     isfile(fullfile(outDir,'results','MNL_results_older.xlsx')),'With an older genOutput the results are not as before.');
 fprintf('OUTPUT_FIELDS_PASS a genOutput with one output (older Tools): estimation finishes, table returned, no new fields\n');
+end
+
+function stop = stopped(varargin), stop = false; error('test:stopped','stopped'); end %#ok<STOUT,INUSD>
+
+function setBackup(b)
+global B_backup %#ok<GVMIS>
+B_backup = b;
 end
 
 function L = printed(txt)
