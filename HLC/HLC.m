@@ -17,17 +17,21 @@ function Results = HLC(INPUT,Results_old,EstimOpt,OptimOpt)
 % HLC is LC that allows for hidden (latent) variable.
 % The user should define variables to structural and measurement equations by setting them in INPUT.Xstr and INPUT.Xmea accordingly.
 % •	MeaMatrix – matrix of measurement equations, by default model is assuming that every latent variable is in every measurement equation
-% •	MeaSpecMatrix - measurement specification matrix
+% •	MeaSpecMatrix = 0; type of each indicator: 0 - OLS, 1 - MNL, 2 - ordered probit, 3 - Poisson, 4 - negative binomial, 5 - ZIP, 6 - ZINB
 % •	NLatent = 1; number of latent variables
 % •	NClass = 2; number of latent classes
-% •	NamesC – names of classes
+% INPUT.Xc holds covariates of class membership. Order of the parameters: attributes of all classes; class membership of classes 1 to NClass-1 (constant, Xc,
+% latent variables); structural equations; measurement equations. Further options (StrNorm, MeaExpNorm, MeaExpMatrix, names ...) and how to read the
+% tables (Sigma and Theta are logarithms): Hybrid/README.md. CountCut, StrMatrix, LVMatrix and ScaleLV are not used by HLC.
+% •	NamesC – names of the covariates of class membership (INPUT.Xc)
 %
 %
 % General basics:
 % •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
-% •	Display – 1; shows output, set to 0 to hide it
+% •	Display – 1; shows output; 0 hides it, and then no results table and no results file are produced
 % •	ProjectName – Name of the project/model
-% •	WTP_space – set to 1 for estimation in WTP space. If missing or set to 0, MNL uses Preference Space
+% •	WTP_space – 0; HLC in preference space. For WTP space the number of monetary attributes, which are the last columns of INPUT.Xa
+% •	WTP_matrix – with two or more monetary attributes: which of them is used for each of the other attributes
 % •	NCT - Number of choice tasks per person
 % •	NAlt - Number of alternatives
 % •	NP – Number of respondents
@@ -35,7 +39,7 @@ function Results = HLC(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % Variables options:
 % •	NamesA – Names of variables in list e.g. {'-Opt out';'-Cost (EUR)'}
-% •	INPUT.Xm and INPUT.Xs (covariates of means and of scale) are not used by HLC; if given, they are ignored
+% •	INPUT.Xm and INPUT.Xs (covariates of means and of scale) are not used by HLC; if given, they are ignored, with a warning
 %
 % Numbers of variables are set automatically; you can check them in the following fields:
 % o	NVarA - Number of attributes
@@ -43,15 +47,17 @@ function Results = HLC(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % Parameters options:
 % •	BActive = vector of 1; set an entry to 0 to fix that parameter at its starting value
-% •	ConstVarActive = 0; set to 1 to constrain model parameters to its initial values
+% •	ConstVarActive = 0; set to 1 before DataCleanDCE to hold the parameters with BActive = 0 through constrained optimization (fmincon)
 %
 %
 % Modelling options from DataCleanDCE:
-% •	ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical
+% •	ApproxHess = 1; no other value has an effect: a Hessian supplied to the optimizer (OptimOpt.Hessian = 'user-supplied') is always BHHH
 % •	RobustStd = 0; by default not using robust standard errors, set to 1 to use them
-% •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
+% •	NumGrad = 0; HLC has no analytical gradient: the optimizer differences the likelihood; 1 - it gets a numerical gradient
 % •	HessEstFix = 0; Options:
-% o	0 - use optimization Hessian,
+% o	0 - use the Hessian of the optimizer (with fminunc finite differences at the solution). It is changed to 3, with a message,
+%   where the optimizer keeps none that gives valid standard errors: BActive with zeros, NumGrad = 1, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0.
+%   With trust-region and a user-supplied Hessian it is the BHHH matrix: use 3 for the observed Hessian,
 % o	1 - use jacobian-based (BHHH) Hessian,
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian,
@@ -66,12 +72,12 @@ function Results = HLC(INPUT,Results_old,EstimOpt,OptimOpt)
 % information matrix equality then fails and the standard errors are not fit
 % for a table (Tools/hessianDiagnostics.m).
 %
-% Results.diagnostics.Simulator holds the draw-set check: the respondents' draw
-% blocks are rotated by half the sample and the gradient is re-evaluated at the
-% reported estimate, which says how far the estimate would move, in standard
-% errors. A move above one standard error raises a warning - the reported point
-% is then a maximum of this draw set rather than of the likelihood
-% (Tools/simDiagnostics.m, DRAWS.md).
+% Results.OutputFile and Results.OutputLog are the full paths of the results file and of the
+% log of the screen output. Rules common to all models (standard errors of parameters
+% without effect, held parameters, starting values, random numbers): README.md.
+%
+% Without an analytical gradient the ratio SE(BHHH)/SE(H) and the draw-set check (Results.diagnostics.Simulator) are not available in HLC;
+% the effective number of draws is.
 %
 %
 % For drawing and simulations:
@@ -84,9 +90,9 @@ function Results = HLC(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	4 - Halton RR scrambled,
 % o	5 - Sobol,
 % o	6 - Sobol MAO scrambled
+% o	7 - modified Latin hypercube (MLHS)
 % •	NRep = 1024; Sobol default (1000 for other rules); specify no. of draws for numerical simulation
-% •	RealMin = by default 0, can be set to 1
-% •	NSdSim = 1e4; number of draws for simulating standard deviations
+% •	RealMin = 0; 1, 2 and 3 are safeguards against probabilities of zero, see Hybrid/README.md
 %
 %
 % Precision:
@@ -99,7 +105,6 @@ function Results = HLC(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % Seeds by default:
 % •	Seed1 = 179424673
-% •	Seed2 = 7521436817
 %
 % Example:
 %    Results.HLC = HLC(INPUT,Results,EstimOpt,OptimOpt);

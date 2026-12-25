@@ -14,6 +14,11 @@ function Results = GWMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 % EstimOpt Options:
 % Set them by e.g. EstimOpt.ProjectName = 'Project'
 %
+% INPUT.Crds (required) - NP x 2, the coordinates of each respondent. For each location an MNL is estimated in which the respondents are weighted by
+% distance. INPUT.Crds2 - further variables that weight the respondents, with EstimOpt.BandVal2 (their bandwidths; BandIndx assigns the columns to them).
+% All choice tasks have to be answered; INPUT.Xm, Xs and W are not used. There is no results table and no results file: use the fields of Results (bhat and
+% std are NVarA x NP). Results of BandSearch: BandVal and CV, which is the AIC that the search minimises, not a cross-validation score.
+%
 % GWMNL uses bandwidth:
 % •	BandType = 1; by default uses global bandwidth, set to 2 for spatially varying bandwidth, set to 3 for square root of spatially varying bandwidth
 % •	BandSearch = 0; model uses fixed bandwidth as provided in BandVal; set to 1 to find optimal bandwidth value
@@ -22,15 +27,14 @@ function Results = GWMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	BandUpper = 5; bandwidth upper bound
 % •	Clustered = 1; uses clustered standard errors, set to 0 otherwise
 % •	WeightSum = 1; no particular summing, set to 2 for summing to 1, set to 3 for summing to NP
-% •	BStrap = 0; set to 1 for bootstrapping
+% •	BStrap = 0; set to 1 for bootstrapping (from MATLAB's random stream: set it with rng)
 % o	NBStrap = 100; No of bootstrap replications
 %
 %
 % General basics:
 % •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
-% •	Display – 1; shows output, set to 0 to hide it
-% •	ProjectName – Name of the project/model
-% •	WTP_space – set to 1 for estimation in WTP space. If missing or set to 0, MNL uses Preference Space
+% •	Display – the progress is printed whatever its value
+% •	WTP_space – 0; GWMNL in preference space. For WTP space the number of monetary attributes, which are the last columns of INPUT.Xa
 % •	NCT - Number of choice tasks per person
 % •	NAlt - Number of alternatives
 % •	NP – Number of respondents
@@ -38,17 +42,14 @@ function Results = GWMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % Variables options:
 % •	NamesA – Names of variables in list e.g. {'-Opt out';'-Cost (EUR)'}
-% •	ConstVarActive = 0; set to 1 to constrain model parameters to its initial values
+% •	ConstVarActive and BActive – not available in GWMNL
 %
 %
 % Modelling options from DataCleanDCE:
 % •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
 % •	HessEstFix = 0; Options:
-% o	0 - use optimization Hessian,
-% o	1 - use jacobian-based (BHHH) Hessian,
-% o	2 - use high-precision jacobian-based (BHHH) Hessian,
-% o	3 - use numerical Hessian,
-% o	4 - use analytical Hessian
+% o	1 - use the analytical Hessian (formula of Dekker, 2014),
+% o	any other value - use the Hessian of the optimizer; changed to 1, with a message, with a numerical gradient or L-BFGS
 %
 % Example:
 %    Results.GWMNL = GWMNL(INPUT,Results,EstimOpt,OptimOpt);

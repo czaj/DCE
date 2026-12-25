@@ -31,17 +31,20 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	dist=2 or dist=3 - for Legendre polynomial(s) it is their order,
 % o	dist=4 - for step function it is number of step function segments,
 % o	dist=5,6,7,8 - for splines it’s number of spline knots (including bonds)
-% •	NGrid = 1000; number of grids
-% •	StepFun – user defined step function
+% •	NGrid = 1000; number of points of the grid between the bounds
+% •	Bounds – NVarA x 2, [lower upper] for each coefficient; default: mean -/+ 2 standard deviations of the MXL or MXL_d in Results_old (in the same
+%   space), otherwise of an MXL_d that LML estimates for it. A 2 x 2 matrix is read as [lower lower; upper upper]
+% •	FullCov = 0; set to 1 for one correlation term for each pair of attributes
+% •	StepFun – user defined functions: takes the NVarA x n matrix of coefficients, returns one row for each additional parameter
 % •	PlotIndx = 0; not drawing plot, set to 1 to draw it
 % •	NoOutput = 0; set to 1 to skip the output (standard errors included)
 %
 %
 % General basics:
 % •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
-% •	Display – 1; shows output, set to 0 to hide it
+% •	Display – 1; shows output; 0 hides it, and then no results table and no results file are produced
 % •	ProjectName – Name of the project/model
-% •	WTP_space – set to 1 for estimation in WTP space. If missing or set to 0, MNL uses Preference Space
+% •	WTP_space – 0; LML in preference space. For WTP space the number of monetary attributes, which are the last columns of INPUT.Xa
 % •	NCT - Number of choice tasks per person
 % •	NAlt - Number of alternatives
 % •	NP – Number of respondents
@@ -56,15 +59,17 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % Parameters options:
 % •	BActive = vector of 1; set an entry to 0 to fix that parameter at its starting value
-% •	ConstVarActive = 0; set to 1 to constrain model parameters to its initial values
+% •	ConstVarActive = 0; set to 1 before DataCleanDCE to hold the parameters with BActive = 0 through constrained optimization (fmincon)
 %
 %
 % Modelling options from DataCleanDCE:
-% •	ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical
-% •	RobustStd = 0; by default not using robust standard errors, set to 1 to use them
+% •	ApproxHess = 1; no other value has an effect: a Hessian supplied to the optimizer (OptimOpt.Hessian = 'user-supplied') is always BHHH
+% •	RobustStd – not available in LML
 % •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
 % •	HessEstFix = 0; Options:
-% o	0 - use optimization Hessian,
+% o	0 - use the Hessian of the optimizer (with fminunc finite differences at the solution). It is changed to 5, or to 3 without an analytical gradient, with a message,
+%   where the optimizer keeps none that gives valid standard errors: numerical gradient, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0.
+%   With trust-region and a user-supplied Hessian it is the BHHH matrix: use 5 or 3 for the observed Hessian,
 % o	1 - use jacobian-based (BHHH) Hessian,
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian,
@@ -80,6 +85,10 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 % information matrix equality then fails and the standard errors are not fit
 % for a table (Tools/hessianDiagnostics.m).
 %
+% Results.OutputFile and Results.OutputLog are the full paths of the results file and of the
+% log of the screen output. Rules common to all models (standard errors of parameters
+% without effect, held parameters, starting values, random numbers): README.md.
+%
 %
 % For drawing and simulations:
 % •	HaltonSkip = 0; Sobol default (1 for Halton); rows to skip
@@ -91,9 +100,9 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	4 - Halton RR scrambled,
 % o	5 - Sobol,
 % o	6 - Sobol MAO scrambled
+% o	7 - modified Latin hypercube (MLHS)
 % •	NRep = 1024; Sobol default (1000 for other rules); specify no. of draws for numerical simulation
-% •	RealMin = by default 0, can be set to 1
-% •	NSdSim = 1e4; number of draws for simulating standard deviations
+% •	RealMin = 0; 1 does not let a simulated probability fall below realmin
 %
 %
 % Precision:
@@ -106,7 +115,6 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % Seeds by default:
 % •	Seed1 = 179424673
-% •	Seed2 = 7521436817
 %
 %
 % Example:

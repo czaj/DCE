@@ -17,19 +17,18 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 %    values
 %
 % EstimOpt Options:
-% Set them by e.g. Estimopt.DataFile = 'Project'
+% Set them by e.g. EstimOpt.ProjectName = 'Project'
 %
-
-
+%
 % MXL parameter options:
 % GPU = 'auto' (default), 'cpu' or 'gpu'; normal/lognormal FullCov 0/1 only.
 % Auto keeps GPU only when a warmed call agrees with CPU and is faster.
 % Unsupported models, unavailable devices and GPU resource failures use CPU.
-% �	Dist = 0; distribution of random parameters, by default set to normal. Set in a vector of numbers, each corresponding to specific distribution:
+% •	Dist = 0; distribution of random parameters, by default set to normal. Set in a vector of numbers, each corresponding to specific distribution:
 % o	-1 - constant
 % o	0 - normal
 % o	1 - lognormal
-% o	2 - spike
+% o	2 - max(b,0) of a normal b (no standard errors with the observed Hessian in most cases: use HessEstFix = 1)
 % o	3 - Triangular          (mode, upper end; the lower end is EstimOpt.Triang = 0, one value or one for each such attribute)
 % o	4 - Weibull             (lambda - scale, k - shape)         (lambda>0 & k>0)        support x: [0,+infty) 
 % o	5 - Sinh-Arcsinh        L + S*sinh(a + b^2*asinh(z)): a - asymmetry (0 - none), b^2 - tails (1 - normal, more - heavier), b estimated
@@ -46,7 +45,7 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o 16 - Rayleigh           (sigma - scale)                     (sigma>0)               support x: [0,+infty)
 % o 17 - Exponential        (lambda - rate)                     (lambda>0)              support x: [0,+infty)
 %   bhat has the logarithms of the parameters of 3, 4 and 9-17 (for 3 of mode-Triang and upper end-mode), so a location in 12, 14 and 15 is always positive
-%   16 and 17 do not use their second parameter: fix it with BActive = 0, or the default HessEstFix = 0 and 3 give no standard errors
+%   16 and 17 do not use their second parameter: it has no standard error (fix it with BActive = 0 to leave it out of k)
 %
 % Estimated probability mass at a point (zero-inflated coefficients):
 % Spike = zeros(1,NVarA); set to 1 for each attribute whose coefficient equals
@@ -84,11 +83,11 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 %   200 draws, 3 of the same 8 with 1000 and 1 of 7 with 4000. The estimated share
 %   alone is no evidence of a mass: with 1000 draws it averaged 12% in such data and
 %   17% with 8 choices.
-
-
-% �	FullCov = 0; set to 1 for correlated random parameters, 0 if not
-% �	EffectiveMoments = 0; set to 1 to calculate effective moments
-% �	Scores = 0; set to 1 for Results.Scores (NP x NVarA), the posterior means of the coefficients of each respondent given their choices
+%
+%
+% •	FullCov = 0; set to 1 for correlated random parameters, 0 if not
+% •	EffectiveMoments = 0; set to 1 to calculate effective moments, with Xm also the effects of the covariates (DistStatsM_*: NVarA x 5 x NVarM)
+% •	Scores = 0; set to 1 for Results.Scores (NP x NVarA), the posterior means of the coefficients of each respondent given their choices
 %   They are means of the coefficient itself for every Dist (after exp() for 1), in WTP-space of the WTP. The mean may not exist for Dist = 15
 %   and, with a shape parameter of 1 or less, for 10, 11 and 13; the score then depends on the draws.
 %   With Xm that vary between choice tasks or alternatives the coefficient of a respondent differs between them; the score is the posterior mean
@@ -96,21 +95,22 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % 
 % 
 % General basics:
-% �	DataFile � path/name of the .mat data file
-% �	Display � 1; shows output, set to 0 to hide it 
-% �	ProjectName � Name of the project/model
-% �	WTP_space � set to 1 for estimation in WTP space. If missing or set to 0, MNL uses Preference Space
-% �	NCT - Number of choice tasks per person 
-% �	NAlt - Number of alternatives
-% �	NP � Number of respondents
+% •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
+% •	Display – 1; shows output; 0 hides it, and then no results table and no results file are produced
+% •	ProjectName – Name of the project/model
+% •	WTP_space – 0; MXL in preference space. For WTP space the number of monetary attributes, which are the last columns of INPUT.Xa
+% •	WTP_matrix – with two or more monetary attributes: which of them is used for each of the other attributes
+% •	NCT - Number of choice tasks per person 
+% •	NAlt - Number of alternatives
+% •	NP – Number of respondents
 % 
 % 
 % Variables options:
-% �	NamesA � Names of variables in list e.g. {'-Opt out';�-Cost (EUR)'}
-% �	NamesM � Names of variables of means of random parameters
-% �	NamesS � Names of variables of Scale
-% �	NLTVariables � vector specifying which attributes are to subject to non-linear transformations
-% �	NLTType � Transformation for non-linear variables. By default it is set to Box-Cox transformation (1), set to 2 in order to use Yeo-Johnson transformation
+% •	NamesA – Names of variables in list e.g. {'-Opt out';'-Cost (EUR)'}
+% •	NamesM – Names of variables of means of random parameters
+% •	NamesS – Names of variables of Scale
+% •	NLTVariables – vector specifying which attributes are to subject to non-linear transformations
+% •	NLTType – Transformation for non-linear variables. By default it is set to Box-Cox transformation (1), set to 2 in order to use Yeo-Johnson transformation
 % 
 % Numbers of variables are set automatically; you can check them in the following fields:
 % o	NVarA - Number of attributes
@@ -120,17 +120,20 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % 
 % 
 % Parameters options:
-% �	ExpB = vector of 0; for each parameter set it to 1 to use ExpB, otherwise 0
-% �	BActive = vector of 0; for each parameter set it to 1 to constrain model parameters to their initial values
-% �	ConstVarActive = 0; set to 1 to constrain model parameters to its initial values 
+% •	ExpB = vector of 0; set an entry to 1 to use exp(b) for that parameter: Results.bhat, std and ihess hold b, the tables exp(b) with delta-method standard errors
+% •	BActive = vector of 1; set an entry to 0 to fix that parameter at its starting value
+% •	ConstVarActive = 0; set to 1 before DataCleanDCE to hold the parameters with BActive = 0 through constrained optimization (fmincon)
 % 
 % 
 % Modelling options from DataCleanDCE:
-% �	ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical
-% �	RobustStd = 0; by default not using robust standard errors, set to 1 to use them
-% �	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
-% �	HessEstFix = 0; Options: 
-% o	0 - use optimization Hessian, 
+% •	ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical (normal coefficients in preference space only,
+%   without covariates, transformed variables or missing data; an error with weights). The same holds for HessEstFix = 4
+% •	RobustStd = 0; by default not using robust standard errors, set to 1 to use them
+% •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
+% •	HessEstFix = 0; Options: 
+% o	0 - use the Hessian of the optimizer (with fminunc finite differences at the solution). It is changed to 5, or to 3 without an analytical gradient, with a message,
+%   where the optimizer keeps none that gives valid standard errors: numerical gradient, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0.
+%   With trust-region and a user-supplied Hessian it is the BHHH matrix: use 5 or 3 for the observed Hessian,
 % o	1 - use jacobian-based (BHHH) Hessian, 
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian, 
@@ -146,6 +149,10 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % information matrix equality then fails and the standard errors are not fit
 % for a table (Tools/hessianDiagnostics.m).
 %
+% Results.OutputFile and Results.OutputLog are the full paths of the results file and of the
+% log of the screen output. Rules common to all models (standard errors of parameters
+% without effect, held parameters, starting values, random numbers): README.md.
+%
 % Results.diagnostics.Simulator holds the simulator's own checks: the effective
 % number of draws per respondent (Kish's 1/sum(w^2) over the weights the draws
 % enter each respondent's likelihood with - median, 5th percentile, minimum and
@@ -157,9 +164,9 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % 
 % 
 % For drawing and simulations:
-% �	HaltonSkip = 0; Sobol default (1 for Halton); rows to skip
-% �	HaltonLeap = 0; specify no of rows in halton sequence to leap
-% �	Draws = 6; specify draws type, by default Sobol with scrambling. Options: 
+% •	HaltonSkip = 0; Sobol default (1 for Halton); rows to skip
+% •	HaltonLeap = 0; specify no of rows in halton sequence to leap
+% •	Draws = 6; specify draws type, by default Sobol with scrambling. Options: 
 % o	1 - pseudo-random, 
 % o	2 - Latin Hypercube, 
 % o	3 - Halton, 
@@ -167,22 +174,23 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	5 - Sobol, 
 % o	6 - Sobol MAO scrambled
 % o	7 - modified Latin hypercube (MLHS, Hess, Train and Polak 2006; as in Biogeme)
-% �	NRep = 1024; Sobol default (1000 for other rules); specify no. of draws for numerical simulation
-% �	RealMin = by default 0, can be set to 1
-% �	NSdSim = 1e4; number of draws for simulating standard deviations
+% •	NRep = 1024; Sobol default (1000 for other rules); specify no. of draws for numerical simulation
+% •	RealMin = 0; 1 raises a probability below realmin to realmin (2 and 3 replace points without a likelihood by a penalty)
+% •	MaxAbsB = 1000; a trial point with a parameter above it in absolute value is rejected, starting values above it are an error: rescale the attribute or increase it
+% •	Drawskeep = 0; 1 returns the draws in Results.err
+% •	NSdSim = 1e4; number of draws for the standard errors of the effective moments
 %  
 % 
 % Precision:
-% �	eps = 1.e-6; overall precision level
-% �	Otherwise:
+% •	eps = 1.e-6; overall precision level
+% •	Otherwise:
 % o	FunctionTolerance - df / gradient precision level
-% o	TolX - step precision level
+% o	StepTolerance - step precision level
 % o	OptimalityTolerance - dB precision level
 % 
 % 
 % Seeds by default:
-% �	Seed1 = 179424673
-% �	Seed2 = 7521436817
+% •	Seed1 = 179424673
 %
 %
 % Example: 

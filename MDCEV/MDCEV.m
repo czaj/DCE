@@ -2,17 +2,20 @@ function Results = MDCEV(INPUT,Results_old,EstimOpt,OptimOpt)
 % MDCEV creates Multiple Discrete-Continuous Extreme Value model.
 %
 % Inputs:
-%    INPUT - clean, updated INPUT data from DataCleanDCE
+%    INPUT - clean, updated INPUT data from DataCleanDCE_MDCEV (Y - quantities, priceMat, I, Xa; optional Xu, Xm, W)
 %    Results_old - previous results or explicit b0/b0_old starting values
 %    EstimOpt - Estimation Options (check below)
 %    OptimOpt - optimizer options
+%
+% The model, the data, the options that are not listed here (Profile, SpecProfile, BActive, names) and the order of
+% the parameters are described in VCE/README.md.
 %
 % EstimOpt Options:
 % Set them by e.g. EstimOpt.ProjectName = 'Project'
 %
 % General basics:
 % •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
-% •	Display – 1; shows output, set to 0 to hide it 
+% •	Display – 1; shows output; 0 hides it, and then no results table and no results file are produced
 % •	ProjectName – Name of the project/model
 % •	NCT - Number of choice tasks per person 
 % •	NAlt - Number of alternatives
@@ -24,11 +27,12 @@ function Results = MDCEV(INPUT,Results_old,EstimOpt,OptimOpt)
 % 
 % 
 % Modelling options from DataCleanDCE:
-% •	ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical
+% •	ApproxHess = 1; no other value has an effect: a Hessian supplied to the optimizer (OptimOpt.Hessian = 'user-supplied') is always BHHH
 % •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical
 %    gradient
 % •	HessEstFix = 0; Options: 
-% o	0 - use optimization Hessian, 
+% o	0 - use the Hessian of the optimizer (with fminunc finite differences at the solution). It is changed, with a message, to 3 with
+%   NumGrad = 1 and to 5 with L-BFGS. With trust-region and a user-supplied Hessian it is the BHHH matrix,
 % o	1 - use jacobian-based (BHHH) Hessian, 
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian, 
@@ -43,6 +47,10 @@ function Results = MDCEV(INPUT,Results_old,EstimOpt,OptimOpt)
 % file; a median ratio outside [0.8, 1.25] raises a warning, because the
 % information matrix equality then fails and the standard errors are not fit
 % for a table (Tools/hessianDiagnostics.m).
+%
+% Results.OutputFile and Results.OutputLog are the full paths of the results file and of the
+% log of the screen output. Rules common to all models (standard errors of parameters
+% without effect, held parameters, starting values, random numbers): README.md.
 %
 % Example: 
 %    Results.MDCEV = MDCEV(INPUT,Results,EstimOpt,OptimOpt);

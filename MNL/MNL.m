@@ -13,38 +13,42 @@ function Results = MNL(INPUT,Results_old,EstimOpt,OptimOpt)
 %    values
 %
 % EstimOpt Options:
-% Set them by e.g. Estimopt.DataFile = 'Project'
+% Set them by e.g. EstimOpt.ProjectName = 'Project'
 %
 % General basics:
-% •	DataFile – path/name of the .mat data file
-% •	Display – 1; shows output, set to 0 to hide it
+% •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
+% •	Display – 1; shows output; 0 hides it, and then no results table and no results file are produced
 % •	ProjectName – Name of the project/model
-% •	WTP_space – set to 1 for estimation in WTP space. If missing or set to 0, MNL uses Preference Space
+% •	WTP_space – 0; MNL in preference space. For WTP space the number of monetary attributes, which are the last columns of INPUT.Xa
 % •	NCT - Number of choice tasks per person
 % •	NAlt - Number of alternatives
 % •	NP – Number of respondents
 %
 %
 % Variables options:
-% •	NamesA – Names of variables in list e.g. {'-Opt out';’-Cost (EUR)'}
+% •	NamesA – Names of variables in list e.g. {'-Opt out';'-Cost (EUR)'}
 % •	NamesM – Names of variables of means of random parameters
 % •	NamesS – Names of variables of Scale
 % •	NLTVariables – vector specifying which attributes are to subject to non-linear transformations
 % •	NLTType – Transformation for non-linear variables. By default it is set to Box-Cox transformation (1), set to 2 in order to use Yeo-Johnson transformation
+% •	WTP_matrix – with two or more monetary attributes: which of them is used for each of the other attributes
+% •	SCEXP = 1; scale is exp(Xs*b); 0 - scale is 1 + Xs*b
 %
 %
 % Parameters options:
-% •	ExpB = vector of 0; for each parameter set it to 1 to use ExpB, otherwise 0
-% •	BActive = vector of 0; for each parameter set it to 1 to constrain model parameters to their initial values
-% •	ConstVarActive = 0; set to 1 to constrain model parameters to its initial values
+% •	ExpB = vector of 0; set an entry to 1 to use exp(b) for that parameter: Results.bhat, std and ihess hold b, the tables exp(b) with delta-method standard errors
+% •	BActive = vector of 1; set an entry to 0 to fix that parameter at its starting value
+% •	ConstVarActive = 0; set to 1 before DataCleanDCE to hold the parameters with BActive = 0 through constrained optimization (fmincon)
 %
 %
 % Modelling options from DataCleanDCE:
-% •	ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical
+% •	ApproxHess = 1; no other value has an effect: a Hessian supplied to the optimizer (OptimOpt.Hessian = 'user-supplied') is always BHHH
 % •	RobustStd = 0; by default not using robust standard errors, set to 1 to use them
 % •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
 % •	HessEstFix = 0; Options:
-% o	0 - use optimization Hessian,
+% o	0 - use the Hessian of the optimizer (with fminunc finite differences at the solution). It is changed to 5, or to 3 with a numerical gradient, with a message,
+%   where the optimizer keeps none that gives valid standard errors: numerical gradient, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0.
+%   With trust-region and a user-supplied Hessian it is the BHHH matrix: use 5 or 3 for the observed Hessian,
 % o	1 - use jacobian-based (BHHH) Hessian,
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian,
@@ -59,6 +63,10 @@ function Results = MNL(INPUT,Results_old,EstimOpt,OptimOpt)
 % output; a median ratio outside [0.8, 1.25] raises a warning, because the
 % information matrix equality then fails and the standard errors are not fit
 % for a table (Tools/hessianDiagnostics.m).
+%
+% Results.OutputFile and Results.OutputLog are the full paths of the results file and of the
+% log of the screen output. Rules common to all models (standard errors of parameters
+% without effect, held parameters, starting values, random numbers): README.md.
 %
 % Example:
 %    Results.MNL = MNL(INPUT,Results,EstimOpt,OptimOpt);

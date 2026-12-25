@@ -16,15 +16,20 @@ function Results = LC(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % LC model assumes that parameter vectors are distributed among individuals with discrete distribution. The analyst does not know from the data which observation is in which class, hence the name latent classes:
 % •	NClass = 2; number of latent classes
-% •	NamesC – names of classes
+% •	NamesC – names of the covariates of class membership (INPUT.Xc)
 % •	BActiveClass = vector of 1 (one entry per attribute); set an entry to 0 to make the parameter of that attribute equal in all classes
+% •	ClassScores = 0; set to 1 for Results.ClassScores (NP x NClass), the posterior class probabilities of each respondent
+% •	EM = 0; set to 1 to run the EM algorithm (at most EMMaxIter = 1000 iterations) before the optimizer; EMPolishMaxIter limits the optimizer afterwards
+% INPUT.Xc holds covariates of class membership, INPUT.Xs covariates of scale. Order of the parameters: attributes of all classes (with BActiveClass
+% those of class 1, then the free ones of each later class), covariates of scale of all classes, class membership of classes 1 to NClass-1.
 %
 %
 % General basics:
 % •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
-% •	Display – 1; shows output, set to 0 to hide it
+% •	Display – 1; shows output; 0 hides it, and then no results table and no results file are produced
 % •	ProjectName – Name of the project/model
-% •	WTP_space – set to 1 for estimation in WTP space. If missing or set to 0, MNL uses Preference Space
+% •	WTP_space – 0; LC in preference space. For WTP space the number of monetary attributes, which are the last columns of INPUT.Xa
+% •	WTP_matrix – with two or more monetary attributes: which of them is used for each of the other attributes
 % •	NCT - Number of choice tasks per person
 % •	NAlt - Number of alternatives
 % •	NP – Number of respondents
@@ -41,15 +46,17 @@ function Results = LC(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % Parameters options:
 % •	BActive = vector of 1; set an entry to 0 to fix that parameter at its starting value
-% •	ConstVarActive = 0; set to 1 to constrain model parameters to its initial values
+% •	ConstVarActive = 0; set to 1 before DataCleanDCE to hold the parameters with BActive = 0 through constrained optimization (fmincon)
 %
 %
 % Modelling options from DataCleanDCE:
-% •	ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical
+% •	ApproxHess = 1; no other value has an effect: a Hessian supplied to the optimizer (OptimOpt.Hessian = 'user-supplied') is always BHHH
 % •	RobustStd = 0; by default not using robust standard errors, set to 1 to use them
 % •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
 % •	HessEstFix = 0; Options:
-% o	0 - use optimization Hessian,
+% o	0 - use the Hessian of the optimizer (with fminunc finite differences at the solution). It is changed to 5, or to 3 without an analytical gradient, with a message,
+%   where the optimizer keeps none that gives valid standard errors: numerical gradient, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0.
+%   With trust-region and a user-supplied Hessian it is the BHHH matrix: use 5 or 3 for the observed Hessian,
 % o	1 - use jacobian-based (BHHH) Hessian,
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian,
@@ -65,20 +72,16 @@ function Results = LC(INPUT,Results_old,EstimOpt,OptimOpt)
 % information matrix equality then fails and the standard errors are not fit
 % for a table (Tools/hessianDiagnostics.m).
 %
+% Results.OutputFile and Results.OutputLog are the full paths of the results file and of the
+% log of the screen output. Rules common to all models (standard errors of parameters
+% without effect, held parameters, starting values, random numbers): README.md.
 %
-% For drawing and simulations:
-% •	HaltonSkip = 1; specify no of rows in halton sequence to skip
-% •	HaltonLeap = 0; specify no of rows in halton sequence to leap
-% •	Draws = 6; specify draws type, by default Sobol with scrambling. Options:
-% o	1 - pseudo-random,
-% o	2 - Latin Hypercube,
-% o	3 - Halton,
-% o	4 - Halton RR scrambled,
-% o	5 - Sobol,
-% o	6 - Sobol MAO scrambled
-% •	NRep = 1e3; specify no. of draws for numerical simulation
-% •	RealMin = by default 0, can be set to 1
-% •	NSdSim = 1e4; number of draws for simulating standard deviations
+%
+% LC uses no simulation draws (Draws, NRep and the seeds have no effect). The random multipliers of starting values from MNL and the
+% standard errors of the average class probabilities take numbers from MATLAB's random stream: set it (rng) for identical results.
+%
+% •	RealMin = 0; 1 does not let a probability fall below realmin
+% •	NSdSim = 1e4; number of draws for the standard errors of the average class probabilities
 %
 %
 % Precision:
@@ -88,10 +91,6 @@ function Results = LC(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	StepTolerance - step precision level
 % o	OptimalityTolerance - dB precision level
 %
-%
-% Seeds by default:
-% •	Seed1 = 179424673
-% •	Seed2 = 7521436817
 %
 % Example:
 %    Results.LC = LC(INPUT,Results,EstimOpt,OptimOpt);

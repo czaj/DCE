@@ -16,13 +16,12 @@ function Results = GMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % Set them by e.g. EstimOpt.ProjectName = 'Project'
 %
 % Scale and taste heterogeneity:
-% •	DistS - Scale parameter distribution:
-% o	-1 - constant,
-% o	0 - normal,
-% o	1 - lognormal,
-% o	2 - spike,
-% o	5 - Weibull
-% •	Gamma0 = 0; variance of residual taste heterogeneity fully scaled, set to 1 for variance of residual taste heterogeneity not scaled
+% •	DistS = 1; the scale is always log-normal, any other value is changed to 1 with a warning
+% •	Gamma0 = 0; type II, the residual taste heterogeneity is scaled; 1 - type I, it is not scaled; between 0 and 1 - gamma is
+%   estimated and starts there. A log-normal coefficient is defined differently with Gamma0 = 0 (scale times exp(b)) and otherwise (exp(scale times b))
+% •	tau0 = 1; the standard deviation tau of the log of the scale starts at exp(sqrt(tau0))
+% INPUT.Xt holds covariates of tau: tau*exp(Xt*b). Xm and Xt have one value for each respondent, Xs may vary within a respondent.
+% Gamma, fixed or free, is the last element of Results.bhat; BActive may have an entry for it or not when it is fixed.
 %
 %
 % GMXL parameter options:
@@ -30,18 +29,15 @@ function Results = GMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	-1 - constant,
 % o	0 - normal,
 % o	1 - lognormal,
-% o	2 - spike,
-% o	3 - Triangular,
-% o	4 - Weibull,
-% o	5 - Sinh-Arcsinh,
-% o	6 - Johnson Sb,
-% o	7 - Johnson Su
+% o	2 - max(b,0) of a normal b,
+% o	5 - Weibull (Gamma0 = 0 and FullCov = 0 only, and not together with 1 or 2)
+%   Other codes are an error. The gradient is analytical for 0 and -1, with Gamma0 = 0 also for 1, and numerical otherwise.
 % •	FullCov = 0; set to 1 for correlated random parameters, 0 if not
 %
 %
 % General basics:
 % •	DataFile – not read by the package (the demo scripts keep the name of their data file in it)
-% •	Display – 1; shows output, set to 0 to hide it
+% •	Display – 1; shows output; 0 hides it, and then no results table and no results file are produced
 % •	ProjectName – Name of the project/model
 % •	WTP_space – not available in GMXL: a value above 0 stops with an error
 % •	NCT - Number of choice tasks per person
@@ -53,6 +49,7 @@ function Results = GMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	NamesA – Names of variables in list e.g. {'-Opt out';'-Cost (EUR)'}
 % •	NamesM – Names of variables of means of random parameters
 % •	NamesS – Names of variables of Scale
+% •	NamesT – Names of the covariates of tau (INPUT.Xt)
 %
 % Numbers of variables are set automatically; you can check them in the following fields:
 % o	NVarA - Number of attributes
@@ -62,15 +59,17 @@ function Results = GMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % Parameters options:
 % •	BActive = vector of 1; set an entry to 0 to fix that parameter at its starting value
-% •	ConstVarActive = 0; set to 1 to constrain model parameters to its initial values
+% •	ConstVarActive = 0; set to 1 before DataCleanDCE to hold the parameters with BActive = 0 through constrained optimization (fmincon)
 %
 %
 % Modelling options from DataCleanDCE:
-% •	ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical
+% •	ApproxHess = 1; no other value has an effect: a Hessian supplied to the optimizer (OptimOpt.Hessian = 'user-supplied') is always BHHH
 % •	RobustStd = 0; by default not using robust standard errors, set to 1 to use them
 % •	NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
 % •	HessEstFix = 0; Options:
-% o	0 - use optimization Hessian,
+% o	0 - use the Hessian of the optimizer (with fminunc finite differences at the solution). It is changed to 5, or to 3 without an analytical gradient, with a message,
+%   where the optimizer keeps none that gives valid standard errors: numerical gradient, ConstVarActive = 1, L-BFGS, a stop by OutputFcn, a free parameter that is exactly 0.
+%   With trust-region and a user-supplied Hessian it is the BHHH matrix: use 5 or 3 for the observed Hessian,
 % o	1 - use jacobian-based (BHHH) Hessian,
 % o	2 - use high-precision jacobian-based (BHHH) Hessian,
 % o	3 - use numerical Hessian,
@@ -85,6 +84,10 @@ function Results = GMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % file; a median ratio outside [0.8, 1.25] raises a warning, because the
 % information matrix equality then fails and the standard errors are not fit
 % for a table (Tools/hessianDiagnostics.m).
+%
+% Results.OutputFile and Results.OutputLog are the full paths of the results file and of the
+% log of the screen output. Rules common to all models (standard errors of parameters
+% without effect, held parameters, starting values, random numbers): README.md.
 %
 % Results.diagnostics.Simulator holds the draw-set check: the respondents' draw
 % blocks are rotated by half the sample and the gradient is re-evaluated at the
@@ -104,9 +107,10 @@ function Results = GMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	4 - Halton RR scrambled,
 % o	5 - Sobol,
 % o	6 - Sobol MAO scrambled
+% o	7 - modified Latin hypercube (MLHS)
+%   With 5 GMXL uses the Sobol layout 'global', because respondents have to differ in their draws
 % •	NRep = 1024; Sobol default (1000 for other rules); specify no. of draws for numerical simulation
-% •	RealMin = by default 0, can be set to 1
-% •	NSdSim = 1e4; number of draws for simulating standard deviations
+% •	RealMin = 0; 1 does not let a simulated probability fall below realmin
 %
 %
 % Precision:
@@ -119,7 +123,6 @@ function Results = GMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % Seeds by default:
 % •	Seed1 = 179424673
-% •	Seed2 = 7521436817
 %
 %
 % Example:
