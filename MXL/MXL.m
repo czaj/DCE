@@ -932,11 +932,12 @@ if NVarSpike > 0 && (EstimOpt.ApproxHess == 0 || EstimOpt.HessEstFix == 4)
     EstimOpt = hessSettingsOff(EstimOpt,'exact Hessian not available for models with estimated probability masses');
 end
 
-if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)))
+if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)) || (any(INPUT.W ~= 1) && isequal(OptimOpt.Hessian,'user-supplied')))
+    % With weights the matrix supplied to the optimizer (J'*J of the weighted scores) has them squared: good enough for the search, not for standard errors.
     % The Hessian the optimizer returns is not the observed one here: fmincon gives its quasi-Newton
     % approximation, fminunc differences a gradient that is itself a finite difference, and with L-BFGS it returns none.
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
-    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient, with L-BFGS or with weights and a user-supplied Hessian \n',EstimOpt.HessEstFix)
 end
 % LL_mxl returns scores without an error also for the specifications it has none for
 hasScores = isempty(EstimOpt.ExpB) && ~any(EstimOpt.Dist > 1 & ~ismember(EstimOpt.Dist,[4 9:17]));
@@ -1269,7 +1270,7 @@ end
 Results.LLdetailed = Results.LLdetailed.*INPUT.W;
 
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
-    Results.hess = Results.jacobian'*Results.jacobian;
+    Results.hess = bhhhHessian(Results.jacobian,INPUT.W);
 end
 EstimOpt.BLimit = (full(diag(Results.hess))' == 0 & EstimOpt.BActive == 1); % the rest of its row is rounding noise with HessEstFix = 3, and NaN from fminunc if another parameter is held at 0
 if NVarSpike > 0

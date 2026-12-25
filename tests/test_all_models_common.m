@@ -12,6 +12,9 @@ function test_all_models_common(parts,models,complete)
 %
 % 'default'   Without a value of the user HessEstFix is 5, the observed Hessian from central differences at the solution:
 %             of the analytical gradient, or of the log-likelihood in HLC and with NumGrad = 1 (GWMNL then takes 1).
+% 'weights'   An observation with the weight 2 counts as two: the BHHH matrix of HessEstFix = 1 is the sum of
+%             w*g*g', the middle of the robust covariance matrix that of w^2*g*g', with the scores g of a run
+%             without weights. HessEstFix = 0 is changed where the optimizer gets the BHHH matrix with squared weights.
 % 'backup'    The global B_backup: values of the user are starting values; those that an estimation has left
 %             only for a second run of the same model on the same data, or with EstimOpt.UseBackup = 1.
 % 'retained'  EstimOpt.HessEstFix = 0 takes the Hessian of the optimizer. Where the
@@ -41,7 +44,7 @@ function test_all_models_common(parts,models,complete)
 % log-likelihood along C*v is v'*C*v if C is the inverse of the Hessian; checked for two v, with the
 % log-likelihood that the model returns at the point.
 known = {'MNL','MXL','GMXL','LML','GWMNL','LC','LCMXL','HLC','HMNL','HMXL','MIMIC','MDCEV','MMDCEV'};
-if nargin < 1 || isempty(parts), parts = {'default','backup','retained','linesearch','noeffect','held','stream','start','calls'}; end
+if nargin < 1 || isempty(parts), parts = {'default','weights','backup','retained','linesearch','noeffect','held','stream','start','calls'}; end
 if nargin < 2 || isempty(models), models = known; end
 if nargin < 3, complete = false; end
 slow = {'MXL','GMXL','LCMXL','HLC','HMNL','HMXL','MIMIC','MMDCEV'};
@@ -71,6 +74,32 @@ end
 if S.short, return, end
 other = 5-4*strcmp(S.name,'GWMNL'); [r,text] = estimate(S,S.b,{'NumGrad',1},{}); problems = check(problems,'no HessEstFix given, NumGrad = 1',S,r,1:S.n);
 if ~isfield(r,'error') && (r.EstimOpt.HessEstFix ~= other || contains(text,'EstimOpt.HessEstFix from 5 to 1') ~= (other == 1)), problems{end+1} = sprintf('no HessEstFix given, NumGrad = 1: %d used, %d expected',r.EstimOpt.HessEstFix,other); end
+end
+
+%% Weights in the BHHH and in the robust covariance matrix
+function problems = part_weights(S)
+problems = {}; if strcmp(S.name,'GWMNL'), return, end % weighted by the kernel only
+w = .4+.6*mod((1:S.E.NP)',3); w = w/mean(w); V = S; V.I.W = w; start = {'MaxIter',0}; n = 1:S.n; used = 3+2*S.analytical;
+r = estimate(V,S.b,{'HessEstFix',1},{}); if isfield(r,'error'), problems{1} = ['stopped (' r.error ')']; return, end
+S.b = r.bhat; r = estimate(S,S.b,{'HessEstFix',1},start); G = r.jacobian(:,n); t = size(G,1)/S.E.NP; w = repelem(w,t); % scores without weights, with the same draws
+once = G'*(w.*G); expected = sqrt(diag(inv(once))); if max(abs(sqrt(diag(inv(G'*(w.^2.*G))))./expected-1)) < .05, problems{end+1} = 'the data do not tell the weights from their squares'; end
+R = squeeze(sum(reshape(w.*G,t,[],S.n),1)); twice = R'*R; % respondents: MNL has a row of scores for each choice task
+q = estimate(V,S.b,{'HessEstFix',1},start); problems = same(problems,'HessEstFix = 1',q,expected);
+if ~any(strcmp(S.name,{'LML','MDCEV','MMDCEV'})) && (S.analytical || ~S.short) % those three have no robust standard errors
+    h = estimate(V,S.b,{'HessEstFix',used},start); q = estimate(V,S.b,{'HessEstFix',used,'RobustStd',1},start); C = inv(h.hess(n,n));
+    problems = same(problems,'RobustStd = 1',q,sqrt(diag(C*twice*C)));
+end
+if ~S.analytical && S.short, return, end
+supplied = {'Algorithm','trust-region','Hessian','user-supplied','MaxIter',3}; % the matrix for the optimizer has the weights squared: not used for standard errors
+h = estimate(V,S.b,{'HessEstFix',used},supplied); [q,text] = estimate(V,S.b,{'HessEstFix',0},supplied); problems = same(problems,'HessEstFix = 0, user-supplied Hessian',q,h.std(n));
+if isfield(q,'error'), return, end
+if ~isequal(q.bhat,h.bhat) || q.EstimOpt.HessEstFix ~= used || ~(contains(text,sprintf('EstimOpt.HessEstFix from 0 to %d',used)) || strcmp(S.name,'MNL')), problems{end+1} = sprintf('HessEstFix = 0 with weights and a user-supplied Hessian: %d used, %d expected',q.EstimOpt.HessEstFix,used); end
+q = estimate(S,S.b,{'HessEstFix',0},supplied); if isfield(q,'error') || q.EstimOpt.HessEstFix ~= 0, problems{end+1} = 'HessEstFix = 0 with a user-supplied Hessian was changed without weights'; end
+end
+
+function problems = same(problems,label,r,expected)
+if isfield(r,'error'), problems{end+1} = sprintf('%s: stopped (%s)',label,r.error); return, end
+gap = max(abs(r.std(1:numel(expected))./expected-1),[],'includenan'); if ~(gap < 1e-6), problems{end+1} = sprintf('%s: standard errors [%s], expected [%s]',label,num2str(r.std',4),num2str(expected',4)); end
 end
 
 %% Starting values from B_backup

@@ -1089,11 +1089,12 @@ if (isfield(EstimOpt, 'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) &&
     cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied Hessian off - quasi-newton algorithm does not use it anyway \n')
     OptimOpt.Hessian = 'off';
 end
-if EstimOpt.HessEstFix == 0 && ~EstimOpt.HybridFitOnly && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(hybrid_hessian_name(OptimOpt),'lbfgs',5)))
+if EstimOpt.HessEstFix == 0 && ~EstimOpt.HybridFitOnly && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(hybrid_hessian_name(OptimOpt),'lbfgs',5)) || (any(INPUT.W ~= 1) && isequal(OptimOpt.Hessian,'user-supplied')))
+    % With weights the matrix supplied to the optimizer (J'*J of the weighted scores) has them squared: good enough for the search, not for standard errors.
     % The Hessian the optimizer returns is not the observed one here: fmincon gives its quasi-Newton
     % approximation, fminunc differences a gradient that is itself a finite difference, and with L-BFGS it returns none.
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
-    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient, with L-BFGS or with weights and a user-supplied Hessian \n',EstimOpt.HessEstFix)
 end
 hasScores = ~(any(EstimOpt.Dist > 1) || (EstimOpt.FullCov == 2 && legacyHybrid && (EstimOpt.mCT == 1 || any(EstimOpt.MissingAlt(:) == 1) || EstimOpt.NLatent > 1 || any(EstimOpt.MeaSpecMatrix > 0)))); % analytical ones
 if EstimOpt.HessEstFix == 5 && ~EstimOpt.HybridFitOnly && any(EstimOpt.Dist == 2)
@@ -1311,7 +1312,7 @@ elseif EstimOpt.HessEstFix == 5
     end
 end
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
-    Results.hess = Results.jacobian(:,EstimOpt.BActive == 1)'*Results.jacobian(:,EstimOpt.BActive == 1);
+    Results.hess = bhhhHessian(Results.jacobian(:,EstimOpt.BActive == 1),INPUT.W);
     EstimOpt.BLimit = (all(Results.hess == 0,1));
     EstimOpt.BLimit = direcXpnd(EstimOpt.BLimit,EstimOpt.BActive);
     Results.hess = Results.hess(EstimOpt.BLimit(EstimOpt.BActive == 1) == 0,EstimOpt.BLimit(EstimOpt.BActive == 1) == 0);

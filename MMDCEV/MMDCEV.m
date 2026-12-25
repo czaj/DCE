@@ -426,12 +426,13 @@ if any(EstimOpt.BActive == 0) && isequal(OptimOpt.Algorithm,'trust-region') && ~
 end
 hessUpdate = ''; if ~isstruct(OptimOpt) || isfield(OptimOpt,'HessUpdate'), hessUpdate = OptimOpt.HessUpdate; end
 if iscell(hessUpdate), hessUpdate = hessUpdate{1}; end % {'lbfgs',memory}
-if EstimOpt.HessEstFix == 0 && ((EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on') && ~(isequal(OptimOpt.Algorithm,'trust-region') && isequal(OptimOpt.Hessian,'user-supplied'))) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strcmpi(hessUpdate,'lbfgs')))
+if EstimOpt.HessEstFix == 0 && ((EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on') && ~(isequal(OptimOpt.Algorithm,'trust-region') && isequal(OptimOpt.Hessian,'user-supplied'))) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strcmpi(hessUpdate,'lbfgs')) || (any(INPUT.W(:) ~= 1) && ~isequal(OptimOpt.Algorithm,'quasi-newton') && isequal(OptimOpt.Hessian,'user-supplied')))
+    % With weights the matrix supplied to the optimizer (J'*J of the weighted scores) has them squared: good enough for the search, not for standard errors.
     % The Hessian the optimizer returns is not the observed one here: fminunc differences a gradient that is itself a finite
     % difference (with trust-region and the user-supplied Hessian it returns the BHHH matrix, as with the analytical gradient),
     % and with L-BFGS it returns none.
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
-    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with a numerical gradient, with L-BFGS or with weights and a user-supplied Hessian \n',EstimOpt.HessEstFix)
 end
 if EstimOpt.Display ~= 0
     fprintf('\n')
@@ -610,7 +611,7 @@ end
 
 
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
-    Results.hess = Results.jacobian'*Results.jacobian;
+    Results.hess = bhhhHessian(Results.jacobian,W_NP);
 end
 % Results.ihess = inv(Results.hess);
 

@@ -403,12 +403,13 @@ if EstimOpt.HessEstFix == 4 && (EstimOpt.WTP_space ~= 0 || EstimOpt.NVarS ~= 0 |
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 4 to 5 - analytical Hessian available in preference space without covariates of scale, transformed variables or ExpB \n')
     EstimOpt.HessEstFix = 5;
 end
-if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)))
+if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)) || (any(INPUT.W ~= 1) && isequal(OptimOpt.Hessian,'user-supplied')))
+    % With weights the matrix supplied to the optimizer (J'*J of the weighted scores) has them squared: good enough for the search, not for standard errors.
     % The Hessian the optimizer returns is not the observed one here: fmincon gives its quasi-Newton
     % approximation, fminunc differences a gradient that is itself a finite difference, and with L-BFGS it returns none.
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
     if EstimOpt.Display ~= 0
-        cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
+        cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with a numerical gradient, with L-BFGS or with weights and a user-supplied Hessian \n',EstimOpt.HessEstFix)
     end
 end
 differences = 'ex-post calculated as central differences of the analytical gradient'; % HessEstFix = 5
@@ -659,7 +660,7 @@ EstimOpt.BActive(EstimOpt.BLimit) = 0;
 if sum(EstimOpt.BActive == 0) > 0
     if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
         Results.jacobian = Results.jacobian(:,EstimOpt.BActive == 1);
-        Results.hess = Results.jacobian'*Results.jacobian;
+        Results.hess = bhhhHessian(Results.jacobian,INPUT.W);
     else
         Results.hess = Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1);
     end
@@ -668,7 +669,7 @@ if sum(EstimOpt.BActive == 0) > 0
     Results.ihess = direcXpnd(Results.ihess',EstimOpt.BActive);
 else
     if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
-        Results.hess = Results.jacobian'*Results.jacobian;
+        Results.hess = bhhhHessian(Results.jacobian,INPUT.W);
     end
     [Results.ihess, Results.HessDiagnostics] = hessianInverse(Results.hess,'MNL',true);
 end

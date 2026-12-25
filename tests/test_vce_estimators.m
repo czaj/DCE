@@ -29,7 +29,7 @@ for model = {'MDCEV','MMDCEV'}
         assert(isequal(input.W,I.W),'Weights changed.');
         active = r.EstimOpt.BActive ~= 0;
         if fix == 1
-            [~,j] = fun(r.bhat); j = j(:,active).*W; expected = j'*j;
+            [~,j] = fun(r.bhat); j = j(:,active); expected = j'*(W.*j); % weights enter once
         else
             expected = hessianFromGradient(@(b) gradient(fun,W,b),r.bhat,r.EstimOpt.BActive);
             expected = expected(active,active);

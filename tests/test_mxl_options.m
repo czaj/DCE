@@ -97,7 +97,8 @@ D = choices(seed,100); D.W = repelem(.4+1.2*mod((1:100)',4)/3,18);
 end
 
 function checkScores(D,F)
-% Results.jacobian against central differences of the likelihood, standard errors against its products.
+% Results.jacobian against central differences of the likelihood, standard errors against its products
+% (weights squared in the robust covariance matrix, once in the BHHH matrix).
 F.Drawskeep = 1; r = estimate(D,F); f = likelihood(r); J = zeros(100,numel(r.bhat));
 for k = 1:numel(r.bhat), e = zeros(size(r.bhat)); e(k) = 1e-5*max(1,abs(r.bhat(k))); J(:,k) = r.INPUT.W.*(f(r.bhat+e)-f(r.bhat-e))/(2*e(k)); end
 name = sprintf('Dist %s, ExpB %d, HessEstFix %d',mat2str(F.Dist),isfield(F,'ExpB'),r.EstimOpt.HessEstFix); differ = NaN;
@@ -105,7 +106,7 @@ assert(isequal(size(r.jacobian),size(J)),'MXL, %s: %d scores for %d parameters.'
 gap = max(abs(r.jacobian-J),[],'all')/max(abs(J),[],'all');
 k = isfinite(r.std); % none with Dist 6 and 7 in this sample; not for the logarithm of a standard deviation that has gone to 0 (ExpB)
 if any(k)
-    G = J(:,k); if isfield(F,'RobustStd'), H = inv(r.hess); want = sqrt(diag(H*(G'*G)*H)); else, want = sqrt(diag(inv(G'*G))); end, differ = max(abs(r.std(k)./want-1));
+    G = J(:,k); if isfield(F,'RobustStd'), H = inv(r.hess); want = sqrt(diag(H*(G'*G)*H)); else, want = sqrt(diag(inv(G'*(G./r.INPUT.W)))); end, differ = max(abs(r.std(k)./want-1));
 end
 assert(gap < 1e-4 && (differ < 1e-2 || any(ismember(F.Dist,[6 7]))),'MXL, %s: scores differ by %.2g from finite differences, standard errors by %.2g.',name,gap,differ);
 fprintf('MXL_SCORES_PASS %s: scores %.1e, standard errors %.1e\n',name,gap,differ);
