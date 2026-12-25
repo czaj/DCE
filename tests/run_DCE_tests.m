@@ -112,6 +112,10 @@ tests = { ...
     'test_vce_saved',               'external', 'needs saved results and the likelihoods of an earlier version'; ...
     'test_vce_gpu',                 'external', 'needs a GPU and saved cases'};
 names = tests(:,1)'; groups = tests(:,2)';
+listing = dir(fullfile(fileparts(mfilename('fullpath')),'test_*.m')); unlisted = setdiff(erase({listing.name},'.m'),names);
+if ~isempty(unlisted)
+    warning('DCE:tests:NotListed','Test files that are not in the list of run_DCE_tests and are never run: %s.',strjoin(unlisted,', '))
+end
 runnable = ~strcmp(groups,'external');
 
 if ischar(selection) || isstring(selection)
@@ -224,6 +228,7 @@ for k = 1:numel(results)
     if results(k).passed, state = 'PASS'; else, state = 'FAIL'; end
     fprintf('%s  %-30s %7.1f s  %s\n',state,results(k).name,results(k).seconds,results(k).message);
 end
+if ~isempty(unlisted), fprintf('Not run, because not in the list of run_DCE_tests: %s\n',strjoin(unlisted,', ')); end
 if any(failed)
     summary = sprintf('%d of %d DCE tests failed: %s',nnz(failed),numel(results),strjoin({results(failed).name},', '));
     if nargout == 0
