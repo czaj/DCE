@@ -39,6 +39,9 @@ function test_mdcev_options(parts,outDir)
 %               respondent are correlated.
 % 'labels'      Display = 1: 'Optimization algorithm', the heading of a profile with alphas and gammas,
 %               in MMDCEV the estimation method (simulated) and the draws, which its table did not name;
+%               a warning (MDCEV:NotAtMaximum, MMDCEV:NotAtMaximum) when the optimizer stopped before
+%               the maximum, as it does with an attribute in the ten thousands: 87 log-likelihood points
+%               below it, with exit flag 2 and standard errors for all parameters;
 %               a model without profile parameters (SpecProfile of zeros) prints its table (it stopped
 %               in genOutput after the estimation).
 % 'nocurvature' a good that nobody consumes: its gamma has no effect on the likelihood and gets no
@@ -254,6 +257,7 @@ for m = {'MDCEV','MMDCEV'}
     O = optimset('Algorithm','quasi-newton','GradObj','on','MaxIter',2,'Display','off');
     [r,text] = estimate(m{1},I,R,E,O);
     assert(contains(text,'Optimization algorithm') && ~contains(text,'Opmization'),'%s: the line naming the optimization algorithm.',m{1});
+    assert(r.diagnostics.MaxNewtonStepSE > .1 && contains(text,'The optimizer stopped before the maximum (exit flag 0)'),'%s: no warning after two iterations, a Newton step of %.2g standard errors before the maximum.',m{1},r.diagnostics.MaxNewtonStepSE);
     heads = r.R_out(cellfun(@ischar,r.R_out));
     assert(any(strcmp(heads,'Coefficients of Alpha- and Gamma-profile')) && ~any(strcmp(heads,'Coefficients of Gamma-profile')), ...
         '%s: a profile with alphas and gammas must not be headed as a gamma profile.',m{1});
@@ -272,6 +276,10 @@ for m = {'MDCEV','MMDCEV'}
         '%s: the table of a model without profile parameters.',m{1});
     fprintf('%s_LABELS_PASS\n',m{1});
 end
+[I,E] = simulated(300,1,[0;0],1); E.Display = 1; E.OutputDir = outDir; E.SaveTxtOutput = 0; E.ProjectName = 'options_MDCEV'; O = optimoptions('fminunc','Algorithm','quasi-newton','SpecifyObjectiveGradient',true,'Display','off');
+[r,text] = estimate('MDCEV',I,struct,E,O); I.Xa(:,2) = 1e4*I.Xa(:,2); [q,scaled] = estimate('MDCEV',I,struct,E,O);
+assert(~contains(text,'stopped before the maximum') && (q.LL > r.LL-1e-3 || contains(scaled,'stopped before the maximum')),'MDCEV, attribute in the ten thousands: LL %.4f instead of %.4f without a warning.',q.LL,r.LL);
+fprintf('MDCEV_NOTATMAXIMUM_PASS LL %.4f, with an attribute in the ten thousands %.4f and a warning\n',r.LL,q.LL);
 end
 
 %% A parameter without effect on the likelihood

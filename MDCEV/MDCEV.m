@@ -482,6 +482,11 @@ Results.ihess = direcXpnd(Results.ihess',EstimOpt.BActive);
 % matrices computed above and never change the estimate or its standard errors
 [Results.diagnostics,DiagnosticsTail] = dceHessDiagnostics(Results,EstimOpt,W_task,'MDCEV', ...
     @(B) probs_mdcev(INPUT,EstimOpt,B));
+if EstimOpt.Display ~= 0 && Results.diagnostics.MaxNewtonStepSE > .1 % as in MNL
+    warning('MDCEV:NotAtMaximum',['The optimizer stopped before the maximum (exit flag %d): a Newton step would still move an estimate by %.2g standard errors. ' ...
+        'Do not treat these results as converged; rescale attributes with values in the hundreds or thousands, or use other starting values.'], ...
+        Results.exitf,Results.diagnostics.MaxNewtonStepSE)
+end
 
 
 Results.std = sqrt(diag(Results.ihess));
