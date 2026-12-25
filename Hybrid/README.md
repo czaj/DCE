@@ -42,7 +42,10 @@ measured performance from recommended practice.
   `NumGrad = 1` and L-BFGS, and when an `OutputFcn` stops the optimization. It is not
   changed with a trust-region algorithm and `OptimOpt.Hessian = 'user-supplied'`: the
   models supply BHHH, so the standard errors are BHHH, too, as the output says. Set
-  `HessEstFix = 5` for those of the observed Hessian.
+  `HessEstFix = 5` for those of the observed Hessian. With `Dist = 2` the simulated
+  likelihood has a kink wherever a draw crosses zero: `HessEstFix` 3 and 5 often give no
+  standard errors then (NaN), only BHHH (`HessEstFix = 1`) does not depend on second
+  differences.
 
 `clear hybrid_likelihood` releases the current cache and resets GPU selection.
 Changed data, options, model or process pool replace the cache; changed
