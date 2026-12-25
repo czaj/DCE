@@ -278,6 +278,15 @@ end
 if ~isfield(EstimOpt,'NumGrad') || isempty(EstimOpt.NumGrad)
     EstimOpt.NumGrad = 0;
 end
+hessUpdate = ''; if ~isstruct(OptimOpt) || isfield(OptimOpt,'HessUpdate'), hessUpdate = OptimOpt.HessUpdate; end
+if iscell(hessUpdate), hessUpdate = hessUpdate{1}; end % {'lbfgs',memory}
+if EstimOpt.HessEstFix == 0 && ((EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on') && ~(isequal(OptimOpt.Algorithm,'trust-region') && isequal(OptimOpt.Hessian,'user-supplied'))) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strcmpi(hessUpdate,'lbfgs')))
+    % The Hessian the optimizer returns is not the observed one here: fminunc differences a gradient that is itself a finite
+    % difference (with trust-region and the user-supplied Hessian it returns the BHHH matrix, as with the analytical gradient),
+    % and with L-BFGS it returns none.
+    EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
+end
 if EstimOpt.Display ~= 0
     fprintf('\n')
     cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])

@@ -15,6 +15,11 @@ function test_mdcev_options(parts,outDir)
 %               with HessEstFix = 0 the standard errors come from the observed Hessian also with
 %               trust-region and its built-in Hessian (they were BHHH standard errors), in MMDCEV
 %               also when only the standard deviation of a fixed coefficient is held.
+% 'kept'        HessEstFix = 0 where fminunc keeps no observed Hessian. NumGrad = 1: it differenced the
+%               numerical gradient again and no standard error was reported; L-BFGS: it returns no
+%               Hessian and the models stopped after the estimation. HessEstFix is changed to 3 or
+%               5 with a message; the standard errors are those of the analytical gradient and
+%               HessEstFix = 5, the estimates do not change.
 % 'start'       default starting values of MDCEV with covariates of the profile (INPUT.Xu):
 %               0.5 for the constant and 0 for the covariates of every profile parameter;
 %               of MMDCEV_d for a lognormal coefficient: the logarithm of the MDCEV estimate
@@ -29,7 +34,7 @@ function test_mdcev_options(parts,outDir)
 % 'nocurvature' a good that nobody consumes: its gamma has no effect on the likelihood and gets no
 %               standard error; with HessEstFix = 3 the other parameters keep theirs (all were NaN,
 %               because differences of the likelihood leave rounding noise off the diagonal).
-if nargin < 1 || isempty(parts), parts = {'constraints','bactive','held','start','fixed','messages','labels','nocurvature'}; end
+if nargin < 1 || isempty(parts), parts = {'constraints','bactive','held','kept','start','fixed','messages','labels','nocurvature'}; end
 if nargin < 2 || isempty(outDir), outDir = tempdir; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
@@ -103,6 +108,30 @@ for m = {'MDCEV','MMDCEV'}
         assert(abs(q.LL-r.LL) < 1e-5,'%s, %s: LL %.6f, %.6f with quasi-newton.',m{1},strjoin(s{1},' '),q.LL,r.LL);
     end
     fprintf('%s_HELD_PASS\n',m{1});
+end
+end
+
+%% Standard errors where the optimizer keeps no observed Hessian
+function part_kept()
+settings = {{1,'quasi-newton','bfgs'},{0,'quasi-newton','lbfgs'},{1,'trust-region','bfgs'}};   % NumGrad, algorithm, approximation
+for m = {'MDCEV','MMDCEV'}
+    if strcmp(m{1},'MDCEV'), [I,E,b] = simulated(200,1,[0;0],1);
+    else, [I,E,b] = simulated(60,3,[.6;.5],1); b = [b(1:2);.6;.5;b(3:end)]; E.NRep = 16; E.Draws = 6; E.FullCov = 0; E.Dist = [0 0]; settings(3) = []; end
+    R = struct(m{1},struct('b0',b)); R.([m{1} '_d']) = R.(m{1}); gap = 0;
+    options = @(a,u,h) optimoptions('fminunc','Algorithm',a,'SpecifyObjectiveGradient',true,'HessianApproximation',u,'Hessian',h,'FiniteDifferenceType','forward','Display','off','OptimalityTolerance',1e-3);
+    for s = settings
+        O = options(s{1}{2:3},'off'); E.NumGrad = s{1}{1}; used = 5-2*E.NumGrad; name = sprintf('%s, NumGrad = %d, %s, %s',m{1},s{1}{:});
+        E.HessEstFix = 5; reference = estimate(m{1},I,R,E,O); E.HessEstFix = 0; [r,text] = estimate(m{1},I,R,E,O);
+        assert(isequal(r.bhat,reference.bhat) && isequal(r.LL,reference.LL),'%s: the estimates must not depend on HessEstFix.',name);
+        gap = max([gap;abs(r.std./reference.std-1)]);
+        assert(r.EstimOpt.HessEstFix == used && contains(text,sprintf('Changing EstimOpt.HessEstFix from 0 to %d',used)) && gap < 1e-4, ...
+            '%s: HessEstFix %d, standard errors [%s], with HessEstFix = 5 [%s].',name,r.EstimOpt.HessEstFix,num2str(r.std'),num2str(reference.std'));
+    end
+    if strcmp(m{1},'MDCEV')                                                     % the optimizer returns the BHHH matrix, no differences
+        r = estimate(m{1},I,R,E,options('trust-region','bfgs','user-supplied'));
+        assert(E.NumGrad == 1 && r.EstimOpt.HessEstFix == 0 && all(isfinite(r.std)),'%s: trust-region with the user-supplied Hessian.',m{1});
+    end
+    fprintf('%s_KEPT_PASS standard errors differ by at most %.1e\n',m{1},gap);
 end
 end
 
