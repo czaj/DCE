@@ -20,7 +20,9 @@ function test_lc_options(parts)
 %          in units a thousand times smaller, so that the first step is far too long) stopped
 %          LC: "Supplied function ... returned NaN". The optimizer now rejects such points and
 %          goes on (Results.RejectedEvaluations counts them, a warning says so); starting
-%          values without a finite likelihood stop with the error LC:NonFiniteStart.
+%          values without a finite likelihood stop with the error LC:NonFiniteStart, also with
+%          RealMin = 1 and a numerical gradient, where NaN became the logarithm of realmin and the
+%          starting values were returned as the solution.
 % 'unused'  covariates of means (INPUT.Xm), which LC does not have: with given starting values
 %          they were ignored without a word, with starting values from MNL the model stopped
 %          with "Run correct MNL options". Now a warning and an error that names the reason.
@@ -150,6 +152,10 @@ catch problem
     id = problem.identifier;
 end
 assert(strcmp(id,'LC:NonFiniteStart'),'LC, starting values without a finite likelihood: expected the error LC:NonFiniteStart, got "%s".',id);
+[K,F,start] = choices(0); skipped = false(F.NCT,F.NP); skipped(2,1:3:end) = true; start(3) = NaN; id = '';
+K.MissingInd = double(repelem(skipped(:),F.NAlt,1)); K.Y(K.MissingInd == 1) = NaN; [K,S,F,P] = prepare(K,F); F.RealMin = 1;
+try, estimate(start,K,S,F,P,[]); catch problem, id = problem.identifier; end
+assert(strcmp(id,'LC:NonFiniteStart'),'LC, NaN in the starting values with RealMin = 1 and a numerical gradient: expected the error LC:NonFiniteStart, got "%s".',id);
 fprintf('LC_TRIAL_POINTS_PASS LL %.6f from %.6f after %d rejected trial points (optimum %.6f)\n',r.LL,first.LL,r.RejectedEvaluations,good.LL);
 end
 

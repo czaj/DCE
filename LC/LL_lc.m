@@ -172,7 +172,7 @@ if nargout == 2 % function value + gradient
 end
 
 if RealMin == 1
-    f = -log(max(f,realmin));
+    f = -log(max(f,realmin,'includenan')); % NaN stays NaN: the optimizer rejects the point
 else
     f = -log(f);
 end
