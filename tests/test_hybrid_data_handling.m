@@ -58,7 +58,10 @@ function test_hybrid_data_handling(parts)
 %               the same for all respondents: the model says so, runs and reports their
 %               coefficients without standard errors. Before the fix HMNL and HMXL divided
 %               by a standard deviation of zero and stopped with a message about finite
-%               values; MIMIC ran, without a word.
+%               values; MIMIC ran, without a word. The other parameters have the standard
+%               errors of the model without these covariates, also when the value is not
+%               exact in binary (0.1): its computed standard deviation is about 1e-17, not
+%               zero, and no parameter had a standard error.
 % 'manyindicators' 21 indicators, the first one zero-inflated Poisson: the results of its count
 %               part are in Results.Xmea2_1 and in the table. Before the fix they were
 %               stored as Results.Xmea21 and overwritten by those of indicator 21, and the
@@ -249,6 +252,11 @@ if ismember('novariation',parts)
         flat = [F.index.bstr(2),F.index.bmea([3 6])];
         assert(r.exitf ~= -999 && isfinite(r.LL) && all(isnan(r.std(flat))),'%s: exit flag %g, standard errors %s for coefficients that cannot be estimated.',m{1},r.exitf,mat2str(r.std(flat)',3));
         assert(contains(text,'Structural variable 2 is the same') && contains(text,'Covariate 1 of the measurement equations is the same'),'%s: no message about covariates without variation.',m{1});
+        F = hybrid_public_fixture(m{1},'Q',1,'NP',200); others = setdiff(1:numel(F.b0),flat); % enough respondents for standard errors at the data-generating values
+        F.INPUT.Xstr(:,2) = 3; F.INPUT.Xmea_exp(:) = 3; r = run(F,0,'HessEstFix',5);
+        F.INPUT.Xstr(:,2) = 0.1; F.INPUT.Xmea_exp(:) = 0.1; s = run(F,0,'HessEstFix',5);
+        assert(all(isfinite(r.std(others))) && isequal(s.LL,r.LL) && isequaln(s.std,r.std),...
+            '%s: %d of the %d other parameters have no standard error with 3 for everybody, %d with 0.1.',m{1},sum(isnan(r.std(others))),numel(others),sum(isnan(s.std(others))));
         fprintf('HYBRID_NO_VARIATION_PASS %s\n',m{1});
     end
 end
