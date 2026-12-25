@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory,ParameterSetName='Attach')][int]$AttachPid,
     [ValidatePattern('^[A-Za-z]\w*$')][string]$FunctionName = 'LL_mxl',
     [string]$BaselineDir = '',
-    [string]$ReplicationRoot = 'C:\Users\miq\Documents\lasy\replication_package',
+    [string]$ReplicationRoot = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'lasy\replication_package'),
     [string]$Matlab = 'C:\Program Files\MATLAB\R2026b\bin\matlab.exe',
     [ValidateRange(3,1000)][int]$Repeats = 5,
     [ValidateRange(5,300)][int]$MinSeconds = 20,

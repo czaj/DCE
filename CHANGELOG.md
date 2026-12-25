@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (26 December 2026)
 
 This section covers the changes since 2 October 2026, among them an audit of the whole
-package in December 2026. **To find out whether a stored result is affected, look for its
+package in December 2026. Versions 1.0.0 and 1.0.1 are of 12 December 2026: they have the
+defects listed here that were not corrected before that day. **To find out whether a stored result is affected, look for its
 model in the tables A and B**: a line applies only if every part of its condition holds.
 In the checks of the audit all other settings gave the results they gave before, except
 that models whose starting values were corrected (section C) can end at another local

@@ -290,7 +290,7 @@ timings belong to `6bf56b8` and are retained unchanged in the
 ## Results and reproduction
 
 Received cluster validation outputs are under
-`C:\Users\miq\Documents\_dce_memory\extended_cluster_20261002\output`:
+`<Documents>\_dce_memory\extended_cluster_20261002\output`:
 
 - `extended_final/extended.csv`, `.mat` and `fixtures.mat`: 184 comparisons,
   full baseline/candidate outputs and finite-difference gradients.
@@ -302,8 +302,8 @@ Received cluster validation outputs are under
   estimates, options, and optimizer results.
 
 Final local performance outputs are under
-`C:\Users\miq\Documents\_dce_memory\performance\CH_new_extended_final_A` and
-`C:\Users\miq\Documents\_dce_memory\performance\pooled_new_extended_final_A`.
+`<Documents>\_dce_memory\performance\CH_new_extended_final_A` and
+`<Documents>\_dce_memory\performance\pooled_new_extended_final_A`.
 `pooled_new_extended_confirm_A` contains the final-code control repetition.
 Each series contains `summary.json`, evaluation results, per-PID samples,
 process summaries, MATLAB log and result MAT files. The full-array reference
@@ -314,8 +314,8 @@ All reported completion states require received, nonempty result files and
 successful numerical assertions, not just process termination.
 
 ```matlab
-addpath('C:\Users\miq\Documents\MATLAB\GitHub\DCE\tests');
-out = 'C:\Users\miq\Documents\_dce_memory\extended_recheck';
+addpath('C:\path\to\DCE\tests');
+out = '<Documents>\_dce_memory\extended_recheck';
 test_mxl_extended(out,[0 3],'6bf56b8');
 ```
 

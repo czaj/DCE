@@ -159,7 +159,7 @@ likelihood-only check is not a complete MXL run with Hessians/standard errors.
 
 Saved results, raw per-person arrays, sampler records, logs, demo checks and
 the synthetic specification are under
-`C:\Users\miq\Documents\_dce_memory\gpu_20261002`.
+`<Documents>\_dce_memory\gpu_20261002`.
 `correctness_v3` is the final 102-comparison suite;
 `CH_gpu_estimation_confirm` is the successful optimizer/demo invocation.
 The earlier failed runs retain two harness-only issues, fixed before final
@@ -167,10 +167,10 @@ validation: an assert identifier and empty-struct report initialization.
 No numerical likelihood defect was hidden by those retries.
 
 ```matlab
-addpath('C:\Users\miq\Documents\MATLAB\GitHub\DCE\tests');
-test_mxl_gpu('C:\Users\miq\Documents\_dce_memory\gpu_recheck');
-bench_mxl_gpu('CH','C:\Users\miq\Documents\_dce_memory\gpu_CH_recheck',128,'gpu');
-test_mxl_gpu_estimate('C:\Users\miq\Documents\_dce_memory\gpu_estimate_recheck',128,120);
+addpath('C:\path\to\DCE\tests');
+test_mxl_gpu('<Documents>\_dce_memory\gpu_recheck');
+bench_mxl_gpu('CH','<Documents>\_dce_memory\gpu_CH_recheck',128,'gpu');
+test_mxl_gpu_estimate('<Documents>\_dce_memory\gpu_estimate_recheck',128,120);
 ```
 
 The tests expect the saved CPU fixtures from the memory-analysis work; the

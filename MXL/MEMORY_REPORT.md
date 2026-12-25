@@ -14,7 +14,7 @@ CT/alternative mean/scale limitations described here. See the
 This change reduces repeated allocation and worker transfer in `LL_mxl`
 without changing its arguments, outputs, `MXL`, or `EstimOpt` options.
 The frozen toolbox and data under
-`C:\Users\miq\Documents\lasy\replication_package` were read-only throughout.
+`<Documents>\lasy\replication_package` were read-only throughout.
 Work and measurements started after both NEE multi-start queues finished and
 their 19 expected result files were received and validated. Benchmark batches
 were run sequentially on an otherwise computation-idle computer.
@@ -345,7 +345,7 @@ handshake/completion interval around the timed calls.
 ## Raw results and reproduction
 
 All raw outputs are outside the frozen replication package, under
-`C:\Users\miq\Documents\_dce_memory`:
+`<Documents>\_dce_memory`:
 
 - `correctness_v1/correctness.csv` and `.mat`: 12 core comparisons, complete
   old/new per-person values and gradients, parameters, options, and weights.
@@ -373,8 +373,8 @@ Runnable entry points, each in a dedicated MATLAB session with no existing
 pool:
 
 ```matlab
-addpath('C:\Users\miq\Documents\MATLAB\GitHub\DCE\tests');
-out = 'C:\Users\miq\Documents\_dce_memory\recheck';
+addpath('C:\path\to\DCE\tests');
+out = '<Documents>\_dce_memory\recheck';
 test_mxl_memory(out,[0 3],'compare');
 test_mxl_covariates(fullfile(out,'baseline'),fullfile(out,'covariates'),[0 3]);
 test_mxl_memory(fullfile(out,'CH_estimation'),3,'estimate');

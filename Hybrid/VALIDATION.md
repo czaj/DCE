@@ -109,7 +109,7 @@ attaches to the requesting MATLAB PID. A forced-GPU benchmark asserts that
 GPU was actually used. Each benchmark needs its own new output directory.
 
 Local artifacts, inputs and archived baselines are retained outside the
-research package in `C:\Users\miq\Documents\_dce_memory\hybrid_20261022`.
+research package in `<Documents>\_dce_memory\hybrid_20261022`.
 Cluster results are under `cluster/output`, including `extended02`,
 `tests_release`, `estimators05`, `mining_reference`, `mining_adjusted_final`
 and the four `bench_*` directories. GPU validation is under `gpu_release`

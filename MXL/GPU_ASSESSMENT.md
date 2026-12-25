@@ -61,8 +61,8 @@ After CPU validation, `gpuDevice` was attempted on D7 using MATLAB
 GPU computing on D7 was unavailable under R2026b with driver 577.00.
 A newer NVIDIA driver was needed before a GPU prototype could be tested. This
 short initialization check is not a full `validateGPU` run or a GPU benchmark.
-Its saved record is `C:\Users\miq\Documents\_dce_memory\gpu_probe_R2026b.mat`;
-the accompanying log is `C:\Users\miq\Documents\_dce_memory\validate_R2026b.log`.
+Its saved record is `<Documents>\_dce_memory\gpu_probe_R2026b.mat`;
+the accompanying log is `<Documents>\_dce_memory\validate_R2026b.log`.
 No driver was updated and no GPU speedup was measured in that assessment.
 The later test used driver 616.92 and passed `validateGPU`.
 

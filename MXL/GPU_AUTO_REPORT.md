@@ -124,7 +124,7 @@ Each call needs a distinct output directory. Fixtures come from
 `test_mxl_extended`; CH/pooled benchmarks use the saved identical inputs from
 the memory-analysis harness. Raw CSV/MAT/JSON/log evidence and the tested-source
 hash manifest are outside the repository under
-`Documents/_dce_memory/gpu_auto_20261003`. No frozen paper files, unrelated user
+`<Documents>/_dce_memory/gpu_auto_20261003`. No frozen paper files, unrelated user
 changes or shared cluster preferences were modified.
 The supplemental context-reset check and its CSV/MAT/log are in the sibling
 `gpu_auto_local_20261003` directory; no system-driver reset was used.
