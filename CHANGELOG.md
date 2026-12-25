@@ -5,8 +5,9 @@
 This section covers the changes since 2 October 2026, among them an audit of the whole
 package in December 2026. **To find out whether a stored result is affected, look for its
 model in the tables A and B**: a line applies only if every part of its condition holds.
-A result that is in neither table is unchanged, except that models whose starting values
-were corrected (section C) can end at another local maximum.
+In the checks of the audit all other settings gave the results they gave before, except
+that models whose starting values were corrected (section C) can end at another local
+maximum.
 Update DCE and [Tools](https://github.com/czaj/Tools) together.
 
 - [A. Results that should be estimated again](#a-results-that-should-be-estimated-again)
@@ -71,6 +72,7 @@ differ. "Points" are log-likelihood points between the solution that was reporte
 | MMDCEV | `FullCov = 1` with a fixed coefficient (`Dist = -1`) and non-zero loadings of it in the given `b0` | not dated | the coefficient was random: 0.7 points |
 | **All others** | a parameter held by `BActive` with `OptimOpt.Algorithm = 'trust-region'` and the Hessian of the optimizer, **if its value in `Results.bhat` is not the one you gave** | first versions | it moved (in MXL from 0.7 to values between -0.77 and 0.77, in MNL up to 104 points) and was still shown as held. The default, quasi-newton, was right |
 | **All with weights** | an unanswered first choice task in whose rows `INPUT.W` is 0 | not dated | these respondents got the weight 0 |
+| **All with weights** | weights made with `rakeWeights` (Tools) from two or more margins | 26 June 2026 | raking stopped after one round, so only the last margin matched the population |
 | **Simulation studies** | programs that draw data from MATLAB's global random stream between calls of MXL, GMXL, LML, LCMXL, HLC, MIMIC, HMNL, HMXL, MMDCEV or the demand functions | first version of each model (MMDCEV May 2022; demand functions not dated) | the models left the stream at `Seed1`: the data were identical from the second replication on |
 
 ### B. Standard errors and reported numbers to recompute
@@ -80,11 +82,11 @@ the other columns are those of table A.
 
 | Model | Affected numbers | Since | Effect |
 |---|---|---|---|
-| **All** | standard errors with the default `HessEstFix = 0` and a numerical gradient: `NumGrad = 1`, or set by the model itself (LC with `BActive` and missing data; HLC with `BActive`; LCMXL, HMNL, HMXL with `Dist = 2`; MXL with a held parameter and `Dist` 2, 3, 5 to 7 or `ExpB`) | first versions | mostly none, otherwise wrong: 0.7 to 1.6 times the right ones in MNL and MXL, 1.5 to 24 in LC, a factor of ten in GWMNL, noise in HLC. Tables made before 18 November 2026 can show such numbers without a warning |
+| **All** | standard errors with the default `HessEstFix = 0` and a numerical gradient: `NumGrad = 1`, or set by the model itself (LC with `BActive` and missing data; HLC with `BActive`; HMNL, HMXL, LCMXL with `Dist = 2`; LCMXL also with unavailable alternatives, `WTP_space` of 2 or more or `Dist` that differs between classes; MXL with a held parameter and `Dist` 2, 3, 5 to 7 or `ExpB`) | first versions | mostly none, otherwise wrong: 0.7 to 1.6 times the right ones in MNL and MXL, 1.5 to 24 in LC, a factor of ten in GWMNL, noise in HLC. Tables made before 18 November 2026 can show such numbers without a warning |
 | **All** | standard errors with the default `HessEstFix = 0` and `ConstVarActive = 1` | first versions | MNL, MXL within 3% in 18 of 20 samples, otherwise up to 1.46 times; HMNL, HMXL, MIMIC 2 to 11 times too large when the estimation started at or next to the maximum |
 | LC, LCMXL, HLC | standard errors with `HessEstFix = 2` (in MXL, HMNL, HMXL and MIMIC only with `RealMin = 1`, below 2%) | not dated | off by up to 76% (LC), 9% (LCMXL), 41% (HLC) |
 | HMNL, HMXL, MIMIC, HLC | standard errors with `HessEstFix = 3` and `RealMin` 1 or 2, and an OLS indicator with a mean of three or more residual standard deviations | not dated | too small by up to 5%, 4%, 13% and 41% |
-| **All** | "LL at constant(s) only" and McFadden's pseudo-R2, when an unavailable alternative is not the last one of its choice task | not dated | LL0 -206.13 instead of -202.17 |
+| **All** | "LL at constant(s) only" and McFadden's pseudo-R2, when an unavailable alternative is not the last one of its choice task, or when `EstimOpt.ExpB` was set before `DataCleanDCE` | not dated | LL0 -206.13 instead of -202.17 |
 | GMXL, LCMXL, HLC, HMNL, HMXL, MIMIC | k, AIC and BIC, when a parameter has no effect on the likelihood (it was not counted) | GMXL 18 November 2026, others first version | k 11 instead of 15 |
 | GMXL, LCMXL, HMXL | the standard deviation shown for a constant coefficient (`Dist = -1`) | first version, HMXL not dated | the starting value instead of 0 |
 | **MNL** | standard errors with `NLTVariables` in WTP-space without `Xm`, `HessEstFix` 0 or 5; not with `NumGrad = 1` | first version | 9 to 45% too large for the transformation parameter, or none |
@@ -114,6 +116,7 @@ the other columns are those of table A.
 | HMNL, HMXL, MIMIC, HLC | the count part of a zero-inflated indicator, with 21 or more indicators | not dated | replaced by the results of another indicator |
 | **MMDCEV** | **predictions of `MMDCEV_demand`** with taste draws of types 3 to 6 (6 is the default) | October 2022 | 13% per choice task (root mean square), up to 47%; totals by up to 2%, whatever `NSim` |
 | MMDCEV | `FullCov = 1` with a fixed coefficient (`Dist = -1`): `DetailsV`, `DetailsVcov`, `DetailsVcor`, predictions | not dated | a standard deviation for the fixed coefficient |
+| `DataCleanDCE2` | number of choices of each alternative, "always choosing alternative" and the histogram, when alternatives are unavailable in some choice tasks | not dated | [169 79 52] instead of [137 61 102] |
 | Files | `MNL_results_<project>.xlsx` after HMNL or HLC, and `LC_results_<project>.xlsx` after HLC, started from MIMIC results; `MXL (no correlations)_results_<project>.xlsx` after LML without `Bounds` | first version (HLC), others not dated | they may hold the auxiliary models that were estimated for starting values |
 
 ### C. What was corrected or added, by model
@@ -133,7 +136,7 @@ model ended with an error, in most cases after the estimation, and returned noth
     standard error and the others keep theirs, whatever `HessEstFix`. Before, it could take the standard errors of all
     parameters with it. It counts in k, AIC and BIC.
   - A parameter with `BActive = 0` stays at its starting value with every algorithm of the optimizer.
-  - The models leave MATLAB's global random stream as they found it, also a stream object of your own with substreams.
+  - The models put MATLAB's global random stream back after their draws, also a stream object of your own with substreams.
     A script that relied on the reset to `Seed1` has to seed the stream itself.
   - Starting values that contain `NaN` are an error with every `RealMin`. With `RealMin` above 0 some models returned
     them as a converged solution.
@@ -156,6 +159,9 @@ model ended with an error, in most cases after the estimation, and returned noth
     longer stops after the estimation.
   - `checkDCESeparation` finds parameters that are not identified because of the differences between the alternatives,
     for example with a constant for every alternative.
+
+*Entries from October to 24 December 2026:*
+
 - **Every estimator reports the files it wrote.** Unless `Display = 0`, the last
   lines of the screen output are `Results saved to: <full path of the .xlsx>` and
   `Screen output saved to: <full path of the log>`, and the same paths are returned
@@ -299,6 +305,9 @@ model ended with an error, in most cases after the estimation, and returned noth
 - `ConstVarActive = 1` works (it stopped), and so do `WTP_space = 2` with a single non-monetary attribute, Box-Cox when only
   some of the transformed attributes have zeros, and `WTP_matrix` given as a column or empty.
 - The output names the Hessian that was used: 5, not 4, where there is no analytical one, and BHHH for a user-supplied one.
+
+*Entries from October to 24 December 2026:*
+
 - **MNL with covariates of scale (`Xs`): the analytical gradient of their
   parameters, used by default, is corrected in three cases.** (1) The linear scale,
   `SCEXP = 0`: the gradient had an extra factor, the scale of the choice task,
@@ -377,6 +386,9 @@ model ended with an error, in most cases after the estimation, and returned noth
   not squared (since February 2017), so such a model may stop at another local maximum.
 - `HessEstFix = 3` with `Dist` 16 and 17: only the second parameter, which is not used, has no standard error; before, none had.
 - With `RobustStd = 1` the scores are always in `Results.jacobian` (`jacobian2` is gone).
+
+*Entries from October to 24 December 2026:*
+
 - **MXL with `Scores = 1` works with `Xm` that vary between choice tasks or
   alternatives**, also with `Spike`; since such `Xm` were introduced in May 2022
   (4dc6653) it stopped after the estimation. The coefficient of a respondent then
@@ -544,6 +556,9 @@ model ended with an error, in most cases after the estimation, and returned noth
 - `BActive` may have one entry for each element of `Results.bhat` when gamma is fixed. `Xm` and `Xt` that differ between
   the choice tasks of a respondent are reported (the model has one value per respondent). The output names the draws of
   `Draws = 7`.
+
+*Entries from October to 24 December 2026:*
+
 - GMXL accepts `HessEstFix = 5` (central differences of the analytical
   gradient) and changes 4 to 3 (numerical Hessian) with a warning, as LCMXL does;
   5 also becomes 3 if the gradient is numerical. HLC, which has no analytical
@@ -596,6 +611,9 @@ model ended with an error, in most cases after the estimation, and returned noth
   Hessian (also LC and HLC), `EstimOpt.Dist` as the matrix that LCMXL returns.
 - `EstimOpt.NSdSim` is used. Starting values from MNL with `Xs`, from MNL in WTP-space and from LCMXL_d were corrected, so the maximum may
   be another one; `Results.b0_old` has them.
+
+*Entries from October to 24 December 2026:*
+
 - LCMXL with `Dist = 2` (`max(b,0)`) works with quasi-random draws, the default
   included. Before, it stopped before the estimation with a size mismatch,
   because only `Dist < 2` was transformed to normal draws; it worked only with
@@ -633,6 +651,9 @@ model ended with an error, in most cases after the estimation, and returned noth
   With 21 or more indicators the count part of zero-inflated indicator 1 is `Results.Xmea2_1` (also in HLC).
 - The rows `Sigma` and `Theta` of the tables hold logarithms, as before; `Hybrid/README.md` says how to read the tables. The unused
   files `MIMICx.m` are removed.
+
+*Entries from October to 24 December 2026:*
+
 - HMXL with `FullCov=2` (tastes and latent variables correlated) no longer
   stops after estimation when it builds `DetailsCOV`, `DetailsCORR` and, with
   fixed (`Dist=-1`) tastes, `DetailsV`: these tables have one row per element
@@ -667,6 +688,9 @@ model ended with an error, in most cases after the estimation, and returned noth
 - Works now, stopped before: `OptimOpt.HessianFcn = 'objective'`, `SpecProfile` of zeros, an expenditure equal to the budget.
 - Warnings when `SpecProfile` is not 2 x NAlt, for `RobustStd = 1` (not available) and for `Xu` or `Xm` that vary where the models take one
   value. A profile with alphas and gammas is headed so. `Demo_mdcev.m` prints 100 lines instead of 8000 and writes into `output`.
+
+*Entries from October to 24 December 2026:*
+
 - MDCEV with the default options (`Display = 1`, `NumGrad = 0`) returns
   estimates again. Since October 2026 (8c49be4), when it received an analytical
   gradient, it printed that the gradient is not supported and returned nothing.
@@ -701,7 +725,8 @@ output for the old words need a change.
 - The headers of all models were checked against the code. They describe `BActive` correctly in MNL and MXL (1 for every parameter by default, **0 holds a
   parameter**; the old text said the opposite), list the `Dist` codes each model has, say when `HessEstFix = 0` is changed, and
   name options that were missing. `help MXL` shows the whole text; it ended after 20 lines.
-- `README.md`: the rules common to all models, the data format, checks before a model is reported, several models in one project.
+- `README.md`: the rules common to all models, the data format, where starting values come from, checks before a model is reported,
+  several models in one project. `AGENTS.md` and `DRAWS.md` were brought in line with the code.
 - `DCE_demo/example_output` has the workbooks that the present code writes for the models of `DCE_DEMO.m`; they replace the
   `.xls` files of an old version, of which those of GMXL and HLC held wrong numbers (tables A and B). The demo starts GMXL from its
   corrected solution.
@@ -711,6 +736,9 @@ output for the old words need a change.
   `test_hybrid_constraints`, `test_hybrid_data_handling`, `test_hybrid_options_checked`, `test_hybrid_optimizer_hessian`,
   `test_hybrid_random_stream`, `test_hybrid_starting_values`, `test_hmnl_auxiliary_mnl`, `test_hmxl_scores`,
   `test_mimic_nonfinite_points`, `test_mdcev_options`, `test_mdcev_reference`, `test_mdcev_random_stream`.
+
+*Entries from October to 24 December 2026:*
+
 - Documentation and tests; no estimate changes. `README.md` is now a guide:
   requirements, installation, a minimal example on the demo data, the main
   options, what an estimation returns and writes (results file, log), batch
