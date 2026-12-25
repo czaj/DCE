@@ -607,6 +607,15 @@ else
 end
 Results.CrossEntropyCS = -mean(Results.LLdetailed);
 
+if EstimOpt.HessEstFix == 0 && (isempty(Results.hess) || any(~isfinite(Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1)),'all'))
+    % The step with which fminunc differences is zero for a parameter that is exactly 0 (one without effect on the
+    % likelihood that started there): NaN. No Hessian at all if an output function of the user stopped the optimizer.
+    EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
+    if EstimOpt.Display ~= 0
+        cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization is missing or not finite, as happens when a parameter has no effect and stays at 0 \n',EstimOpt.HessEstFix)
+    end
+end
+
 if EstimOpt.HessEstFix == 1
     f = LL_mnl(INPUT.Y,INPUT.Xa,INPUT.Xm,INPUT.Xs,EstimOpt,Results.bhat);
     Results.jacobian = numdiff(@(B) -INPUT.W.*LL_mnl(INPUT.Y,INPUT.Xa,INPUT.Xm,INPUT.Xs,EstimOpt,B),-INPUT.W.*f,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
@@ -619,6 +628,14 @@ elseif EstimOpt.HessEstFix == 4
 elseif EstimOpt.HessEstFix == 5
     Results.hess = hessianFromGradient(@(B) mnlGradient(INPUT,EstimOpt,OptimOpt,B),Results.bhat,EstimOpt.BActive);
 end
+
+if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
+    curvature = sum(Results.jacobian.^2,1);
+else
+    curvature = full(diag(Results.hess))';
+end
+EstimOpt.BLimit = curvature == 0 & EstimOpt.BActive == 1; % an attribute that is always 0: report without SE, invert the rest, as in MXL
+EstimOpt.BActive(EstimOpt.BLimit) = 0;
 
 if sum(EstimOpt.BActive == 0) > 0
     if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
@@ -676,7 +693,7 @@ Results.R = [Results.bhat,Results.std,pv(Results.bhat,Results.std)];
 
 EstimOpt.Params = length(b0);
 if isfield(EstimOpt,'BActive')
-    EstimOpt.Params = EstimOpt.Params - sum(EstimOpt.BActive == 0);
+    EstimOpt.Params = EstimOpt.Params - sum(EstimOpt.BActive == 0) + sum(EstimOpt.BLimit);
 end
 
 if isfield(Results_old,'MNL0') && isfield(Results_old.MNL0,'LL')

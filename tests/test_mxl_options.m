@@ -38,7 +38,9 @@ function test_mxl_options(parts)
 % 'expb'        ExpB: the tables show the parameters of the model, not their logarithms.
 % 'backup'      a matrix in the global B_backup, as GWMNL leaves it, is not taken for starting values.
 % 'arguments'   the call with three arguments, MXL(INPUT,EstimOpt,OptimOpt).
-if nargin < 1, parts = {'hessian','optimizer','trust','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit','expb','backup','arguments'}; end
+% 'zero'        an attribute that is 0 everywhere has no standard errors, the others keep theirs, also with
+%               another parameter held at 0 (none had).
+if nargin < 1, parts = {'hessian','optimizer','trust','weights','scores','derivatives','moments','scale','limit','positive','fullcov','noresults','zeros','checks','undefined','toolbox','logarithm','refit','expb','backup','arguments','zero'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -278,6 +280,13 @@ assert(isequal(a.bhat,b.bhat) && isequal(a.LL,b.LL),'MXL(INPUT,EstimOpt,OptimOpt
 message = ''; try, MXL(struct(),struct()); catch ME, message = ME.message; end
 assert(contains(message,'Too few input arguments'),'MXL with two arguments: "%s".',message);
 fprintf('MXL_THREE_ARGUMENTS_PASS\n');
+end
+
+function part_zero()
+D = choices(2,100); D.Xa = [D.Xa(:,1:2),zeros(size(D.Xa,1),1),D.Xa(:,3)]; F = struct('Dist',[0 0 0 1],'HessEstFix',5); a = estimate(D,F); G = rmfield(F,'HessEstFix'); [c,text] = estimate(D,G);
+assert(isequal(find(isnan(c.std))',[3 7]) && se(c,a) < 1e-3 && contains(text,'HessEstFix from 0 to 5') && c.stats(9) == 8,'MXL, an attribute that is always 0: SE %s, with HessEstFix = 5 %s.',mat2str(c.std',3),mat2str(a.std',3));
+b = a.bhat; b(6) = 0; for h = [0 3 5], F.HessEstFix = h; F.BActive = [1 1 1 1 1 0 1 1]; c = estimate(D,F,b); assert(isequal(find(isnan(c.std))',[3 6 7]) && c.stats(9) == 7,'MXL, a parameter held at 0 and an attribute that is always 0, HessEstFix = %d: SE %s.',h,mat2str(c.std',3)); end
+fprintf('MXL_ZERO_PARAMETER_PASS\n');
 end
 
 function gap = se(a,b)

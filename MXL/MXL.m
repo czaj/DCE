@@ -1218,6 +1218,12 @@ LLfun2 = @(B) LL_mxl(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,err_mtx,EstimOpt,B);
 
 % LL_mxl returns scores without an error also for the specifications it has none for
 hasScores = isempty(EstimOpt.ExpB) && ~any(EstimOpt.Dist > 1 & ~ismember(EstimOpt.Dist,[4 9:17]));
+if EstimOpt.HessEstFix == 0 && (isempty(Results.hess) || any(~isfinite(Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1)),'all'))
+    % The step with which fminunc differences is zero for a parameter that is exactly 0 (one without effect on the
+    % likelihood that started there): NaN. No Hessian at all if an output function of the user stopped the optimizer.
+    EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization is missing or not finite, as happens when a parameter has no effect and stays at 0 \n',EstimOpt.HessEstFix)
+end
 if EstimOpt.HessEstFix == 0
     if hasScores
         [Results.LLdetailed,Results.jacobian] = LLfun2(Results.bhat);
@@ -1260,7 +1266,7 @@ Results.LLdetailed = Results.LLdetailed.*INPUT.W;
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
     Results.hess = Results.jacobian'*Results.jacobian;
 end
-EstimOpt.BLimit = (all(Results.hess == 0,1) & EstimOpt.BActive == 1);
+EstimOpt.BLimit = (full(diag(Results.hess))' == 0 & EstimOpt.BActive == 1); % the rest of its row is rounding noise with HessEstFix = 3, and NaN from fminunc if another parameter is held at 0
 if NVarSpike > 0
     EstimOpt.BLimit = EstimOpt.BLimit | massLimit(Results.bhat,EstimOpt,NVar); % a mass that vanished
 end

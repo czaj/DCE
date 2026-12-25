@@ -25,7 +25,8 @@ function test_mnl_options(parts)
 % 'reject'      a trial point without a finite likelihood (a covariate of scale with values up to 1000)
 %               is rejected, before it stopped the estimation; starting values without one are an error;
 %               a warning if the optimizer stops before the maximum (cost in thousands).
-if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup','arguments','monetary','reject'}; end
+% 'zero'        an attribute that is 0 everywhere has no standard error, the others keep theirs (none had).
+if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup','arguments','monetary','reject','zero'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -151,6 +152,16 @@ assert(strcmp(message,'MNL:NonFiniteStart') && a.RejectedEvaluations == 0,'MNL, 
 D = choices(1,200); b = estimate(D,struct()); D.Xa(:,4) = 1000*D.Xa(:,4); lastwarn('',''); d = estimate(D,struct()); [~,id] = lastwarn;
 assert(d.LL > b.LL-1e-3 || strcmp(id,'MNL:NotAtMaximum'),'MNL, cost in thousands: LL %.4f instead of %.4f without a warning (last: "%s").',d.LL,b.LL,id);
 fprintf('MNL_REJECTED_POINTS_PASS %d rejected, LL %.4f\n',c.RejectedEvaluations,c.LL);
+end
+
+function part_zero()
+D = choices(62,200); Q = D; Q.Xa(:,3) = []; D.Xa(:,3) = 0; k = [1 2 4]; worst = 0;
+for h = [0 1 3 4 5]
+    c = estimate(D,struct('HessEstFix',h)); a = estimate(Q,struct('HessEstFix',max(h,5*(h == 0)))); gap = max(abs(c.std(k)./a.std-1)); worst = max(worst,gap);
+    assert(isnan(c.std(3)) && gap < 1e-3 && abs(c.LL-a.LL) < 1e-6 && c.EstimOpt.Params == 4,'MNL, an attribute that is always 0, HessEstFix = %d: SE %s, without it %s.',h,mat2str(c.std',3),mat2str(a.std',3));
+end
+c = estimate(D,struct('BActive',[0 1 1 1]),[0;.1;.1;.1]); assert(isequal(isnan(c.std)',logical([1 0 1 0])) && c.EstimOpt.Params == 3,'MNL, a parameter held at 0 and an attribute that is always 0: SE %s.',mat2str(c.std',3));
+fprintf('MNL_ZERO_PARAMETER_PASS SE differ by %.1e\n',worst);
 end
 
 function text = estimateText(D,F)
