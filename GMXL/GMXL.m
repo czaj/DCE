@@ -329,7 +329,7 @@ if ~isfield(EstimOpt,'Gamma0')
 end
 
 if EstimOpt.FullCov == 0
-    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NVarA*2 + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1 + ~any(EstimOpt.Gamma0 == [0 1]),'GMXL_d',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NVarA*2 + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1 + ~any(EstimOpt.Gamma0 == [0 1]),'GMXL_d',Results_old,INPUT,EstimOpt.NVarA*2 + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 2); % values in the global B_backup, [] if there are none to start from; a fixed gamma is in b0 only
     if isfield(Results_old,'GMXL_d') && isfield(Results_old.GMXL_d,'b0') % starting values provided
         Results_old.GMXL_d.b0_old = Results_old.GMXL_d.b0(:);
         Results_old.GMXL_d = rmfield(Results_old.GMXL_d,'b0');
@@ -371,7 +371,7 @@ if EstimOpt.FullCov == 0
 
 elseif EstimOpt.FullCov == 1
 
-    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1 + ~any(EstimOpt.Gamma0 == [0 1]),'GMXL',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1 + ~any(EstimOpt.Gamma0 == [0 1]),'GMXL',Results_old,INPUT,EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 2); % values in the global B_backup, [] if there are none to start from; a fixed gamma is in b0 only
     if isfield(Results_old,'GMXL') && isfield(Results_old.GMXL,'b0') % starting values provided
         Results_old.GMXL.b0_old = Results_old.GMXL.b0(:);
         Results_old.GMXL = rmfield(Results_old.GMXL,'b0');

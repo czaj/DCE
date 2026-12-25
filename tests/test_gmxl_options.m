@@ -50,9 +50,11 @@ function test_gmxl_options(parts)
 %          differences of the analytical gradient.
 % 'held'   Parameters with BActive = 0 moved when fminunc builds the Hessian from
 %          differences of the gradient (trust-region algorithm, OptimOpt.Hessian 'off').
+% 'second' LC with two classes has as many parameters as GMXL_d: a second run of GMXL_d after it must not start
+%          from its estimates. Starting values in Results.GMXL_d.b0 come first, without a line about B_backup.
 % Part 'scale' also checks that the respondents do not share the draws of the scale
 % term (Draws = 5 with the layout 'respondent' removed the scale heterogeneity).
-if nargin < 1, parts = {'scale','halton','constant','onetask','xs','start','lognormal','gamma','weibull','lengths','count','uneven','respondent','inputs','hessian','held'}; end
+if nargin < 1, parts = {'scale','halton','constant','onetask','xs','start','lognormal','gamma','weibull','lengths','count','uneven','respondent','inputs','hessian','held','second'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -307,6 +309,19 @@ function part_held()
 P = O; P.Algorithm = 'trust-region'; P.Hessian = 'off'; r = estimate(b,I,R,E,P,40);
 assert(isequal(r.bhat(k),b(k)) && isequal(a.bhat(k),b(k)) && abs(r.LL-a.LL) < 1e-3 && all(isnan(r.std(k))),'GMXL with trust-region and the built-in Hessian: the parameters held at %s are %s (LL %.5f, quasi-newton %.5f).',mat2str(b(k)',4),mat2str(r.bhat(k)',4),r.LL,a.LL);
 fprintf('GMXL_HELD_PASS trust-region with the built-in Hessian: held at %s, LL %.5f as with quasi-newton\n',mat2str(b(k)',4),r.LL);
+end
+
+%% Second runs
+function part_second()
+global B_backup %#ok<GVMIS>
+kept = B_backup; putBack = onCleanup(@() setBackup(kept)); %#ok<NASGU>
+[I,R,E,O,b] = choices(struct); E.NClass = 2; O.OutputFcn = @outputf; O.MaxIter = 2; B_backup = [];
+R.GMXL_d.b0 = [b;0]; [~,R.GMXL_d] = evalc('GMXL(I,R,E,O)'); R.LC.b0 = .1*(1:7)'; [~,R.LC] = evalc('LC(I,R,E,O)'); left = B_backup; %#ok<STRNU>
+[text,r] = evalc('GMXL(I,R,E,O)'); same = isequal(r.b0_old(1:7),R.LC.bhat(:));
+assert(numel(left) == 7 && ~same && ~contains(text,'continues'),'GMXL_d after LC with as many parameters: started from the estimates of LC %d.',same);
+R.GMXL_d = r; R.GMXL_d.b0 = [b;0]; [text,r] = evalc('GMXL(I,R,E,O)');
+assert(isequal(r.b0_old(1:7),b) && contains(text,'Using provided GMXL_d starting values') && ~contains(text,'Backup'),'GMXL_d with starting values in Results.GMXL_d.b0: "%s".',strjoin(regexp(text,'[^\n]*Backup[^\n]*','match'),' | '));
+fprintf('GMXL_SECOND_PASS a second run after LC has starting values of its own; b0 comes first\n');
 end
 
 %% The scale with Halton draws
