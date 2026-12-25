@@ -635,8 +635,8 @@ elseif length(EstimOpt.StrNorm) ~= EstimOpt.NVarStr && length(EstimOpt.StrNorm) 
 elseif length(EstimOpt.StrNorm) == 1
     EstimOpt.StrNorm = EstimOpt.StrNorm(ones(EstimOpt.NVarStr,1),1);
 end
+INPUT.Xstr(:,all(INPUT.Xstr == INPUT.Xstr(1,:),1)) = 0; % the same for all respondents: no effect, as the latent variables are standardised; exactly zero (the computed standard deviation of 0.1, 0.1, ... is not)
 if any(EstimOpt.StrNorm > 0)
-    INPUT.Xstr(:,EstimOpt.StrNorm(:)' == 1 & all(INPUT.Xstr == INPUT.Xstr(1,:),1)) = 0; % the same for all respondents: exactly zero (the computed standard deviation of 0.1, 0.1, ... is not)
     meanx = mean(INPUT.Xstr);
     stdx = std(INPUT.Xstr);
     stdx(stdx == 0) = 1; % a covariate without variation, as in MIMIC
