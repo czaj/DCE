@@ -31,6 +31,7 @@ differ. "Points" are log-likelihood points between the solution that was reporte
 | GMXL | `Dist = -1` with `Draws` 1 or 2, or with `FullCov = 1` unless started from an MXL with the same `Dist` | first version | the "constant" stayed random |
 | GMXL | `Xs` that vary within a respondent, between choice tasks or alternatives; not with `NumGrad = 1` | May 2016 | up to 2.8 points; effect of `Xs` 0.13 to 0.41 instead of 0.29 to 0.47 |
 | GMXL | `Dist = 5` (Weibull) in one model with a constant, which was zero, or with `Dist` 1 or 2, which made it normal | not dated | LL off by 1.8 at the same parameters |
+| GMXL | a lognormal coefficient with an MNL coefficient in the hundreds (a cost in thousands), started from MNL results (no MXL_d in `Results`) | first version | up to 73 points in 6 of 12 samples with a coefficient of 400 to 900; none with one of 10 to 30 |
 | **MNL** | `Xs` with `SCEXP = 0`, or `Xs` that vary between the alternatives of a task; not with `NumGrad = 1` | March 2017 | up to 1.0 and 3.6 points |
 | MNL | `Xs` in WTP-space with `Xm` that vary between alternatives; not with `NumGrad = 1` | 6 July 2026 | up to 0.03 points, 0.2 standard errors |
 | MNL | `NLTVariables` with `Xm`; not with `NumGrad = 1` or with `Xs` | April 2016; `Xm` that vary within a respondent: 6 July 2026 | 71 and 148 points with task-level `Xm` in preference space, else up to 0.26 |
@@ -38,14 +39,18 @@ differ. "Points" are log-likelihood points between the solution that was reporte
 | **MXL** | `Dist = 5` (sinh-arcsinh) | March 2017 | the parameters did not describe the estimated distribution |
 | MXL | `Dist` 4 or 9 to 17; not with `NumGrad = 1` | September 2021 (`FullCov = 1`: not dated) | up to 45 points, with `FullCov = 1` up to 120 |
 | MXL | `NLTVariables` with `Xs`; not with `NumGrad = 1` | February 2016 | up to 1.0 point; 25 to 60 with `FullCov = 1` started from MNL |
-| MXL | `Xs` that vary between the alternatives of a task, with `Dist` 4, 9 to 17 or `NLTVariables`; not with `NumGrad = 1` | March 2017 | 0.36 points, Weibull shape 1.57 instead of 1.74 |
+| MXL | `Xs` that vary between the alternatives of a task, with `Dist` 4, 9 to 17 or `NLTVariables`; not with `NumGrad = 1` | March 2017 | up to 4.2 points |
+| MXL | a lognormal coefficient with an MNL coefficient well above 1 in absolute value (a cost in small units, a WTP in large ones), without starting values of your own; also HMXL and MXL with `FullCov = 1` that started from such a model | 8 March 2016, milder before | the standard deviation of the logarithm started at the size of the coefficient. With a cost coefficient of about 12, 31 to 89 points too low in 10 of 12 samples, in WTP-space 95 to 157 in all 12, with exit flags 2 and 5. To check, estimate again with the attribute divided or multiplied by a constant so that its coefficient is about 1: the log-likelihood has to be the same |
 | MXL | `ConstVarActive = 1` with zeros in `BActive` | first version | these parameters were forced to zero instead of staying at their starting values |
 | MXL | `ApproxHess = 0` with `FullCov = 0`, all coefficients normal, preference space, no covariates, weights or missing data | March 2016 | stopped 15 to 84 points early from bad starting values |
 | MXL | a coefficient close to 1000 in absolute value (`EstimOpt.MaxAbsB`) | 26 June 2026 | stopped at the limit: 985 instead of 1200, 4.1 points |
 | MXL | the refit `Results.IS` of `ImportanceSampling = 'fixed'` after `Draws = 5` | 18 November 2026 | LL -589.6 instead of -626.6, standard deviations 0.90 instead of 0.57 |
 | **LML** | choice tasks of a respondent with different numbers of available alternatives | August 2018 | as in GMXL |
-| LML | no `EstimOpt.Bounds` given and: `FullCov = 1` without MXL or MXL_d results at hand; or MXL results of the other space (preference, WTP); or MXL results with a lognormal coefficient; or `BActive` | November 2017 | wrong default bounds: [1.26 2.36] instead of [-0.78 3.63], 10.6 points. Compare the bounds in the output with mean +/- 2 standard deviations of the MXL_d |
-| **GWMNL** | WTP-space with `BandSearch = 1` | June 2018 | the bandwidth minimised a wrong criterion; estimates for a given bandwidth are right |
+| LML | no `EstimOpt.Bounds` given and: `FullCov = 1` without MXL or MXL_d results at hand; or MXL results of the other space (preference, WTP); or MXL results with a lognormal coefficient; or `BActive`; or, without MXL results of the same data at hand, `INPUT.Xm`, `INPUT.Xs` or `NLTVariables` | November 2017 | wrong default bounds: [1.26 2.36] instead of [-0.78 3.63], 10.6 points. Compare the bounds in the output with mean +/- 2 standard deviations of the MXL_d |
+| **GWMNL** | WTP-space with `BandSearch = 1` | June 2018 | the bandwidth minimised a wrong criterion |
+| GWMNL | WTP-space with the default `StartMatFull = 0`, also with a given bandwidth or with `BStrap`, when the cost coefficient of a local model is close to zero or negative (few respondents within the bandwidth). To check: nearly the same huge WTP in many neighbouring places, or `Results.LL3` below that of the model in preference space | June 2018 | every place after such a one started from its estimates and stopped there: WTP of 1e4 to 1e6 with exit flag 1 or 2, up to 57 points of the weighted log-likelihood of a local model |
+| GWMNL | `BandSearch = 1` with an attribute without effect on the likelihood (0 for everybody) | June 2018 | the bandwidth was arbitrary: 1.27 instead of 0.20 |
+| GWMNL | `INPUT.Crds2` without one row for each respondent | June 2018 | the additional weights were left out |
 | **LC** | `Xs` with `BActiveClass` | August 2016 | another function was maximised: 9 to 49 points |
 | LC | `Xs` that vary between the alternatives of a task, complete data; not with `NumGrad = 1` | August 2016 | 2.0 and 4.6 points |
 | LC | `BActive` together with `BActiveClass` | first version | the held parameter was estimated (0.50 became 0.92) |
@@ -66,8 +71,12 @@ differ. "Points" are log-likelihood points between the solution that was reporte
 | HMNL, HMXL, MIMIC | an indicator of type MNL with codes other than 1, 2, ..., C, when the first choice task of some respondents is unanswered | 26 June 2026 | mostly a stop; otherwise wrong categories |
 | HMXL | `Dist = -1` with `FullCov` 1 or 2, started from a model in which that coefficient was random | not dated | it stayed random |
 | HMNL, HMXL | `Dist` 3 to 7, or any code other than -1, 0, 1, 2 | not dated | these are results of `Dist = 0` |
+| MIMIC, HMNL | `Draws = 5` without starting values of your own (HMNL: started from MNL results) | 27 October 2026 | the model without latent variables: loadings of 0.0000, no standard errors |
+| MIMIC, HMNL, HMXL, HLC | `EstimOpt.MeaExpMatrix` given as a matrix (covariates x indicators), as the manual says | not dated | the covariates entered other measurement equations than asked for. It is a vector with one 0 or 1 for each indicator |
+| MIMIC, HMNL, HMXL, HLC | negative binomial and zero-inflated negative binomial indicators (`MeaSpecMatrix` 4, 6) with `RealMin = 1` (HLC: any `RealMin`), when theta plus the largest count is above 171.6; to check: exp of the row `Theta`, or a log-likelihood of about -708 per respondent | results from before 22 October 2026; later only with `Dist = 2` or `HybridBlockSize = 0` | the likelihood was wrong there |
 | HMNL, HMXL, MIMIC, HLC | numeric codes (such as -99) for missing answers in `Xmea`, marked in `EstimOpt.MissingIndMea`, when the data had respondents without any answered choice task | not dated | the codes entered as answers: LL -951.76 instead of -236.05 |
-| **MDCEV, MMDCEV** | `EstimOpt.Profile = 2` or `EstimOpt.Draws` set before `DataCleanDCE_MDCEV` or `DataCleanVCE` | not dated | replaced by the default without a message: alpha instead of gamma profile |
+| **MDCEV, MMDCEV** | MDCEV without starting values of your own on quantities in the tens and more (minutes, grams, money), and MMDCEV started from it. **How to see it: a very large scale, very large negative alphas, no or few standard errors** | November 2021 | the optimizer stopped far from the maximum with exit flag 1, or with an error. Simulated data: wrong in all samples with quantities of about 30 and more in the alpha profile (up to 200 points at 100, 1100 at 1000) and of 1000 in the gamma and mixed profiles; right in all samples with smaller quantities. Estimate again from the output of the DataClean function, without old results in `Results.MDCEV`, `MMDCEV_d` or `MMDCEV`: their `b0_old` would be the starting values again |
+| MDCEV, MMDCEV | `EstimOpt.Profile = 2` or `EstimOpt.Draws` set before `DataCleanDCE_MDCEV` or `DataCleanVCE` | not dated | replaced by the default without a message: alpha instead of gamma profile |
 | MDCEV, MMDCEV | a parameter held by `BActive` with `OptimOpt.GradObj = 'off'`, or with trust-region without a user-supplied Hessian | not dated | it moved (scale 1 became 0.80, 9 points) and was still shown as held |
 | MMDCEV | `FullCov = 1` with a fixed coefficient (`Dist = -1`) and non-zero loadings of it in the given `b0` | not dated | the coefficient was random: 0.7 points |
 | **All others** | a parameter held by `BActive` with `OptimOpt.Algorithm = 'trust-region'` and the Hessian of the optimizer, **if its value in `Results.bhat` is not the one you gave** | first versions (GMXL, LML, HMNL, HMXL, MIMIC: not dated) | it moved (in MXL from 0.7 to values between -0.77 and 0.77, in MNL up to 104 points) and was still shown as held. The default, quasi-newton, was right |
@@ -77,13 +86,15 @@ differ. "Points" are log-likelihood points between the solution that was reporte
 
 ### B. Standard errors and reported numbers to recompute
 
-Here the estimates are right. To recompute, call the model again with `Results.<NAME>.b0` set to the saved `bhat`;
-the other columns are those of table A.
+Here the estimates are right. To recompute, call the model again with `Results.<NAME>.b0` set to the saved `bhat` and
+`EstimOpt.HessEstFix = 5`, or 3 without an analytical gradient (`NumGrad = 1`, HLC). The other columns are those of table A.
 
 | Model | Affected numbers | Since | Effect |
 |---|---|---|---|
 | **All** | standard errors with the default `HessEstFix = 0` and a numerical gradient: `NumGrad = 1`, or set by the model itself (LC with `BActive` and missing data; HLC with `BActive`; HMNL, HMXL, LCMXL with `Dist = 2`; LCMXL also with unavailable alternatives, `WTP_space` of 2 or more or `Dist` that differs between classes; MXL with a held parameter and `Dist` 2, 3, 5 to 7 or `ExpB`) | first versions | mostly none, otherwise wrong: 0.7 to 1.6 times the right ones in MNL and MXL, 1.5 to 24 in LC, a factor of ten in GWMNL, noise in HLC. Tables made before 18 November 2026 can show such numbers without a warning |
 | **All** | standard errors with the default `HessEstFix = 0` and `ConstVarActive = 1` | first versions | MNL, MXL within 3% in 18 of 20 samples, otherwise up to 1.46 times; HMNL, HMXL, MIMIC 2 to 11 times too large when the estimation started at or next to the maximum |
+| **All** (not HLC) | standard errors with the default `HessEstFix = 0` in estimations that ended with **exit flag 5** (`Results.exitf`); not with `NumGrad = 1` | not dated (seen with MATLAB R2026b) | after a failed line search `fminunc` can return the Hessian of another point. Mostly right: in simulated MNL 5 of 42 estimations with exit flag 5 had no standard errors or wrong ones, in small samples up to 49% too large; none of 1558 with exit flags 1 and 2 |
+| **All** | standard errors of parameters that are not identified: a constant for every alternative, dummies for all levels or categories, the same variable in two units, MDCEV with equal prices | 18 November 2026 | in the hundreds or thousands, usually without a warning. Those of the other parameters, and of differences between such constants, are right. Leave out one category |
 | LC, LCMXL, HLC | standard errors with `HessEstFix = 2` (in MXL, HMNL, HMXL and MIMIC only with `RealMin = 1`, below 2%) | not dated | off by up to 76% (LC), 9% (LCMXL), 41% (HLC) |
 | HMNL, HMXL, MIMIC, HLC | standard errors with `HessEstFix = 3` and `RealMin` 1 or 2, and an OLS indicator with a mean of three or more residual standard deviations | not dated | too small by up to 5%, 4%, 13% and 41% |
 | **All** | "LL at constant(s) only" and McFadden's pseudo-R2, when an unavailable alternative is not the last one of its choice task, or when `EstimOpt.ExpB` was set before `DataCleanDCE` | not dated | LL0 -206.13 instead of -202.17 |
@@ -102,8 +113,11 @@ the other columns are those of table A.
 | MXL | the transformation parameters shown with `NLTVariables`, `FullCov = 1` and `Xm` | first version | other elements of `bhat` and `std` |
 | MXL, HMNL | `HessEstFix = 5` with `Dist = 2` | not dated | from a wrong gradient |
 | **LML** | the table of parameters with `FullCov = 1`, different kinds of `Dist` or `StepFun`; standard errors of held parameters | not dated | rows shifted, correlation terms missing; 0 with three stars. `bhat` is right |
+| LML | the sheets `Word 2dp` and `Word 4dp` of the results file | 8 July 2026 | with the default `NOrder` one cell for each attribute that is not an estimate. Compare with the sheet `Results` |
 | LC, LML | Ben-Akiva-Lerman's pseudo-R2 with unanswered choice tasks | LC first version, LML not dated | 0.505 instead of 0.426 |
-| **GWMNL** | WTP-space: standard errors with `HessEstFix = 1`, AIC, effective number of parameters | June 2018 | standard errors off by up to a factor of two |
+| **GWMNL** | standard errors of places with few respondents within the bandwidth, with the default `Clustered = 1` | June 2018 | practically zero (1e-8 to 1e-6) for a respondent alone in the local model, 0.5 and 0.7 times the right ones with 2 and 3 effective respondents. Their number: `sum(Results.Weights).^2./sum(Results.Weights.^2)` |
+| GWMNL | WTP-space: standard errors with `HessEstFix = 1`, AIC, effective number of parameters | June 2018 | standard errors off by up to a factor of two |
+| GWMNL | standard errors and AIC with trust-region, `OptimOpt.Hessian = 'user-supplied'` and `HessEstFix = 0` | June 2018 | standard errors 1.3 to 2 times too large, up to 3.7; AIC 2.033 instead of 1.997 |
 | GWMNL | bootstrap standard errors with `INPUT.Crds2` | June 2018 | local models of other respondents of the same place |
 | **LC** | `Results.bhat` with `BActiveClass` | first version | only the first class (the table is right) |
 | **LCMXL** | `Results.PClass` | May 2017 | zeros in place of standard errors and p-values |
@@ -115,7 +129,10 @@ the other columns are those of table A.
 | HMXL | `Results.Scores` when the number of available alternatives differs between tasks | December 2018 | off by up to 51%, or a stop |
 | HMXL | `FullCov = 2`: `Results.chol`, `DetailsVcov`, `DetailsVcor`, Ben-Akiva-Lerman's pseudo-R2 | not dated | mixed elements; 0.406 instead of 0.424 |
 | HMNL, HMXL, MIMIC, HLC | the count part of a zero-inflated indicator, with 21 or more indicators | not dated | replaced by the results of another indicator |
-| **MMDCEV** | **predictions of `MMDCEV_demand`** with taste draws of types 3 to 6 (6 is the default) | October 2022 | 13% per choice task (root mean square), up to 47%; totals by up to 2%, whatever `NSim` |
+| HMNL, HMXL, MIMIC, HLC | the field `Results.DetailsOP` (cutoffs of ordered indicators; the table is right) | not dated | untransformed parameters, in HLC empty. Scripts that transformed the field themselves have to stop doing so |
+| **MDCEV, MMDCEV** | **standard errors, p-values and stars with the default `HessEstFix = 0`** (the table says `off, retained from optimization` in the row Hessian and `numerical` in the row Gradient) | MDCEV 8 January 2022 to 22 October 2026, MMDCEV 22 March 2022 to 8 February 2026 | rounding noise: both models switched to a numerical gradient by themselves. In simulated data 11 to 24 of 54 (MDCEV) and 10 to 24 of 39 (MMDCEV) were missing, the others 0.1 to 4 times the right ones. Those with `HessEstFix` 1, 2 or 3 are right, except that MMDCEV gave none with 3 from 9 February to 22 October 2026 |
+| MDCEV | standard errors with `EstimOpt.ClusterSE = 1` and `HessEstFix = 1` | 27 August 2026 | too small where the tasks of a respondent are correlated: 0.027 instead of 0.078 |
+| MMDCEV | **predictions of `MMDCEV_demand`** with taste draws of types 3 to 6 (6 is the default) | October 2022 | 13% per choice task (root mean square), up to 47%; totals by up to 2%, whatever `NSim` |
 | MMDCEV | `FullCov = 1` with a fixed coefficient (`Dist = -1`): `DetailsV`, `DetailsVcov`, `DetailsVcor`, predictions | not dated | a standard deviation for the fixed coefficient |
 | `DataCleanDCE2` | number of choices of each alternative, "always choosing alternative" and the histogram, when alternatives are unavailable in some choice tasks | not dated | [169 79 52] instead of [137 61 102] |
 | Files | `MNL_results_<project>.xlsx` after HMNL or HLC, and `LC_results_<project>.xlsx` after HLC, started from MIMIC results; `MXL (no correlations)_results_<project>.xlsx` after LML without `Bounds` | first version (HLC), others not dated | they may hold the auxiliary models that were estimated for starting values |
@@ -132,18 +149,26 @@ model ended with an error, in most cases after the estimation, and returned noth
     message, when the optimizer keeps no usable observed Hessian: with a numerical gradient, with
     `ConstVarActive = 1`, with L-BFGS (the models stopped), when your `OptimOpt.OutputFcn` ends the optimization, for
     example at a time limit (they stopped), and when a free parameter is exactly 0 at the solution (no parameter had a
-    standard error). Estimates are the same.
+    standard error). The same when the last line search of `fminunc` failed and it returned the Hessian of another point
+    (table B): the gradient it returns is compared with that at the solution (`MXL/hessian_at_solution.m`; GWMNL then
+    calculates the Hessian of that location again). Estimates are the same.
   - A parameter without effect on the likelihood, such as that of an attribute that is 0 for everybody, has no
     standard error and the others keep theirs, whatever `HessEstFix`. Before, it could take the standard errors of all
-    parameters with it. It counts in k, AIC and BIC.
+    parameters with it. It counts in k, AIC and BIC, and in the row "Parameters without SE".
+  - A model whose scores show that it is not identified (a constant for every alternative, dummies for all categories)
+    has no standard errors, and the warning names the parameters (`Results.diagnostics.Identified` is `false`). Before,
+    such parameters could have standard errors in the hundreds or thousands. Not with a numerical gradient and not in HLC,
+    which have no scores: there only a singular Hessian tells.
   - A parameter with `BActive = 0` stays at its starting value with every algorithm of the optimizer.
   - The models put MATLAB's global random stream back after their draws, also a stream object of your own with substreams.
     A script that relied on the reset to `Seed1` has to seed the stream itself.
-  - Starting values that contain `NaN` are an error with every `RealMin`. With `RealMin` above 0 some models returned
+  - Starting values that contain `NaN` or `Inf` are an error with every `RealMin`. With `RealMin` above 0 some models returned
     them as a converged solution.
 - The call with three arguments, `MODEL(INPUT,EstimOpt,OptimOpt)`, works as the headers say; the models finish when
-  `Results_old` has no `MNL0` (the statistics that need it are `NaN`); a matrix that GWMNL left in the global
-  `B_backup` is not taken for starting values.
+  `Results_old` has no `MNL0` (the statistics that need it are `NaN`). The global `B_backup` is used for starting values only
+  when it is a vector with as many elements as the model has parameters: a matrix, as GWMNL leaves it, was taken by some
+  models and stopped others.
+- MIMIC, HMNL, HMXL, HLC, MDCEV and MMDCEV run where the Parallel Computing Toolbox is licensed but not installed.
 - Variables that describe the respondent (`Xc`, `Xt`, `Xstr`, `Xmea`, `Xmea_exp`, `W`) are read from the first choice
   task that has an answer, so the rows of unanswered tasks may hold anything.
 - Tools of December 2026:
@@ -155,7 +180,9 @@ model ended with an error, in most cases after the estimation, and returned noth
     removed, `INPUT.Crds` and `Crds2` (GWMNL) and `EstimOpt.MissingIndMea` lose the same respondent; before, wrong rows of
     `Crds` were deleted or the function stopped.
   - Numerical derivatives (`HessEstFix` 2 and 3) of likelihoods that are flat far from the estimate, table B.
-  - Names of variables (`NamesA`, ...) may be a string array; before, the models stopped when they wrote the table.
+  - Names of variables (`NamesA`, `NamesLV`, ...) may be a string array; before, the models stopped when they wrote the table.
+  - Standard errors are reported also when the coefficients differ in size by a factor of 1e8 and more; they were refused with
+    "free curvature is not numerically positive definite".
   - The pseudo-R2 of HLC with unavailable alternatives is not `NaN`; HMXL with `Xm` that vary between choice tasks no
     longer stops after the estimation.
   - `checkDCESeparation` finds parameters that are not identified because of the differences between the alternatives,
@@ -385,6 +412,10 @@ model ended with an error, in most cases after the estimation, and returned noth
   zeros in some of the attributes.
 - Starting values: with `FullCov = 1` and a `Dist` of 3 or more the standard deviations of `MXL_d` are used as they are,
   not squared (since February 2017), so such a model may stop at another local maximum.
+- Starting values of a lognormal coefficient from MNL: the standard deviation of its logarithm starts at 1, whatever the units of the
+  attribute, and large effects of `Xm` on it relative to the coefficient (table A). With an MNL coefficient of 1 or less, and with
+  other distributions, nothing changes. In WTP-space with `Xm` and a cost coefficient of 10 or more compare several starting points:
+  11 of 48 simulated fits still ended more than 5 points too low (30 before).
 - `HessEstFix = 3` with `Dist` 16 and 17: only the second parameter, which is not used, has no standard error; before, none had.
 - With `RobustStd = 1` the scores are always in `Results.jacobian` (`jacobian2` is gone).
 
@@ -551,6 +582,8 @@ model ended with an error, in most cases after the estimation, and returned noth
   (GMXL_d, 1024 draws) `tau` is 0.83 instead of 2.81, the log-likelihood -6887.1 instead of -6896.9, and WTP at the median
   cost 0.71 instead of 0.56 for the first attribute. Results with `Draws` 1 and 2 are identical.
 - `Draws = 5` uses the Sobol layout `'global'`, because respondents have to differ in their draws.
+- Starting values of a lognormal coefficient from MNL as in MXL: the standard deviation of its logarithm starts at 1, large effects of `Xm`
+  are divided by the coefficient. With `Xm` and a cost in thousands GMXL stopped at its starting values.
 - Works now, stopped before: one choice task per respondent with the analytical gradient; starting values from MNL with `Xm`
   and from GMXL_d for `FullCov = 1`; a log-normal coefficient with a negative MNL estimate; Weibull coefficients with
   `Draws` 1 and 2; `ConstVarActive = 1`.
@@ -575,18 +608,28 @@ model ended with an error, in most cases after the estimation, and returned noth
   in the group "Correlation with <attribute>", in the row of the other one, and none is left out. The table of the usual case is identical.
 - Default bounds are mean +/- 2 standard deviations of an MXL_d in the same space, without the constraints of LML. The auxiliary
   MXL_d writes no results file.
+- The auxiliary MXL_d is estimated without `INPUT.Xm`, `Xs`, `NLTVariables`, `ExpB` and `Spike`, which LML does not use (it says so for `Xm` and `Xs`).
 - Works now, stopped before: draws that leave some grid points empty (few draws for the grid, `Draws = 5`), `Draws = 2`,
   `NOrder = 1`, bounds from MXL results with a log-normal coefficient, `BActive` with `FullCov = 1`, a distribution that collapses
   on one grid point, `ConstVarActive = 1`, and systems other than Windows (not run there).
 - LML says that `RobustStd = 1` is not available and that a `Dist` code outside 0 to 8 leaves the coefficient uniform.
 - `LML_search`: the second and later trials start from random values also for step functions and splines of order 3 and more
   (they repeated the first one).
+  (they repeated the first one). With `FullCov = 1` the first trial starts from the model without correlations; a specification whose
+  previous order was left out or failed had no result.
 
 #### GWMNL
 
 - Works now, stopped before: one attribute; WTP-space with one non-monetary attribute; alternatives that are missing in
   some choice tasks, with the analytical gradient. Missing choice tasks are not supported and are an error.
 - The output says that `INPUT.W` is not used.
+- In WTP-space every local model, also in the bandwidth search and in every bootstrap replication, starts from its own maximum in
+  preference space, where the log-likelihood is globally concave, and not from the previous place (table A). Exit flags of 2 and 5 are
+  common there, because the model starts at its maximum. Preference space and `StartMatFull = 1` work as before.
+- `Clustered = 1`: no standard errors (`NaN` in `Results.std` and `Results.ihess`) for local models with fewer effective respondents than
+  parameters + 1, and a warning with their number. Use a larger bandwidth. Estimates and AIC do not change.
+- Trust-region: `HessEstFix = 0` is changed to 1 when the Hessian is user-supplied; works now with `Clustered = 0` and the built-in
+  Hessian, stopped before.
 
 #### LC
 
@@ -612,6 +655,7 @@ model ended with an error, in most cases after the estimation, and returned noth
   Hessian (also LC and HLC), `EstimOpt.Dist` as the matrix that LCMXL returns.
 - `EstimOpt.NSdSim` is used. Starting values from MNL with `Xs`, from MNL in WTP-space and from LCMXL_d were corrected, so the maximum may
   be another one; `Results.b0_old` has them.
+- LCMXL, HLC, MIMIC and HMNL: the row "Estimation method" of the table says "simulated maximum likelihood", as in the other simulated models.
 
 *Entries from October to 24 December 2026:*
 
@@ -652,6 +696,8 @@ model ended with an error, in most cases after the estimation, and returned noth
   With 21 or more indicators the count part of zero-inflated indicator 1 is `Results.Xmea2_1` (also in HLC).
 - The rows `Sigma` and `Theta` of the tables hold logarithms, as before; `Hybrid/README.md` says how to read the tables. The unused
   files `MIMICx.m` are removed.
+- `Draws = 5` in MIMIC and HMNL uses the Sobol layout `'global'`, with a message, when the starting values have no latent variable (table A).
+- `MeaExpMatrix` that is not a vector with one element for each indicator is an error, also in HLC.
 
 *Entries from October to 24 December 2026:*
 
@@ -684,8 +730,15 @@ model ended with an error, in most cases after the estimation, and returned noth
   estimates are right. The saved results of an estimation can be used for new predictions.
 - `ConstVarActive = 1` ends with the error that it is not supported, also with `Display = 1`; use `BActive`. An empty `BActive` means no
   constraint.
-- Starting values: MDCEV with covariates of the profile (`Xu`) starts every profile parameter at 0.5 and its covariates at 0; MMDCEV_d starts
-  a lognormal coefficient at the logarithm of the MDCEV estimate. Converged runs gave the same maximum.
+- Starting values: the coefficients of MDCEV start at 0 (before, from a regression of the quantities, which depends on their units: table A), every
+  profile parameter at 0.5 and its covariates (`Xu`) at 0. This also corrects the constants-only model of the DataClean functions. MMDCEV_d starts a
+  lognormal coefficient at the logarithm of the MDCEV estimate.
+- Trial points without a finite likelihood are rejected and counted in `Results.RejectedEvaluations`, as in the other models; before, the models
+  stopped with "returned NaN". A warning says when the optimizer stopped before the maximum, as in MNL: it happens with attributes in the ten
+  thousands, which have to be rescaled.
+- `ClusterSE = 1` is an error: the clustered standard errors were wrong (table B).
+- The table of MMDCEV says "simulated maximum likelihood" and has the row "Simulation with"; the rows below it move down by one.
+- A held parameter works with trust-region and `GradObj = 'off'`: the gradient is switched on.
 - Works now, stopped before: `OptimOpt.HessianFcn = 'objective'`, `SpecProfile` of zeros, an expenditure equal to the budget.
 - Warnings when `SpecProfile` is not 2 x NAlt, for `RobustStd = 1` (not available) and for `Xu` or `Xm` that vary where the models take one
   value. A profile with alphas and gammas is headed so. `Demo_mdcev.m` prints 100 lines instead of 8000 and writes into `output`.
@@ -705,9 +758,9 @@ Programs can test the identifiers. What stops now used to give a wrong or meanin
 | `DCE:Data:...` (errors and warnings of the DataClean functions, [Tools](https://github.com/czaj/Tools#format-of-the-data)) | the data cannot have the expected format: number of rows, coding of `INPUT.Y`, more than one chosen alternative in a task, tables instead of numbers, weights; or the order of the rows contradicts the optional `INPUT.ID`, `CT`, `ALT` |
 | `DCE:UnknownOption` (warning) | a field of `EstimOpt` or `INPUT` that nothing reads resembles a known name; the warning suggests it |
 | `DCE:InvalidOptionValue` (warning) | a value that is not allowed was replaced by the default |
-| `<MODEL>:NonFiniteStart` | the likelihood or its gradient is not finite at the starting values, or they contain `NaN` |
+| `<MODEL>:NonFiniteStart` | the likelihood or its gradient is not finite at the starting values, or they contain `NaN` or `Inf` |
 | `<MODEL>:NonFiniteSolution` | the optimizer returned such a point |
-| `MNL:NotAtMaximum` (warning) | the optimizer stopped although a Newton step would still change an estimate by more than 0.1 standard errors |
+| `MNL:NotAtMaximum`, `MDCEV:NotAtMaximum`, `MMDCEV:NotAtMaximum` (warnings) | the optimizer stopped although a Newton step would still change an estimate by more than 0.1 standard errors |
 | `GMXL:StartingValues`, `LC:StartingValues`, `LCMXL:StartingValues`, `HLC:StartingValues` | starting values from earlier results of a different specification |
 | `<MODEL>:BActive` (MDCEV, MMDCEV) | wrong length of `EstimOpt.BActive` |
 | `MXL:Dist`, `LCMXL:Dist`, `HMNL:UnsupportedDist`, `HMXL:UnsupportedDist` | `Dist` codes that the model does not have; before, they were estimated as normal or as another distribution |
@@ -715,7 +768,8 @@ Programs can test the identifiers. What stops now used to give a wrong or meanin
 | `MNL:HessEstFix` and the same in MXL, LC, LCMXL, HLC; `MNL:ConstVarActive`, `MXL:ConstVarActive`; `MXL:Triang`; `GMXL:Gamma0`; `<MODEL>:NClass`; `HLC:MeaSpecMatrix` | a value that is not allowed |
 | `HMXL:ScoresXm` | `Scores = 1` with `Xm` that vary between choice tasks |
 | `GWMNL:MissingData`, `GWMNL:BandType` | unanswered choice tasks; `BandType` 2 or 3 with `INPUT.Crds2` |
-| `MDCEV:ConstraintsUnsupported`, `MDCEV:Income`, `MDCEV:Arguments` and the same in MMDCEV; `MMDCEV:StartingValues`, `MMDCEV:NSim` | see section C |
+| `GWMNL:Crds`, `GWMNL:Crds2` | `INPUT.Crds` is not NP x 2, `INPUT.Crds2` has not one row for each respondent |
+| `MDCEV:ConstraintsUnsupported`, `MDCEV:Income`, `MDCEV:Arguments` and the same in MMDCEV; `MDCEV:ClusterSE`; `MMDCEV:StartingValues`, `MMDCEV:NSim` | see section C |
 | `MNL:Xm` (warning) | `INPUT.Xm` with a wrong number of rows is left out |
 
 Printed as `WARNING:` lines: the change of `HessEstFix`; `Xm`, `Xs` or `BActiveClass` in latent class models that do not use them; indicators
@@ -737,7 +791,9 @@ output for the old words need a change.
   `test_lc_options`, `test_lc_reporting`, `test_lc_bhhh_scores`, `test_lcmxl_options`, `test_hlc_options`, `test_hlc_reporting`,
   `test_hybrid_constraints`, `test_hybrid_data_handling`, `test_hybrid_options_checked`, `test_hybrid_optimizer_hessian`,
   `test_hybrid_random_stream`, `test_hybrid_starting_values`, `test_hmnl_auxiliary_mnl`, `test_hmxl_scores`,
-  `test_mimic_nonfinite_points`, `test_mdcev_options`, `test_mdcev_reference`, `test_mdcev_random_stream`.
+  `test_mimic_nonfinite_points`, `test_mdcev_options`, `test_mdcev_reference`, `test_mdcev_random_stream`, `test_identification`,
+  `test_all_models_common` (the rules common to all models, checked in each of the 13). `test_standard_errors` compares the default and
+  the robust standard errors of LC, LCMXL, GMXL, LML and HLC with independent ones.
 
 *Entries from October to 24 December 2026:*
 
