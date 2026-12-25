@@ -6,7 +6,9 @@ Models for Discrete Choice Experiments
 
 This is a package of Matlab scripts and functions that allow for the estimation of models for Discrete Choice Experiments (i.e., conditional multinomial logit models) by maximum likelihood and simulated maximum likelihood.
 
-Contents: [Models](#models) | [Requirements](#requirements) | [Installation](#installation) | [A minimal example](#a-minimal-example) | [Data and options](#data-and-options) | [What an estimation produces](#what-an-estimation-produces) | [Running in batch mode and with AI agents](#running-in-batch-mode-and-with-ai-agents) | [Tests](#tests) | [More documentation](#more-documentation) | [Recent changes worth knowing](#recent-changes-worth-knowing) | [Licence and acknowledgements](#licence-and-acknowledgements) | [How to cite](#how-to-cite)
+Contents: [Models](#models) | [Requirements](#requirements) | [Installation](#installation) | [A minimal example](#a-minimal-example) | [Data and options](#data-and-options) | [Rules common to all models](#rules-common-to-all-models) | [What an estimation produces](#what-an-estimation-produces) | [Checks before reporting a model](#checks-before-reporting-a-model) | [Running in batch mode and with AI agents](#running-in-batch-mode-and-with-ai-agents) | [Tests](#tests) | [More documentation](#more-documentation) | [Recent changes worth knowing](#recent-changes-worth-knowing) | [Licence and acknowledgements](#licence-and-acknowledgements) | [How to cite](#how-to-cite)
+
+**Results from earlier versions.** Several models were corrected in December 2026. Every GMXL estimated with the default (quasi-random) draws since March 2017 should be estimated again, and so should some specifications of the other models. The two tables at the top of [CHANGELOG.md](CHANGELOG.md) say which results are affected.
 
 ## Models
 
@@ -105,60 +107,103 @@ LL at convergence:              -9718.5907
 
 and the mixed logit ends with LL at convergence -6927.0729. Significance stars: `***` p < 0.01, `**` p < 0.05, `*` p < 0.10.
 
-`DCE_demo/DCE_DEMO.m` estimates all the main models on the same data (MNL, MXL, GMXL, LC, LCMXL, MIMIC, HMNL, HLC, HMXL) and `DCE_demo/DCE_DEMO_bactive_example.m` shows covariates of the means and parameters fixed with `BActive`. With the default 1024 draws the first of them runs for a long time (the two mixed logits alone took 2.5 and 3.5 minutes on three threads); set `EstimOpt.NRep` after `DataCleanDCE` to try it with fewer draws. `MDCEV/Demo_mdcev.m` simulates data and estimates an MDCEV model. For the codes that accompany our papers see <http://czaj.org/research/supplementary-materials>.
+`DCE_demo/DCE_DEMO.m` estimates all the main models on the same data (MNL, MXL, GMXL, LC, LCMXL, MIMIC, HMNL, HLC, HMXL); the workbooks it writes are in [DCE_demo/example_output](DCE_demo/example_output). `DCE_demo/DCE_DEMO_bactive_example.m` shows covariates of the means and parameters fixed with `BActive`. With the default 1024 draws the 13 estimations of the first script take three quarters of an hour or more on three threads, although they start from given solutions: seconds for MNL and LC, two to five minutes for most of the others, more than a quarter of an hour for LCMXL with correlated coefficients. To try a script quickly, set `EstimOpt.NRep = 100` after `DataCleanDCE`; so few draws are enough to see that it runs, not for results. `MDCEV/Demo_mdcev.m` simulates data and estimates an MDCEV model. For the codes that accompany our papers see <http://czaj.org/research/supplementary-materials>.
 
 ## Data and options
 
-`INPUT` holds the data, one row for each alternative of each choice task of each respondent (alternatives within choice tasks within respondents), so every matrix has `NP*NCT*NAlt` rows:
+`INPUT` holds the data in the long format: **one row for each alternative of each choice task of each respondent, sorted by respondent, then by choice task, then by alternative.** Every respondent has `NCT` choice tasks and every choice task `NAlt` alternatives, so every field has `NP*NCT*NAlt` rows. The models take the respondent and the choice task of a row from its position and from nothing else. Two respondents with two choice tasks of three alternatives and one attribute, where the second respondent did not answer the second task:
+
+```
+respondent  task  alternative    Y    Xa
+    1         1        1         0    10
+    1         1        2         1     5
+    1         1        3         0     0
+    1         2        1         1     5
+    1         2        2         0    10
+    1         2        3         0     0
+    2         1        1         0    10
+    2         1        2         0     5
+    2         1        3         1     0
+    2         2        1       NaN     5
+    2         2        2       NaN    10
+    2         2        3       NaN     0
+```
 
 | Field | Content |
 |---|---|
 | `Y` | choice indicator: 1 for the chosen alternative, 0 otherwise |
-| `Xa` | attributes of the alternatives |
+| `Xa` | attributes of the alternatives, one column for each coefficient; nothing is added, so a constant of an alternative is a column |
 | `Xm` | covariates of the means of the coefficients |
 | `Xs` | covariates of scale |
-| `Xt` | covariates of the scale variance (GMXL) |
+| `Xt` | covariates of the scale variance (GMXL), one value per respondent |
 | `Xc` | covariates of class membership (latent class models) |
 | `Xmea`, `Xmea_exp`, `Xstr` | hybrid models: indicators (measurement equations), their additional covariates, covariates of the latent variables (structural equations) |
 | `MissingInd` | 1 for rows to skip (choice tasks without an answer, alternatives that were not available) |
 | `W` | weights; one weight per respondent is used and the weights are scaled to mean 1 unless `EstimOpt.NoScalingW = 1` |
+| `ID`, `CT`, `ALT` | optional identifiers of the respondent, the choice task and the alternative of each row; they serve only to check the order of the rows |
 
-All respondents must have the same number of rows; missing choice tasks and alternatives are marked with `MissingInd` (or with `NaN` in `Y`).
+Missing choice tasks and alternatives keep their rows and are marked with `MissingInd` (or with `NaN` in `Y`). Variables that describe the respondent (`Xt`, `Xc`, `Xmea`, `Xmea_exp`, `Xstr`, `W`) are repeated in all rows of the respondent and read from the first choice task that has an answer.
 
-Options are fields of `EstimOpt`. **A field with a misspelt name is ignored without a message** (MATLAB is case sensitive: `EstimOpt`, not `Estimopt`), so copy the names from the header of the model. The main ones:
+`DataCleanDCE` stops with an error (`DCE:Data:...`) when the data cannot have this format, for example when `Y` holds the number of the chosen alternative or a choice task has two chosen alternatives. **It cannot see that the rows are sorted by choice task first unless you give `INPUT.ID`**: MNL is then right, all models with respondent-level terms are wrong. `help DataCleanDCE` has the full description, and [Tools](https://github.com/czaj/Tools#format-of-the-data) lists the checks. MDCEV and MMDCEV have quantities in `Y`: see [VCE/README.md](VCE/README.md).
+
+Options are fields of `EstimOpt`; `help MXL` (or another model) lists those of a model. A field that no function knows is ignored. `DataCleanDCE` warns about a name that resembles a known one (`EstimOpt.HesEstFix is not an option of the package - did you mean HessEstFix?`) and about values that are not allowed, but only for fields that are set before it is called, and not with `Display = 0`. It cannot see an option in another structure (`Estimopt`: MATLAB is case sensitive). The main options:
 
 | Option | Default | Meaning |
 |---|---|---|
 | `NCT`, `NAlt`, `NP` | required | choice tasks per respondent, alternatives per choice task, respondents |
-| `NamesA` (`NamesM`, `NamesS`, ...) | | names of the columns of `Xa` (`Xm`, `Xs`, ...) used in the output |
+| `NamesA` (`NamesM`, `NamesS`, `NamesC`, ...) | | names of the columns of `Xa` (`Xm`, `Xs`, `Xc`, ...) used in the output |
 | `WTP_space` | 0 | 0 = preference space; otherwise the number of monetary attributes, which come last in `Xa` |
-| `Dist` | 0 for every attribute | distribution of each random coefficient in MXL and related models: -1 fixed, 0 normal, 1 lognormal, others in the header of `MXL` |
+| `Dist` | 0 for every attribute | distribution of each random coefficient: -1 fixed, 0 normal, 1 lognormal; MXL has many others, GMXL, LCMXL, HMNL and HMXL a few (a code that a model does not have is an error); in LML the type of approximation |
 | `FullCov` | 0 | 1 = correlated random coefficients |
 | `NClass` | 2 | number of classes (LC, LCMXL, HLC) |
 | `NLatent` | 1 | number of latent variables (hybrid models) |
 | `NRep` | 1024 for Sobol draws, 1000 otherwise | number of draws per respondent |
 | `Draws` | 6 | 1 pseudo-random, 2 Latin hypercube, 3 Halton, 4 Halton with reverse-radix scrambling, 5 Sobol, 6 scrambled Sobol, 7 modified Latin hypercube (MLHS) |
-| `Seed1`, `Seed2` | 179424673, 7521436817 | seeds of the draws |
+| `Seed1` | 179424673 | seed of the draws (`Seed2`: of the errors in the demand functions of MDCEV and MMDCEV) |
 | `NumGrad` | 0 | 1 = numerical instead of analytical gradient |
-| `HessEstFix` | 0 | Hessian for the standard errors: 0 as returned by the optimizer, 1 BHHH, 2 high-precision BHHH, 3 numerical, 4 analytical, 5 central differences of the analytical gradient. A model that does not have 4 or 5 uses 3 and says so |
+| `HessEstFix` | 0 | Hessian for the standard errors: 0 as returned by the optimizer, 1 BHHH, 2 high-precision BHHH, 3 numerical, 4 analytical (MNL and MXL, some specifications), 5 central differences of the analytical gradient. A model that does not have 4 or 5 changes it and says so; see also the [rules](#rules-common-to-all-models) |
 | `RobustStd` | 0 | 1 = robust (sandwich) standard errors |
-| `BActive` | 1 for every parameter | 0 holds that parameter at its starting value |
-| `Display` | 1 | 0 = no settings, results table or results file; the iterations of the optimizer are still printed (see below) |
+| `BActive` | 1 for every parameter | one entry per parameter, in the order of `Results.bhat`; 0 holds that parameter at its starting value |
+| `Display` | 1 | 0 = no results table **and no results file**; the iterations of the optimizer are still printed (see below) |
 | `ProjectName` | | used in the name of the results file |
-| `OutputDir` | folder `output` next to the calling script | folder for the results files and the log |
+| `OutputDir` | folder `output` next to the calling script | folder for the results files and the log; it is created if necessary |
 | `OutputFilePrefix` | | when set, it is the whole name of the results file (without `.xlsx`), for every model called with it |
 | `xlsOverwrite` | 1 | 1 = replace a results file with the same name; 0 = keep it and add `(1)`, `(2)`, ... to the new name |
 | `SaveTxtOutput` | 1 | 0 = do not save the screen output to a text file |
 | `XlsxEngine` | `'native'` | `'excel'` writes the file through Excel (Windows with Excel only) |
 | `eps` | | one value for the three optimizer tolerances; or `FunctionTolerance`, `StepTolerance`, `OptimalityTolerance` separately |
 
-`eps` and the three tolerances, `OutputDir`, `SaveTxtOutput` and `NoScalingW` are read by `DataCleanDCE`: set them before that call. The model options (`Dist`, `FullCov`, `NRep`, `Draws`, `NumGrad`, `HessEstFix`, `BActive`, ...) can be set or changed after it, between the models.
+`eps` and the three tolerances, `OutputDir`, `SaveTxtOutput` and `NoScalingW` are read by `DataCleanDCE`: set them before that call. So are `ConstVarActive = 1` and `Draws`: the defaults of `NRep` and `HaltonSkip` depend on the type of draws. The model options (`Dist`, `FullCov`, `NRep`, `NumGrad`, `HessEstFix`, `BActive`, ...) and `ProjectName` can be set or changed after it, between the models.
 
-`OptimOpt`, returned by `DataCleanDCE`, holds the options of the optimizer (`fminunc`, quasi-newton, at most 10000 iterations) and can be changed in the usual way, for example `OptimOpt.MaxIter = 500`. For a run that prints nothing, set `EstimOpt.Display = 0`, `OptimOpt.Display = 'off'` and `OptimOpt.OutputFcn = []` (checked for MNL; the output function is also what keeps `B_backup`, described below, up to date).
+`OptimOpt`, returned by `DataCleanDCE`, holds the options of the optimizer (`fminunc`, quasi-newton, at most 10000 iterations) and can be changed in the usual way, for example `OptimOpt.MaxIter = 500`. For a quiet run set `EstimOpt.Display = 0`, `OptimOpt.Display = 'off'` and `OptimOpt.OutputFcn = []`: MNL then prints nothing but warnings, the other models a few lines on their settings. (The output function is also what keeps `B_backup`, described below, up to date.)
 
-Starting values: `Results.NAME.b0 = [...]` before calling the model stored as `NAME` (as in `DCE_demo/DCE_DEMO.m`). Otherwise a model starts from the estimates of simpler models found in `Results`, or from the global variable `B_backup` when its length fits. `B_backup` is updated at every iteration of every estimation, so that an interrupted estimation can be continued; clear it (`global B_backup; B_backup = [];`) before a model that should not start from the previous one.
+**Starting values.** Give them as `Results.NAME.b0 = [...]` before calling the model stored as `NAME` (as in `DCE_demo/DCE_DEMO.m`); `NAME` is `MXL_d`, `GMXL_d`, `LCMXL_d`, `LML_d`, `HMXL_d` or `MMDCEV_d` with `FullCov = 0`, the name of the model otherwise (`HMXL_e` for HMXL with `FullCov = 2`). Without them a model takes the global variable `B_backup` when its length fits, and otherwise the results of simpler models that it finds in `Results` under these names:
+
+| Model | takes starting values from the first of these that exists |
+|---|---|
+| `MNL`, `MDCEV` | a linear regression |
+| `MXL_d`; `MXL` | `MNL` (estimated if missing); `MXL_d`, `MNL` |
+| `GMXL_d`; `GMXL` | `MXL_d`, `MNL`; `MXL`, `GMXL_d`, `MXL_d`, `MNL` |
+| `LC` | `MNL` |
+| `LCMXL_d`; `LCMXL` | `LC`, `MXL_d`, `MNL`; `LCMXL_d`, `LC`, `MXL`, `MNL` |
+| `HMNL` | `MIMIC`, `MNL` |
+| `HMXL_d`; `HMXL`; `HMXL_e` | `HMNL` with `MXL_d`; `HMXL_d`, `HMNL`; `HMXL` |
+| `HLC` | `MIMIC`, `HMNL` |
+| `GWMNL` | `MNL` |
+| `MMDCEV_d`; `MMDCEV` | `MDCEV`; `MMDCEV_d` |
+
+The output says which were used, and most models return them as `Results.NAME.b0_old` (GMXL as `b0`). Two traps. `B_backup` is updated at every iteration of every estimation, so that an interrupted estimation can be continued; clear it (`global B_backup; B_backup = [];`) before a model that should not start from the previous one. And the names in `Results` do not say how a model was estimated: keep the models in WTP space in a structure of their own (with its `MNL0`), or a model in WTP space starts from the preference-space `MXL_d`.
 
 The number and type of draws matter for the estimates, the standard errors and the tests: read [DRAWS.md](DRAWS.md) before choosing them.
+
+## Rules common to all models
+
+- **Standard errors** come from the inverse of the observed Hessian. The default `HessEstFix = 0` takes the Hessian that the optimizer returns; with `fminunc` these are finite differences at the solution, and the standard errors are those of `HessEstFix = 5`. When the optimizer keeps no Hessian that gives valid standard errors, the models change the option to 5 or, without an analytical gradient, to 3 (GWMNL to 1), and print `WARNING: Changing EstimOpt.HessEstFix from 0 to 5 - ...`. That is the case with a numerical gradient (`NumGrad = 1`), with `ConstVarActive = 1`, with L-BFGS, when an `OutputFcn` stops the optimization, and when a free parameter is exactly 0 at the solution. With a trust-region algorithm and `OptimOpt.Hessian = 'user-supplied'` the Hessian is the BHHH matrix, as the output says: set `HessEstFix = 5` there.
+- **A parameter without effect on the likelihood**, for example that of an attribute that is 0 for everybody in a subsample, is reported without a standard error (`NaN`); the others keep theirs. It counts in k, AIC and BIC, but not in the row "Parameters without SE". Take the variable out, or hold the parameter with `BActive = 0`.
+- **`BActive = 0` holds a parameter at its starting value** with every algorithm of the optimizer. Give the starting values yourself: otherwise the parameter is held at whatever value the model starts from.
+- **Random numbers.** The draws depend only on `Seed1`. The models put MATLAB's global random stream back after drawing, so data that you simulate in a loop around a model differ between the replications. LC, LCMXL and HLC multiply starting values that they take from simpler models by random numbers from that stream, and LC uses it for the standard errors of the average class probabilities: call `rng` before them for identical results.
+- **Starting values** that contain `NaN`, or at which the likelihood is not finite, are the error `<MODEL>:NonFiniteStart`. During the search such points are rejected and counted in `Results.RejectedEvaluations`; a warning says when the optimizer stopped at them.
+- **Censored coefficients** (`Dist = 2`, `max(b,0)`): the simulated likelihood has a kink wherever a draw crosses zero, so the observed Hessian usually gives no standard errors. Use `HessEstFix = 1` for them.
 
 ## What an estimation produces
 
@@ -168,7 +213,7 @@ The number and type of draws matter for the estimates, the standard errors and t
 
 | Field | Content |
 |---|---|
-| `bhat`, `std` | estimates and their standard errors, in the order of the parameter vector |
+| `bhat`, `std` | estimates and their standard errors, in the order of the parameter vector (first the means of all coefficients, then standard deviations or Cholesky factor, then the other blocks of the table) |
 | `ihess`, `hess` | covariance matrix of the estimates and the Hessian it comes from |
 | `LL` | log-likelihood at the estimates |
 | `exitf`, `output` | exit flag and output structure of the optimizer |
@@ -177,8 +222,13 @@ The number and type of draws matter for the estimates, the standard errors and t
 | `R_out` | the whole results table as a cell array, as it is written to the results file |
 | `diagnostics` | checks of the Hessian (`MedianSERatioBHHH`, `MinEigHessian`, `MaxAbsGradient`, `MaxNewtonStepSE`, `NNonFiniteSE`) and, in `diagnostics.Simulator`, of the draws (effective draws per respondent, sensitivity of the estimates to the draws); see [DRAWS.md](DRAWS.md) |
 | `EstimOpt`, `OptimOpt`, `INPUT` | the options and the data the model was estimated with |
+| `OutputFile`, `OutputLog` | full paths of the results file and of the log (not with `Display = 0`) |
 
-**The results file** (`.xlsx`, written without Excel) is `OutputDir\<Model>_results_<ProjectName>.xlsx`, for example `MNL_results_demo.xlsx`, `GMXL_d_results_demo.xlsx` (uncorrelated coefficients) and `GMXL_results_demo.xlsx` (correlated); for MXL the names are `MXL (no correlations)_results_demo.xlsx` and `MXL (with correlations)_results_demo.xlsx`. Its sheets: `Results` (the table, the fit statistics and the description of the estimation), `Script` (the text of the calling script), `Log` (the screen output so far), `Word 2dp` and `Word 4dp` (each estimate with its stars and standard error in one cell, for pasting into a document). A model estimated again under the same name replaces the file unless `xlsOverwrite = 0`. GWMNL does not write a results file. With `Display = 0` no table and no file are produced; the struct is returned as usual.
+For a lognormal coefficient `bhat` and the table hold the mean and the standard deviation of its logarithm: a p-value of the mean tests whether the median coefficient is 1, not whether the attribute matters. In the hybrid models the rows `Sigma` and `Theta` are logarithms as well ([Hybrid/README.md](Hybrid/README.md)). "LL at constant(s) only" is `Results.MNL0.LL`, a model with one constant for each alternative; HMNL, HMXL and HLC add the constants-only model of the indicators.
+
+**The results file** (`.xlsx`, written without Excel) is `OutputDir\<Model>_results_<ProjectName>.xlsx`, for example `MNL_results_demo.xlsx`, `GMXL_d_results_demo.xlsx` (uncorrelated coefficients) and `GMXL_results_demo.xlsx` (correlated); for MXL the names are `MXL (no correlations)_results_demo.xlsx` and `MXL (with correlations)_results_demo.xlsx`. Its sheets: `Results` (the table, the fit statistics and the description of the estimation), `Script` (the text of the calling script), `Log` (the screen output so far), `Word 2dp` and `Word 4dp` (each estimate with its stars and standard error in one cell, for pasting into a document). MMDCEV writes `Mixed MDCEV_d_results_demo.xlsx` and `Mixed MDCEV_results_demo.xlsx`. GWMNL does not write a results file. With `Display = 0` no table and no file are produced; the struct is returned as usual.
+
+**Several models in one project.** The name of the results file has only the model and `ProjectName`: the same model in WTP space, with other covariates, another number of classes or `FullCov = 2` instead of 1 (HMXL) **replaces the file of the previous one without a message**, and `Results.NAME` in the same way. Change `EstimOpt.ProjectName` between them, for example to `demo_WTP`, and store them under different names, or set `EstimOpt.xlsOverwrite = 0`, which keeps the first file and adds `(1)`, `(2)`, ... to the next ones.
 
 **The log.** `DataCleanDCE` starts saving the screen output (MATLAB `diary`) to `OutputDir\<calling script>_<date>_<time>.txt` and says so in its first line. An already running diary is kept. `EstimOpt.SaveTxtOutput = 0` switches this off; `EstimOpt.OutputLogFile` names the file.
 
@@ -191,6 +241,16 @@ Screen output saved to: C:\full\path\output\myscript_20261224_141500.txt
 
 (in the MATLAB desktop the paths are links that open the files), and the same paths are returned in `Results.OutputFile` and `Results.OutputLog`. The two lines and the two fields need Tools of 24 December 2026 or later; with an older Tools the estimators work as before, without them.
 
+## Checks before reporting a model
+
+1. **Did it converge?** `Results.exitf`: 1 the gradient is below the tolerance; 2, 3, 5 the optimizer stopped on a small step or a small change of the likelihood (look at the next point); 0 the limit of iterations was reached; negative: failed. It is not printed in the table.
+2. **Is it a maximum?** `Results.diagnostics`, also at the end of the table: `MinEigHessian` positive, `MaxNewtonStepSE` well below 0.1 (a larger step means that the optimizer stopped before the maximum: rescale attributes in very different units), no `NaN` in `Results.std` of a free parameter, and the ratio of BHHH to Hessian standard errors within 0.8 to 1.25.
+3. **Are there enough draws?** (simulated models) "Respondents <10 draws" and "Shift, other draws", and a fit with another `Seed1`: [DRAWS.md](DRAWS.md).
+4. **Is it the best maximum?** Latent class models, hybrid models, and correlated or non-normal coefficients often have several: compare several starting points.
+5. **Is it the model you meant?** Read the settings at the top of the output, every warning, and the held parameters in the table (they have no standard error).
+
+Report with each model the type and number of draws, the seed, the log-likelihood, the number of parameters and the Hessian the standard errors come from.
+
 ## Running in batch mode and with AI agents
 
 The package does not ask questions, open dialogs or need the desktop, so a script can be run from the command line:
@@ -201,9 +261,10 @@ matlab -batch "addpath(genpath('C:\path\to\DCE'),genpath('C:\path\to\Tools')); m
 
 MATLAB ends with exit code 0 when the script finished and with a non-zero code when it stopped with an error. For such runs:
 
-- Set `EstimOpt.OutputDir` and `EstimOpt.ProjectName` yourself. The default folder depends on how the script was started.
+- Set `EstimOpt.OutputDir` and `EstimOpt.ProjectName` yourself. The default folder is `output` next to the script that was started, or in the current folder when there is no script (commands given to `matlab -batch`).
 - Take the location of the results from the last lines of the output (`Results saved to:`, `Screen output saved to:`) or from `Results.OutputFile` and `Results.OutputLog`, and the numbers from the returned struct or the results file.
-- Before using a model check `Results.exitf` (1: converged on the gradient; 2, 3 and 5: the optimizer stopped on a small step or a small change of the likelihood; 0: the limit of iterations was reached; negative: failed) and `Results.diagnostics`. HMNL and HMXL return `exitf = -999` and `Results.OptimizationError`, without standard errors and without a results file, when the optimizer stopped with an error.
+- Do the [checks above](#checks-before-reporting-a-model) in the script, and test `Results.exitf`: a model that did not converge is not an error. HMNL and HMXL return `exitf = -999` and `Results.OptimizationError`, without standard errors and without a results file, when the optimizer stopped with an error after a first valid evaluation.
+- Errors and most warnings have identifiers (`DCE:Data:...`, `DCE:UnknownOption`, `<MODEL>:NonFiniteStart`, ...); the list is in section D of the [CHANGELOG](CHANGELOG.md#d-new-errors-warnings-and-messages). Printed warnings start with `WARNING:`. Run a new script once with `Display = 1`: the check of the option names is silent with 0.
 - Some likelihoods and post-estimation steps use `parfor` (GMXL, LC, LCMXL, HLC, HMNL, HMXL). With MATLAB's default preference a parallel pool is then started automatically, which takes time and memory; open the pool you want beforehand, or switch the preference off (`ps = parallel.Settings; ps.Pool.AutoCreate = false;`, a saved preference).
 - MXL, the hybrid models and MDCEV/MMDCEV choose between CPU and GPU themselves (`EstimOpt.GPU = 'auto'`); `EstimOpt.GPU = 'cpu'` keeps them on the CPU.
 - Clear `B_backup` between unrelated estimations (see above), so that the result does not depend on what was estimated before.
@@ -220,15 +281,16 @@ run_DCE_tests('list')              % every test with its group
 run_DCE_tests('mxl')               % the tests with 'mxl' in the name
 ```
 
-or `matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"`, which ends with exit code 1 when a test fails. Each test prints `PASS` or `FAIL` with its time, and a summary follows. The fast tests (19) take four to ten minutes together on three threads, depending on what else the computer is doing, the slow ones (5) from two minutes to more than a quarter of an hour each. Twelve more tests compare with earlier versions of the code, need a GPU or need saved results that are not in the repository; `run_DCE_tests('list')` names them with the reason, and their headers and the validation notes say how to run them. The tests check numerical paths and options on small synthetic data and on the demo data, not the statistical adequacy of a model.
+or `matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"`, which ends with exit code 1 when a test fails. Each test prints `PASS` or `FAIL` with its time, and a summary follows. The fast tests (46) take a quarter of an hour or more together on three threads, depending on what else the computer is doing, the slow ones (5) from two minutes to more than a quarter of an hour each. Twelve more tests compare with earlier versions of the code, need a GPU or need saved results that are not in the repository; `run_DCE_tests('list')` names them with the reason, and their headers and the validation notes say how to run them. The tests check numerical paths and options on small synthetic data and on the demo data, not the statistical adequacy of a model.
 
 ## More documentation
 
 - [DRAWS.md](DRAWS.md): simulation draws, their defaults, the diagnostics and how to reproduce older results.
-- [CHANGELOG.md](CHANGELOG.md): what changed, and which earlier results need re-estimation.
+- [CHANGELOG.md](CHANGELOG.md): which earlier results should be estimated again or recomputed (tables A and B), and what changed in each model.
 - [Hybrid/README.md](Hybrid/README.md), [Hybrid/ESTIMATION.md](Hybrid/ESTIMATION.md), [Hybrid/VALIDATION.md](Hybrid/VALIDATION.md): hybrid models (HMXL, HMNL, MIMIC, HLC): options, how to estimate them reliably, validation and benchmarks.
 - [VCE/README.md](VCE/README.md), [VCE/VALIDATION.md](VCE/VALIDATION.md): MDCEV and MMDCEV.
-- `DCE_demo/DCE Manual & Walkthrough.pdf`: an older walkthrough of the demo.
+- `DCE_demo/DCE Manual & Walkthrough.pdf`: a walkthrough of the demo from 2022. Where it differs from this file or from the headers of the models, they are right.
+- [DCE_demo/example_output](DCE_demo/example_output): the results files of the demo.
 - [AGENTS.md](AGENTS.md): rules for AI coding agents.
 
 ## Recent changes worth knowing

@@ -29,7 +29,7 @@ differ. "Points" are log-likelihood points between the solution that was reporte
 | GMXL | `Draws = 5` | 27 October 2026 | the same draws for all respondents: no scale heterogeneity, `tau` stays at its starting value |
 | GMXL | choice tasks of a respondent with different numbers of available alternatives | February 2016 | alternatives of different tasks were mixed (LL -144.75 instead of -136.83 at the same parameters), or the model stopped |
 | GMXL | `Dist = -1` with `Draws` 1 or 2, or with `FullCov = 1` unless started from an MXL with the same `Dist` | first version | the "constant" stayed random |
-| GMXL | `Xs` that vary between the choice tasks of a respondent; not with `NumGrad = 1` | May 2016 | up to 2.8 points; effect of `Xs` 0.13 to 0.41 instead of 0.29 to 0.47 |
+| GMXL | `Xs` that vary within a respondent, between choice tasks or alternatives; not with `NumGrad = 1` | May 2016 | up to 2.8 points; effect of `Xs` 0.13 to 0.41 instead of 0.29 to 0.47 |
 | GMXL | `Dist = 5` (Weibull) in one model with a constant, which was zero, or with `Dist` 1 or 2, which made it normal | not dated | LL off by 1.8 at the same parameters |
 | **MNL** | `Xs` with `SCEXP = 0`, or `Xs` that vary between the alternatives of a task; not with `NumGrad = 1` | March 2017 | up to 1.0 and 3.6 points |
 | MNL | `Xs` in WTP-space with `Xm` that vary between alternatives; not with `NumGrad = 1` | 6 July 2026 | up to 0.03 points, 0.2 standard errors |
@@ -70,7 +70,7 @@ differ. "Points" are log-likelihood points between the solution that was reporte
 | **MDCEV, MMDCEV** | `EstimOpt.Profile = 2` or `EstimOpt.Draws` set before `DataCleanDCE_MDCEV` or `DataCleanVCE` | not dated | replaced by the default without a message: alpha instead of gamma profile |
 | MDCEV, MMDCEV | a parameter held by `BActive` with `OptimOpt.GradObj = 'off'`, or with trust-region without a user-supplied Hessian | not dated | it moved (scale 1 became 0.80, 9 points) and was still shown as held |
 | MMDCEV | `FullCov = 1` with a fixed coefficient (`Dist = -1`) and non-zero loadings of it in the given `b0` | not dated | the coefficient was random: 0.7 points |
-| **All others** | a parameter held by `BActive` with `OptimOpt.Algorithm = 'trust-region'` and the Hessian of the optimizer, **if its value in `Results.bhat` is not the one you gave** | first versions | it moved (in MXL from 0.7 to values between -0.77 and 0.77, in MNL up to 104 points) and was still shown as held. The default, quasi-newton, was right |
+| **All others** | a parameter held by `BActive` with `OptimOpt.Algorithm = 'trust-region'` and the Hessian of the optimizer, **if its value in `Results.bhat` is not the one you gave** | first versions (GMXL, LML, HMNL, HMXL, MIMIC: not dated) | it moved (in MXL from 0.7 to values between -0.77 and 0.77, in MNL up to 104 points) and was still shown as held. The default, quasi-newton, was right |
 | **All with weights** | an unanswered first choice task in whose rows `INPUT.W` is 0 | not dated | these respondents got the weight 0 |
 | **All with weights** | weights made with `rakeWeights` (Tools) from two or more margins | 26 June 2026 | raking stopped after one round, so only the last margin matched the population |
 | **Simulation studies** | programs that draw data from MATLAB's global random stream between calls of MXL, GMXL, LML, LCMXL, HLC, MIMIC, HMNL, HMXL, MMDCEV or the demand functions | first version of each model (MMDCEV May 2022; demand functions not dated) | the models left the stream at `Seed1`: the data were identical from the second replication on |
@@ -108,7 +108,7 @@ the other columns are those of table A.
 | **LC** | `Results.bhat` with `BActiveClass` | first version | only the first class (the table is right) |
 | **LCMXL** | `Results.PClass` | May 2017 | zeros in place of standard errors and p-values |
 | LCMXL | the label of the distribution on the screen and in the log, classes 2, 3, ... (the `.xlsx` is right) | not dated | the label of the first attribute |
-| **HLC** | **the average class probabilities**, their standard errors, p-values and interval | shares: first version; the rest: 1 July 2017 | 5 to 33 percentage points too high for the larger class; in the demo 67.9 (s.e. 25.2) instead of 60.5 (1.8) |
+| **HLC** | **the average class probabilities**, their standard errors, p-values and interval | shares: first version; the rest: 1 July 2017 | too high for the larger class, by up to 33 percentage points with structural covariates that are not standardised (`StrNorm = 0`); in the demo 67.9 (s.e. 25.2) instead of 60.5 (1.8) |
 | HLC | "LL at constant(s) only" and McFadden's pseudo-R2 | 1 July 2017 | often negative. From saved results: `1 - Results.LL/Results.LL0` |
 | **HMNL, HMXL, MIMIC** | "LL at constant(s) only" and McFadden's pseudo-R2: with weights; (HMNL, HMXL) with an unanswered first choice task; (HMXL) with an HMNL or HMXL_d of other indicators in `Results` | first version; 26 June 2026; May 2016 | pseudo-R2 -0.08 instead of 0.09 in the last case |
 | HMNL, HMXL | the same two statistics in results of versions between these dates (HMXL when it took them from an HMNL in `Results`) | 7 August 2021 to 27 June 2026 | the constants-only model of the indicators was left out: pseudo-R2 0.198 instead of 0.277 for the HMNL of the demo |
