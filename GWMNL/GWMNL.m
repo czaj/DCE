@@ -76,6 +76,10 @@ Results.stats = [];
 
 if nargin < 3
     error('Too few input arguments for GWMNL(INPUT,EstimOpt,OptimOpt)')
+elseif nargin == 3 % GWMNL(INPUT,EstimOpt,OptimOpt), without earlier results
+    OptimOpt = EstimOpt;
+    EstimOpt = Results_old;
+    Results_old = struct();
 end
 
 warning off MATLAB:mir_warning_maybe_uninitialized_temporary

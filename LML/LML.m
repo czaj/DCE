@@ -137,6 +137,14 @@ Results.R = [];
 Results.R_out = {};
 Results.stats = [];
 
+if nargin < 3 % check no. of inputs
+    error('Too few input arguments for LML(INPUT,EstimOpt,OptimOpt)')
+elseif nargin == 3 % LML(INPUT,EstimOpt,OptimOpt), without earlier results
+    OptimOpt = EstimOpt;
+    EstimOpt = Results_old;
+    Results_old = struct();
+end
+
 NVarA = EstimOpt.NVarA;
 % NSdSim = EstimOpt.NSdSim;
 NRep = EstimOpt.NRep;
@@ -149,10 +157,6 @@ NAltMiss = EstimOpt.NAltMiss;
 
 %% Check data and inputs
 
-
-if nargin < 3 % check no. of inputs
-    error('Too few input arguments for LML(INPUT,EstimOpt,OptimOpt)')
-end
 
 disp(' ');
 disp('__________________________________________________________________________________________________________________');
@@ -306,6 +310,7 @@ if isfield(EstimOpt,'NamesA') == 0 || isempty(EstimOpt.NamesA) || length(EstimOp
 elseif size(EstimOpt.NamesA,1) ~= NVarA
     EstimOpt.NamesA = EstimOpt.NamesA';
 end
+EstimOpt.NamesA = cellstr(EstimOpt.NamesA); % also names given as strings: the table of the distributions is a cell array
 
 % gcp; % start paralell pool (commented out - we don't use it for now)
 

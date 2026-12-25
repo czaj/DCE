@@ -451,7 +451,7 @@ if EstimOpt.NLatent > 0
             EstimOpt.NamesLV = [EstimOpt.NamesLV;cellfun(@(x)[x num2str(i)],{'LV '},'UniformOutput',0)];
         end
     else
-        EstimOpt.NamesLV = EstimOpt.NamesLV(:);
+        EstimOpt.NamesLV = cellstr(EstimOpt.NamesLV(:)); % also names given as strings
     end
     LVlist2 = {};
     for i = 1:EstimOpt.NLatent

@@ -153,7 +153,11 @@ Results.stats = [];
 
 
 if nargin < 3 % check no. of inputs
-    error('Too few input arguments for GMXL(INPUT,Results_old,EstimOpt,OptimOpt)')
+    error('Too few input arguments for GMXL(INPUT,EstimOpt,OptimOpt)')
+elseif nargin == 3 % GMXL(INPUT,EstimOpt,OptimOpt), without earlier results
+    OptimOpt = EstimOpt;
+    EstimOpt = Results_old;
+    Results_old = struct();
 end
 
 disp(' ');
