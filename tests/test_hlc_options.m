@@ -84,7 +84,10 @@ function test_hlc_options(parts)
 %          and in the table. They are in Results.Xmea2_1; with fewer indicators in Xmea21.
 % 'novariation'  a structural covariate and a covariate of the measurement equations that are the
 %          same for all respondents were divided by a standard deviation of zero and HLC stopped.
-%          It says which they are and leaves their coefficients without standard errors.
+%          It says which they are and leaves their coefficients without standard errors. A column of 0.1,
+%          whose standard deviation is 1e-17 and not zero, became a column of -1 and no parameter had
+%          a standard error; nor did any with the default Hessian if these coefficients started at 0
+%          (as they do after MIMIC): fminunc differences with a step of 0 for a parameter that is exactly 0.
 if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion','flat','syntax','backup','manyindicators','novariation'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
@@ -384,9 +387,13 @@ end
 
 %% Covariates without variation
 function part_novariation()
-[I,E,b] = choices(); I.Xstr(:,2) = 1; I.Xmea_exp = repmat(2,size(I.Y)); E.MeaExpMatrix = [1 0]; [J,R,F,O] = prepare(I,E);
-[r,text] = estimate([b(1:9);0;b(10:11);0;b(12:end)],J,R,F,O,3);
-assert(contains(text,'Structural variable 2 is the same for all respondents') && contains(text,'Covariate 1 of the measurement equations is the same') && isequal(find(isnan(r.std))',[10 13]) && all(isfinite(r.PClass)),'HLC with covariates without variation: parameters %s have no standard error (10 and 13 expected).',mat2str(find(isnan(r.std))'));
+for value = [2 .1] % the standard deviation of a column of 0.1 is not zero but rounding noise
+    [I,E,b] = smaller(); I.Xstr(:,2) = value/2; I.Xmea_exp = repmat(value,size(I.Y)); [J,R,F,O] = prepare(I,E); start = [b(1:7);0;b(8:9);0;b(10)];
+    [r,text] = estimate(start,J,R,F,O,3);
+    assert(contains(text,'Structural variable 2 is the same for all respondents') && contains(text,'Covariate 1 of the measurement equations is the same') && isequal(find(isnan(r.std))',[8 11]) && all(isfinite(r.PClass)),'HLC with covariates without variation (%g and %g): parameters %s have no standard error (8 and 11 expected).',value/2,value,mat2str(find(isnan(r.std))'));
+    F.HessEstFix = 0; r = estimate(start,J,R,F,O,0); % the Hessian of fminunc at the starting values
+    assert(all(isfinite(r.hess),'all') && isequal(find(r.EstimOpt.BLimit),[8 11]),'HLC with covariates without variation (%g and %g) whose coefficients are 0: %d elements of the default Hessian are not finite, parameters %s have no curvature (8 and 11 expected).',value/2,value,sum(~isfinite(r.hess),'all'),mat2str(find(r.EstimOpt.BLimit)));
+end
 fprintf('HLC_NO_VARIATION_PASS LL %.6f\n',r.LL);
 end
 

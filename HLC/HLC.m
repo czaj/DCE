@@ -507,7 +507,9 @@ end
 if any(EstimOpt.StrNorm > 0)
     meanx = mean(INPUT.Xstr);
     stdx = std(INPUT.Xstr);
-    stdx(stdx == 0) = 1; % a covariate without variation, as in HMNL, HMXL and MIMIC
+    same = max(INPUT.Xstr,[],1) == min(INPUT.Xstr,[],1); % covariates without variation: not std == 0, which is rounding noise for a value such as 0.1
+    meanx(same) = INPUT.Xstr(1,same);
+    stdx(same) = 1;
     INPUT.Xstr(:,EstimOpt.StrNorm == 1) = (INPUT.Xstr(:,EstimOpt.StrNorm == 1) - meanx(:,EstimOpt.StrNorm == 1))./stdx(:,EstimOpt.StrNorm == 1);
 end
 
@@ -529,7 +531,9 @@ if EstimOpt.NVarMeaExp > 0
     if any(EstimOpt.MeaExpNorm > 0)
         meanx = mean(INPUT.Xmea_exp);
         stdx = std(INPUT.Xmea_exp);
-        stdx(stdx == 0) = 1;
+        same = max(INPUT.Xmea_exp,[],1) == min(INPUT.Xmea_exp,[],1);
+        meanx(same) = INPUT.Xmea_exp(1,same);
+        stdx(same) = 1;
         INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1) = (INPUT.Xmea_exp(:,EstimOpt.MeaExpNorm == 1) - meanx(:,EstimOpt.MeaExpNorm == 1))./stdx(:,EstimOpt.MeaExpNorm == 1);
     end
 end
