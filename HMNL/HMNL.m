@@ -1283,6 +1283,10 @@ end
 R2 = R2_hybrid(INPUT.YY,INPUT.XXa,INPUT.Xstr,[],INPUT.Xm,INPUT.Xs,INPUT.MissingInd,err_sliced,EstimOpt,Results.bhat,0);
 Results.b0_old = b0;
 
+if EstimOpt.HessEstFix == 0 && isempty(Results.hess) % an optimizer stopped by OutputFcn returns no Hessian
+    EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the optimization was stopped and returned no Hessian \n',EstimOpt.HessEstFix)
+end
 if EstimOpt.HessEstFix == 0 && EstimOpt.NumGrad == 0 && any(~isfinite(Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1)),'all')
     % The step with which fminunc differences the gradient is zero for a parameter that is exactly zero (with
     % HybridOptimize = 1: at its starting value), and its column is NaN. Such is the coefficient of a covariate
