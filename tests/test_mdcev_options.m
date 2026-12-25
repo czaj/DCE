@@ -8,7 +8,9 @@ function test_mdcev_options(parts,outDir)
 % 'bactive'     a parameter with BActive = 0 keeps its starting value with every optimizer
 %               setting: it moved with OptimOpt.GradObj = 'off' and with trust-region without a
 %               user-supplied Hessian, and was still reported as held. An empty BActive means
-%               no constraint; a BActive of wrong length is an error (MDCEV:BActive, MMDCEV:BActive).
+%               no constraint, also with a fixed coefficient (Dist = -1), an empty ConstVarActive
+%               or HessEstFix the default; a BActive of wrong length is an error (MDCEV:BActive,
+%               MMDCEV:BActive).
 % 'held'        holding a parameter changes nothing else: the optimizer settings stay as given, so
 %               with HessEstFix = 0 the standard errors come from the observed Hessian also with
 %               trust-region and its built-in Hessian (they were BHHH standard errors), in MMDCEV
@@ -67,8 +69,13 @@ for m = {'MDCEV','MMDCEV'}
         assert(any(abs(r.bhat(1:k-1)-b(1:k-1)) > 1e-6) && isnan(r.std(k)),'%s, %s: the free parameters must move and the held one has no standard error.',m{1},strjoin(s{1},' '));
     end
     O = optimset('Algorithm','quasi-newton','GradObj','on','MaxIter',2,'Display','off');
-    E.BActive = []; r = estimate(m{1},I,R,E,O);
+    E.BActive = []; E.ConstVarActive = []; E.HessEstFix = []; r = estimate(m{1},I,R,E,O);
     assert(all(r.EstimOpt.BActive == 1) && numel(r.EstimOpt.BActive) == k,'%s: an empty BActive must mean no constraint.',m{1});
+    assert(r.EstimOpt.ConstVarActive == 0 && r.EstimOpt.HessEstFix == 0,'%s: empty ConstVarActive and HessEstFix must mean the defaults.',m{1});
+    if strcmp(m{1},'MMDCEV') % the entry of the standard deviation of a fixed coefficient is set by the model
+        F = E; F.Dist(2) = -1; r = estimate(m{1},I,R,F,O);
+        assert(isequal(find(r.EstimOpt.BActive == 0),F.NVarA+2) && numel(r.EstimOpt.BActive) == k,'MMDCEV: an empty BActive with a fixed coefficient.');
+    end
     E.BActive = [ones(1,k-2) 0]; id = '';
     try, estimate(m{1},I,R,E,O); catch ex, id = ex.identifier; end
     assert(strcmp(id,[m{1} ':BActive']),'%s, BActive one element short: error "%s".',m{1},id);

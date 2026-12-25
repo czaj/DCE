@@ -258,13 +258,13 @@ else
         error('MDCEV:BActive','EstimOpt.BActive has %d elements, the model has %d parameters.',length(EstimOpt.BActive),length(b0))
     end
 end
-if isfield(EstimOpt,'ConstVarActive') == 0 
+if isfield(EstimOpt,'ConstVarActive') == 0 || isempty(EstimOpt.ConstVarActive)
     EstimOpt.ConstVarActive = 0;
 end    
 if EstimOpt.ConstVarActive ~= 0 % stop before the lines that read fminunc options: DataCleanDCE_MDCEV has prepared fmincon ones
     error('MDCEV:ConstraintsUnsupported','Constrained MDCEV optimization is not supported; use BActive with a user-supplied gradient.')
 end
-if isfield(EstimOpt,'HessEstFix') == 0 
+if isfield(EstimOpt,'HessEstFix') == 0 || isempty(EstimOpt.HessEstFix)
     EstimOpt.HessEstFix = 0;
 end 
 if isfield(EstimOpt,'RobustStd') && ~isempty(EstimOpt.RobustStd) && EstimOpt.RobustStd ~= 0

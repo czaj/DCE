@@ -339,16 +339,16 @@ end
 
 %% Optimization Options
 
-if isfield(EstimOpt,'BActive')
-    EstimOpt.BActive = EstimOpt.BActive(:)';
-else
+if ~isfield(EstimOpt,'BActive') || isempty(EstimOpt.BActive) || sum(EstimOpt.BActive(:) == 0) == 0
     EstimOpt.BActive = ones(1,length(b0));
+else
+    EstimOpt.BActive = EstimOpt.BActive(:)';
+    if length(EstimOpt.BActive) ~= length(b0) % before the entries of fixed coefficients are set below
+        error('MMDCEV:BActive','EstimOpt.BActive has %d elements, the model has %d parameters.',length(EstimOpt.BActive),length(b0))
+    end
 end
 
 if sum(EstimOpt.Dist == -1) > 0
-%     if isfield(EstimOpt,'BActive') == 0 || isempty(EstimOpt.BActive)
-%         EstimOpt.BActive = ones(1,length(b0));
-%     end
     if EstimOpt.FullCov == 0
         EstimOpt.BActive(NVarA+find(EstimOpt.Dist == -1)) = 0;
     elseif EstimOpt.FullCov == 1
@@ -365,7 +365,7 @@ if sum(EstimOpt.Dist == -1) > 0
     end
 end
 
-if isfield(EstimOpt,'ConstVarActive') == 0 
+if isfield(EstimOpt,'ConstVarActive') == 0 || isempty(EstimOpt.ConstVarActive)
     EstimOpt.ConstVarActive = 0;
 end    
 
@@ -388,18 +388,14 @@ else
             disp(['Initial values: ' mat2str(b0',2)])
         end
     else
-        if length(b0) ~= length(EstimOpt.BActive)
-            error('MMDCEV:BActive','EstimOpt.BActive has %d elements, the model has %d parameters.',length(EstimOpt.BActive),length(b0))
-        else
-            if EstimOpt.Display ~= 0
-                disp(['Initial values: ' mat2str(b0',2)])
-                disp(['Parameters with zeros are constrained to their initial values: ' mat2str(EstimOpt.BActive')])
-            end
+        if EstimOpt.Display ~= 0
+            disp(['Initial values: ' mat2str(b0',2)])
+            disp(['Parameters with zeros are constrained to their initial values: ' mat2str(EstimOpt.BActive')])
         end
     end
 end
 
-if isfield(EstimOpt,'HessEstFix') == 0 
+if isfield(EstimOpt,'HessEstFix') == 0 || isempty(EstimOpt.HessEstFix)
     EstimOpt.HessEstFix = 0;
 end 
 if isfield(EstimOpt,'RobustStd') && ~isempty(EstimOpt.RobustStd) && EstimOpt.RobustStd ~= 0
