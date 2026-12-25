@@ -28,6 +28,10 @@ function test_gwmnl(parts)
 %           with a positive exit flag; so did those of the bandwidth search and of the bootstrap.
 %           Weighted log-likelihood, estimates, AIC, criterion of the search and bootstrap
 %           replicates are those of preference space.
+% 'alone'   Clustered = 1 and respondents who live apart from everybody else: their standard errors
+%           were practically zero (the score of a respondent who carries the whole local model is
+%           zero at its maximum). With fewer effective respondents than parameters + 1 there are
+%           none and a warning; the other local models and Clustered = 0 do not change.
 % 'missing' Alternatives that are missing in some choice tasks: estimates, standard errors
 %           and AIC against the weighted MNL (only the estimates were right, with
 %           NumGrad = 1; with the analytical gradient the model stopped).
@@ -36,7 +40,7 @@ function test_gwmnl(parts)
 %           with the user-supplied Hessian the standard errors were up to 3.7 times too large
 %           (outer product of the weighted scores on both sides of the sandwich), without it the
 %           model stopped with Clustered = 0 (sparse Hessian).
-if nargin < 1, parts = {'local','pattern','search','options','wtp','start','missing','hessian'}; end
+if nargin < 1, parts = {'local','pattern','search','options','wtp','start','alone','missing','hessian'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -148,6 +152,22 @@ E.BStrap = 1; E.NBStrap = 2; rng(4); r = estimate(I,R,E,O); E.WTP_space = 0; rng
 for j = 1:E.NBStrap, b = ratio(p.bhatBS(:,:,j)); farBS = max(farBS,max(abs(r.bhatBS(:,near,j)-b)./max(1,abs(b)),[],'all')); end
 assert(isequal(r.Samples,p.Samples) && farBS < 1e-2,'GWMNL in WTP-space: relative difference of the bootstrap replicates from those in preference space %.2g.',farBS);
 fprintf('GWMNL_START_PASS log-likelihood within %.1e, estimates within %.1e, bootstrap replicates within %.1e of preference space\n',gap,far,farBS);
+end
+
+%% Clustered standard errors with too few respondents
+function part_alone()
+[I,R,E,O] = choices(struct); E.BandVal = .25; E.HessEstFix = 1; a = estimate(I,R,E,O);
+I.Crds(1:4,:) = repmat([-5 0],4,1); I.Crds(5,:) = [-9 0]; I.Crds(6,:) = [9 0]; I.Crds(7,:) = [9.2 0]; % four respondents at one place, one alone, two close to each other
+[r,text] = estimate(I,R,E,O); W = r.Weights; n = sum(W).^2./sum(W.^2); few = n < 4; E.Clustered = 0; [q,other] = estimate(I,R,E,O);
+assert(isequal(find(few),5:7) && all(abs(n(1:4)-4) < 1e-6),'GWMNL: effective numbers of respondents %s.',mat2str(n(1:7),4));
+assert(all(isnan(r.std(:,few)),'all') && all(isnan(r.ihess(:,:,few)),'all') && contains(text,'No standard errors for 3 of'),'GWMNL: respondents without neighbours must have no clustered standard errors, they have %s.',mat2str(r.std(:,few),2));
+gap = 0;
+for m = [1 8 36 196]
+    [~,H,S] = wmnl(I,E,W(:,m),R.MNL.bhat(:)); G = S.*W(:,m); gap = max(gap,max(abs(r.std(:,m)./sqrt(diag(H\(G'*G)/H))-1)));
+end
+assert(all(r.std(:,~few) > 1e-3,'all') && gap < 1e-3 && isequal(r.bhat,q.bhat) && isfinite(r.AIC),'GWMNL: the standard errors of the other local models differ from the clustered sandwich by %.2g.',gap);
+assert(~contains(other,'No standard errors') && all(isfinite(a.std),'all'),'GWMNL: no warning with Clustered = 0.');
+fprintf('GWMNL_ALONE_PASS effective respondents %s: no standard errors; the others within %.1e of the sandwich\n',mat2str(n(5:7),3),gap);
 end
 
 %% Missing alternatives

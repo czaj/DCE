@@ -397,6 +397,7 @@ Xstar = reshape(Xstar, (EstimOpt.NAlt-1)*EstimOpt.NCT*EstimOpt.NP, EstimOpt.NVar
 Xstar(isnan(Xstar)) = 0; % missing alternatives (the last ones, with probability 0)
 
 LocNoX = zeros(NoReg,1); % no. of locations
+NEff = Inf(NoReg,1); % effective no. of respondents of a local model (clustered standard errors)
 
 tic
 % OptimOpt.Algorithm = 'trust-region';
@@ -503,10 +504,22 @@ if EstimOpt.BStrap == 0
         LLXX(n) = sum(probs);
         probs = reshape(probs, EstimOpt.NCT, EstimOpt.NP);
         LLXXX(n) = sum(sum(probs'.*Weights_tmp(:, ones(1,EstimOpt.NCT))));
+        if EstimOpt.Clustered == 1
+            % From G respondents the clustered covariance matrix has a rank of G-1 at most, because their weighted scores sum to
+            % zero: it is singular for G <= NVarA, and zero for a respondent who is alone in his local model.
+            NEff(n) = sum(Weights_tmp)^2/sum(Weights_tmp.^2);
+            if NEff(n) < EstimOpt.NVarA+1
+                Results.ihess(:,:,FindIndx) = NaN;
+                Results.std(:,FindIndx) = NaN;
+            end
+        end
         %Results.LL(FindIndx) = -LL;
         Results.exitf(FindIndx) = exitf;
 
         B_backup(:, FindIndx) = bhat(:, ones(LocNo,1));
+    end
+    if any(NEff < EstimOpt.NVarA+1)
+        cprintf(rgb('DarkOrange'), 'WARNING: No standard errors for %d of %d local models - with the weights of the kernel they have fewer effective respondents (%.1f at least) than parameters + 1, too few for clustered standard errors. Use a larger bandwidth \n',sum(NEff < EstimOpt.NVarA+1),NoReg,min(NEff))
     end
     Results.AIC = -2*sum(LLX)/(EstimOpt.NCT*EstimOpt.NP)+(2*sum(HX)+1)/(EstimOpt.NCT*EstimOpt.NP-sum(HX)-2);
     Results.LL = LLX;
