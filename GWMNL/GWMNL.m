@@ -459,6 +459,12 @@ if EstimOpt.BStrap == 0
             end
             b0 = bhat;
         end
+        if EstimOpt.HessEstFix ~= 1 && any(~isfinite(hess(:)))
+            % The step with which fminunc differences is zero for a parameter that is exactly 0 (one without effect on the
+            % likelihood that started there): NaN.
+            cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from %d to 1 (Dekker (2014) formula) for this and the following locations - the Hessian retained from the optimization is not finite, as happens when a parameter has no effect and stays at 0 \n',EstimOpt.HessEstFix)
+            EstimOpt.HessEstFix = 1;
+        end
         Results.bhat(:, FindIndx) =bhat(:, ones(LocNo,1));
         [LL,J, probs, D] = LL_gwmnl_bs(INPUT.Y, INPUT.Xa,EstimOpt,bhat);
         if EstimOpt.WTP_space > 0 % in WTP-space the derivatives of utility with respect to the parameters take the place of the attributes

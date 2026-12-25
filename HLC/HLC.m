@@ -850,9 +850,7 @@ Results.b0_old = b0;
 if EstimOpt.HessEstFix == 0 && (isempty(Results.hess) || any(~isfinite(Results.hess),'all'))
     % fminunc returns no Hessian if OutputFcn stops it, and NaN for a parameter that is exactly 0, where its step is 0 (a
     % coefficient without effect that started at 0): the same differences of the likelihood at the solution with the usual step
-    if isempty(Results.hess)
-        cprintf(rgb('DarkOrange'),'WARNING: The optimization was stopped and returned no Hessian - it is calculated at the point reached \n')
-    end
+    cprintf(rgb('DarkOrange'),'WARNING: The Hessian retained from the optimization is missing or not finite, as happens when a parameter has no effect and stays at 0 - it is calculated again at the point reached \n')
     OptimOptH = OptimOpt;
     OptimOptH.OutputFcn = [];
     OptimOptH.Display = 'off';

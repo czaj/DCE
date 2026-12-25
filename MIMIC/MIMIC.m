@@ -934,16 +934,12 @@ if EstimOpt.HybridFitOnly
 end
 Results.b0_old = b0;
 
-if EstimOpt.HessEstFix == 0 && isempty(Results.hess) % an optimizer stopped by OutputFcn returns no Hessian
+if EstimOpt.HessEstFix == 0 && (isempty(Results.hess) || any(~isfinite(Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1)),'all'))
+    % The step with which fminunc differences is zero for a parameter that is exactly 0 (with HybridOptimize = 1: at its
+    % starting value), one without effect on the likelihood that started there, such as the coefficient of a covariate that
+    % is the same for all respondents: NaN. No Hessian at all if an output function of the user stopped the optimizer.
     EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
-    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the optimization was stopped and returned no Hessian \n',EstimOpt.HessEstFix)
-end
-if EstimOpt.HessEstFix == 0 && EstimOpt.NumGrad == 0 && any(~isfinite(Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1)),'all')
-    % The step with which fminunc differences the gradient is zero for a parameter that is exactly zero (with
-    % HybridOptimize = 1: at its starting value), and its column is NaN. Such is the coefficient of a covariate
-    % that is the same for all respondents: it has no effect and stays where it starts.
-    EstimOpt.HessEstFix = 5;
-    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to 5 - the Hessian retained from the optimization is not finite, as happens when a free parameter has no effect and stays where it starts \n')
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization is missing or not finite, as happens when a parameter has no effect and stays at 0 \n',EstimOpt.HessEstFix)
 end
 if EstimOpt.HessEstFix == 1
 	f = LL_mimic(INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);

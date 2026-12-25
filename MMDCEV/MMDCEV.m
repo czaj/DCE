@@ -572,6 +572,13 @@ W_NP = reshape(INPUT.W,EstimOpt.NCT,[])';
 W_NP = W_NP(:,1);
 Results.LLdetailed = Results.LLdetailed.*W_NP;
 
+if EstimOpt.HessEstFix == 0 && (isempty(Results.hess) || any(~isfinite(Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1)),'all'))
+    % The step with which fminunc differences is zero for a parameter that is exactly 0 (one without effect on the
+    % likelihood that started there): NaN. No Hessian at all if an output function of the user stopped the optimizer.
+    EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization is missing or not finite, as happens when a parameter has no effect and stays at 0 \n',EstimOpt.HessEstFix)
+end
+
 if EstimOpt.HessEstFix == 1
     if EstimOpt.NumGrad == 0
         [~,Results.jacobian] = probs_mmdcev(INPUT,EstimOpt,Results.bhat);
