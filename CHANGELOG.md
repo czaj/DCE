@@ -710,7 +710,8 @@ Programs can test the identifiers. What stops now used to give a wrong or meanin
 | `MNL:NotAtMaximum` (warning) | the optimizer stopped although a Newton step would still change an estimate by more than 0.1 standard errors |
 | `GMXL:StartingValues`, `LC:StartingValues`, `LCMXL:StartingValues`, `HLC:StartingValues` | starting values from earlier results of a different specification |
 | `<MODEL>:BActive` (MDCEV, MMDCEV) | wrong length of `EstimOpt.BActive` |
-| `MXL:Dist`, `GMXL:Dist`, `LCMXL:Dist`, `HMNL:UnsupportedDist`, `HMXL:UnsupportedDist`, `MMDCEV:Dist` | `Dist` codes that the model does not have; before, most of them were estimated as normal |
+| `MXL:Dist`, `LCMXL:Dist`, `HMNL:UnsupportedDist`, `HMXL:UnsupportedDist` | `Dist` codes that the model does not have; before, they were estimated as normal or as another distribution |
+| `GMXL:Dist`; `MMDCEV:Dist` | `Dist = 5` (Weibull) together with 1 or 2; wrong length of `Dist` |
 | `MNL:HessEstFix` and the same in MXL, LC, LCMXL, HLC; `MNL:ConstVarActive`, `MXL:ConstVarActive`; `MXL:Triang`; `GMXL:Gamma0`; `<MODEL>:NClass`; `HLC:MeaSpecMatrix` | a value that is not allowed |
 | `HMXL:ScoresXm` | `Scores = 1` with `Xm` that vary between choice tasks |
 | `GWMNL:MissingData`, `GWMNL:BandType` | unanswered choice tasks; `BandType` 2 or 3 with `INPUT.Crds2` |
