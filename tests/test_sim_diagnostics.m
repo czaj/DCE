@@ -14,7 +14,9 @@ function test_sim_diagnostics(outDir)
 %      leaves the model estimated and the rest of the diagnostics in place;
 %   4. MXL on the demo data - both parts reach Results.diagnostics.Simulator
 %      and the printed/saved output;
-%   5. every module with draws computes the draw-set check.
+%   5. the hybrid models report the effective draws through the same blocks;
+%   6. GMXL and LCMXL compute the draw-set check; HLC, which has a numerical
+%      gradient, says that it is not available and reports the effective draws.
 %
 % Estimates and standard errors are not affected by any of this.
 
@@ -299,7 +301,37 @@ for k = 1:numel(hybrids)
 end
 
 
-%% 6. every module with draws computes the check
+%% 6. GMXL and LCMXL compute the draw-set check, HLC says why it has none
+
+rs = RandStream('mt19937ar','Seed',82); N = 60; T = 5; A = 3; K = 3; means = [1.2 -.5;.9 .1;.7 1.1];
+X = zeros(A,T,N,K); X(1:A-1,:,:,1:2) = randi(rs,[0 1],A-1,T,N,2); X(1:A-1,:,:,3) = -randi(rs,[1 4],A-1,T,N)/2;
+x = randn(rs,N,1); LV = .6*x+randn(rs,N,1); Y = zeros(A,T,N);
+for n = 1:N
+    v = reshape(X(:,:,n,:),A*T,K)*(means(:,1+(rand(rs) < .45))+[.4;.3;.1].*randn(rs,K,1));
+    [~,c] = max(reshape(v,A,T)-log(-log(rand(rs,A,T))),[],1); Y(:,:,n) = double((1:A)' == c);
+end
+Is = struct('Y',Y(:),'Xa',reshape(X,[],K),'Xstr',repelem(x,A*T),'Xmea',repelem(.5+.8*LV+.5*randn(rs,N,1),A*T));
+Es = struct('NP',N,'NCT',T,'NAlt',A,'NClass',2,'NLatent',1,'MeaSpecMatrix',0,'MeaMatrix',1,'NRep',40,'Display',0, ...
+    'SaveTxtOutput',0,'GPU','cpu','OutputDir',outDir,'ProjectName','sim diagnostics draw set');
+[Is,old,Es,oo] = DataCleanDCE(Is,Es);
+Es.HessEstFix = 5; Es.FullCov = 0; Es.Gamma0 = 0; oo.Display = 'off'; oo.OutputFcn = [];
+global B_backup %#ok<GVMIS>
+B_backup = []; old.MNL = MNL(Is,old,Es,oo);
+specs = {'GMXL',[old.MNL.bhat(:);.4;.3;.2;log(.4)]; 'LCMXL',[means(:);.4;.3;.2;.4;.3;.2;.2]; 'HLC',[means(:);.2;.4;.5;.5;.8;log(.5)]};
+for k = 1:size(specs,1)
+    nm = specs{k,1}; e = Es; if ~strcmp(nm,'HLC'), e.Dist = [0 0 0]; end
+    B_backup = specs{k,2}; r = feval(nm,Is,old,e,oo); B_backup = [];
+    S = r.diagnostics.Simulator;
+    if strcmp(nm,'HLC')
+        assert(isfinite(S.MedianESS) && contains(S.RotationNote,'numerical gradient'),'HLC: effective draws %g, note "%s"',S.MedianESS,S.RotationNote)
+    else
+        assert(isfinite(S.RotatedStepSE) && S.RotatedStepSE > 0 && isempty(S.RotationNote),'%s: shift with other draws %g SE, note "%s"',nm,S.RotatedStepSE,S.RotationNote)
+    end
+    fprintf('SIM_DIAG_DRAW_SET_PASS %-5s shift %.3g SE, effective draws median %.3g %s\n',nm,S.RotatedStepSE,S.MedianESS,S.RotationNote);
+end
+
+
+%% every module puts them in the output
 
 root = fileparts(fileparts(mfilename('fullpath')));
 mods = {'MXL','GMXL','LCMXL','HMNL','HMXL','HLC','MIMIC'};
