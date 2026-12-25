@@ -197,8 +197,8 @@ The output says which were used, and most models return them as `Results.NAME.b0
 
 **Interrupted estimations and second runs.** Every iteration of every estimation is kept in `B_backup`. What an estimation has left there is not used by the next model, unless
 
-- you ask for it with `EstimOpt.UseBackup = 1`. This is how to go on after an interruption (ctrl-c, an error): call the same model again with this option. A script that catches an error and tries again from the last iteration needs it, too;
-- or the same model is estimated again on the same data with the same specification, and `Results` with the first run is passed on. The second run then continues from the first one, and the output says so. This is the usual way to combine two algorithms:
+- you ask for it with `EstimOpt.UseBackup = 1`. This is how to go on after an interruption (ctrl-c, an error): call the same model again with this option, and take the option out before the next model (`EstimOpt = rmfield(EstimOpt,'UseBackup');`), which would otherwise start from the parameters of this one if it has as many. A script that catches an error and tries again from the last iteration needs it, too;
+- or the next estimation is a second run of the same model on the same data with the same specification, and `Results` with the first run is passed on. The second run then continues from the first one, and the output says so. This is the usual way to combine two algorithms:
 
 ```matlab
 OptimOpt.Algorithm = 'trust-region'; OptimOpt.Hessian = 'user-supplied';

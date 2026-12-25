@@ -238,8 +238,8 @@ model ended with an error, in most cases after the estimation, and returned noth
   `Results_old` has no `MNL0` (the statistics that need it are `NaN`). The global `B_backup` is used for starting values only
   when it is a vector with as many elements as the model has parameters: a matrix, as GWMNL leaves it, was taken by some
   models and stopped others.
-- An auxiliary model that a model estimates for its own starting values (MNL in preference space before an MNL in WTP-space, MXL for the bounds
-  of LML) neither reads `B_backup` nor counts as the previous run.
+- An auxiliary model that a model estimates for its own starting values (MNL for MXL, HMNL and HLC, LC for HLC, MNL in preference space before an
+  MNL in WTP-space, MXL for the bounds of LML) neither reads `B_backup` nor counts as the previous run.
 - MIMIC, HMNL, HMXL, HLC, MDCEV and MMDCEV run where the Parallel Computing Toolbox is licensed but not installed.
 - Variables that describe the respondent (`Xc`, `Xt`, `Xstr`, `Xmea`, `Xmea_exp`, `W`) are read from the first choice
   task that has an answer, so the rows of unanswered tasks may hold anything.
@@ -712,6 +712,8 @@ model ended with an error, in most cases after the estimation, and returned noth
   common there, because the model starts at its maximum. Preference space and `StartMatFull = 1` work as before.
 - `Clustered = 1`: no standard errors (`NaN` in `Results.std` and `Results.ihess`) for local models with fewer effective respondents than
   parameters + 1, and a warning with their number. Use a larger bandwidth. Estimates and AIC do not change.
+- `StartMatFull = 1` starts every local model from its own column of a matrix: `Results.GWMNL.b0`, a matrix that you have put into `B_backup`, or,
+  in a second run, the estimates of the first one in `Results`.
 - The default `HessEstFix = 5` takes the observed Hessian of every local model from differences of its analytical gradient; with a numerical
   gradient it is changed to 1, the formula of Dekker (2014), and other values mean the Hessian of the optimizer as before.
 - Trust-region: `HessEstFix = 0` is changed to 1 when the Hessian is user-supplied; works now with `Clustered = 0` and the built-in
@@ -861,7 +863,7 @@ Programs can test the identifiers. What stops now used to give a wrong or meanin
 | `MNL:Xm` (warning) | `INPUT.Xm` with a wrong number of rows is left out |
 
 Printed without `WARNING`: where the starting values come from, or that values in `B_backup` were left aside; the results file that was kept or
-replaced; in HLC, that the default Hessian is the numerical one. Printed as `WARNING:` lines: the change of `HessEstFix`; `tau` of GMXL that is not identified (all coefficients lognormal, `FullCov = 1`); `Xm`, `Xs` or `BActiveClass` in latent class models that do not use them; indicators
+replaced. Printed as `WARNING:` lines: the change of `HessEstFix`; `tau` of GMXL that is not identified (all coefficients lognormal, `FullCov = 1`); `Xm`, `Xs` or `BActiveClass` in latent class models that do not use them; indicators
 with missing values. Spelling was corrected in printed text ("Optimization algorithm", "Measurement equation for:"): scripts that search the
 output for the old words need a change.
 

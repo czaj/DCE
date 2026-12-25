@@ -27,6 +27,8 @@ function Results = GWMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	BandUpper = 5; bandwidth upper bound
 % •	Clustered = 1; standard errors clustered by respondent, none for local models with fewer effective respondents than parameters + 1; 0 - from the inverse of the Hessian
 % •	WeightSum = 1; no particular summing, set to 2 for summing to 1, set to 3 for summing to NP
+% •	StartMatFull = 0; every local model starts from the estimates of the one before it (in WTP-space from its own maximum in preference space); 1 - from its own column of a
+%   matrix NVarA x NP: Results.GWMNL.b0, the global B_backup or, in a second run, the estimates of the first one in Results
 % •	BStrap = 0; set to 1 for bootstrapping (from MATLAB's random stream: set it with rng)
 % o	NBStrap = 100; No of bootstrap replications
 %

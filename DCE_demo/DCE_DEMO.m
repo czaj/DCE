@@ -103,7 +103,7 @@ EstimOpt.NP = length(INPUT.Y)/EstimOpt.NCT/EstimOpt.NAlt; % 789; % Number of res
 % OptimOpt.GradObj = 'off'; % 'off'
 % OptimOpt.FinDiffType = 'central'; % 'forward'
 % OptimOpt.Hessian = 'user-supplied'; % 'off'
-% EstimOpt.HessEstFix = 1; % 0 = use optimization Hessian, 1 = use jacobian-based (BHHH) Hessian, 2 - use high-precision jacobian-based (BHHH) Hessian, 3 - use numerical Hessian, 4 - use analytical Hessian, 5 - use central differences of the analytical gradient (default: 5, or 3 without an analytical gradient; the header of each model says which of these it has)
+% EstimOpt.HessEstFix = 1; % 0 = use optimization Hessian, 1 = use jacobian-based (BHHH) Hessian, 2 - use high-precision jacobian-based (BHHH) Hessian, 3 - use numerical Hessian, 4 - use analytical Hessian, 5 - use central differences at the solution, of the analytical gradient or, where a model has none, of the log-likelihood (default; the header of each model says which of these it has)
 % EstimOpt.ApproxHess = 0;
 
 % EstimOpt.RealMin = 1; % use in the case of numerical errors (possibly for a few iterations only)
