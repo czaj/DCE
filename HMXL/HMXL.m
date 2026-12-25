@@ -1255,6 +1255,13 @@ end
 R2 = R2_hybrid(INPUT.YY,INPUT.XXa,INPUT.Xstr,[],INPUT.Xm,INPUT.Xs,INPUT.MissingInd,err_sliced,EstimOpt,Results.bhat,2);
 % save tmp1
 Results.b0_old = b0;
+if EstimOpt.HessEstFix == 0 && EstimOpt.NumGrad == 0 && any(~isfinite(Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1)),'all')
+    % The step with which fminunc differences the gradient is zero for a parameter that is exactly zero (with
+    % HybridOptimize = 1: at its starting value), and its column is NaN. Such is the coefficient of a covariate
+    % that is the same for all respondents: it has no effect and stays where it starts.
+    EstimOpt.HessEstFix = 5;
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to 5 - the Hessian retained from the optimization is not finite, as happens when a free parameter has no effect and stays where it starts \n')
+end
 if EstimOpt.HessEstFix == 1
     if isequal(OptimOpt.GradObj,'on') && EstimOpt.NumGrad == 0
         [~,Results.jacobian] = LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);
