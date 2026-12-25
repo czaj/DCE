@@ -34,7 +34,7 @@ if any(~isfinite(b0)) || maxAbsB > EstimOpt.MaxAbsB
     [f,g,h] = local_parameter_penalty(b0,EstimOpt,OptimOpt);
     action = 'penalty';
     status = 'parameter_limit';
-    if EstimOpt.RealMin < 2 % the optimizer rejects the point, there is no substitute value
+    if EstimOpt.RealMin < 2 || atStart % the optimizer rejects the point, there is no substitute value; at the starting values an error with every RealMin
         f = NaN;
         action = 'point rejected';
         status = 'rejected';
@@ -93,7 +93,7 @@ try
         [fv,~,diagInfo] = local_repair_fj(fv,[],b0,EstimOpt);
     end
 catch ME
-    if EstimOpt.RealMin >= 2
+    if EstimOpt.RealMin >= 2 && ~atStart
         [f,g,h] = local_failure_penalty(b0,EstimOpt,OptimOpt,ME);
         local_register_eval(b0,f,g,[],[],EstimOpt,'caught_error');
         if EstimOpt.ReportOptimizationDiagnostics ~= 0

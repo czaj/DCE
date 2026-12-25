@@ -162,8 +162,10 @@ end
 function part_limit()
 global MXL_OPT_STATE %#ok<GVMIS>
 D = choices(6,100); D.Xa(:,1) = D.Xa(:,1)/1500; F = struct('Dist',[0 0 0]); % coefficient of attribute 1 about 1500
-err = MException('a:b',''); try, estimate(D,F,[2000;.6;-.4;900;.5;.5]); catch err, end
-assert(strcmp(err.identifier,'MXL:NonFiniteStart') && contains(err.message,'MaxAbsB'),'MXL, starting value above MaxAbsB: "%s".',err.message);
+for k = [0 2]
+    G = F; G.RealMin = k; err = MException('a:b',''); try, estimate(D,G,[2000;.6;-.4;900;.5;.5]); catch err, end
+    assert(strcmp(err.identifier,'MXL:NonFiniteStart') && contains(err.message,'MaxAbsB'),'MXL, starting value above MaxAbsB, RealMin = %d: "%s".',k,err.message);
+end
 MXL_OPT_STATE = struct('eval_count',1e6,'warning_count',10); b = [700;.6;-.4;500;.5;.5]; [r,text] = estimate(D,F,b); count = MXL_OPT_STATE.eval_count; F.MaxAbsB = 1e6; [c,free] = estimate(D,F,b);
 assert(r.RejectedEvaluations > 0 && all(abs(r.bhat) <= 1000) && contains(text,'stopped at the limit EstimOpt.MaxAbsB = 1000'),'MXL, stopped at MaxAbsB: LL %.4f, exit flag %d, %d rejected points, no warning.',r.LL,r.exitf,r.RejectedEvaluations);
 assert(count < 1e6,'MXL: the counters of diagnostic messages of an earlier model were kept.');
