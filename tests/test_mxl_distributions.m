@@ -9,7 +9,8 @@ function test_mxl_distributions(parts)
 %              the second parameter was wrong, and with FullCov = 1 that of the first one
 %              and of the covariances as well.
 % 'estimate'   the default (analytical gradient) gives the same optimum and standard
-%              errors as NumGrad = 1; also with weights and a constrained parameter.
+%              errors as NumGrad = 1; also with weights and a constrained parameter. With weights the
+%              gradient of the weighted likelihood, computed here, is zero at the estimates.
 % 'triangular' Dist = 3, which always stopped: likelihood, starting values, estimation.
 % 'mixed'      Dist 2, 3 or 5-7 together with 4 or 9-17: numerical gradient with a warning.
 % 'scores'     individual scores of every distribution except 5-7: posterior means of the coefficient
@@ -186,7 +187,12 @@ function part_estimate()
 [I,R,E,O] = choices(); weights = .5+mod((1:E.NP)',3)/2; weights = weights/mean(weights);
 for v = {{[4 0 1],0},{[10 0 1],0},{[13 0 1],0},{[4 0 1],1}}
     E.Dist = v{1}{1}; E.FullCov = v{1}{2}; J = I; F = E; if E.FullCov == 0, J.W = weights; end
-    F.HessEstFix = 3; F.NumGrad = 1; a = estimate([],J,R,F,O); F.NumGrad = 0; r = estimate([],J,R,F,O); F.HessEstFix = 5; h = estimate([],J,R,F,O);
+    F.HessEstFix = 3; F.NumGrad = 1; a = estimate([],J,R,F,O); F.NumGrad = 0; F.Drawskeep = 1; r = estimate([],J,R,F,O); F.HessEstFix = 5; h = estimate([],J,R,F,O);
+    if E.FullCov == 0 % the estimates maximise the likelihood weighted with the weights given
+        q = r.INPUT; g = zeros(1,numel(r.bhat));
+        for k = 1:numel(g), e = zeros(numel(g),1); e(k) = 1e-5; g(k) = (weights'*LL_mxl(q.YY,q.XXa,q.XXm,q.Xs,r.err,r.EstimOpt,r.bhat+e)-weights'*LL_mxl(q.YY,q.XXa,q.XXm,q.Xs,r.err,r.EstimOpt,r.bhat-e))/2e-5; end
+        assert(max(abs(g),[],'includenan') < 1e-2,'MXL with weights, Dist %s: the gradient of the weighted likelihood at the estimates is %s.',mat2str(E.Dist),mat2str(g,3));
+    end
     assert(r.exitf > 0 && abs(r.LL-a.LL) < 1e-4,'MXL, Dist %s, FullCov %d: LL %.6f (exit %d), with the numerical gradient %.6f.',mat2str(E.Dist),E.FullCov,r.LL,r.exitf,a.LL);
     gap = max(abs(h.std./r.std-1)); assert(gap < 1e-3,'MXL, Dist %s: SE with HessEstFix 3 and 5 differ by %.2g.',mat2str(E.Dist),gap);
     fprintf('MXL_ESTIMATION_PASS Dist %s, FullCov %d: LL %.4f, difference from the numerical gradient %.1e, SE of HessEstFix 3 and 5 %.1e\n',mat2str(E.Dist),E.FullCov,r.LL,r.LL-a.LL,gap);
