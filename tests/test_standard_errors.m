@@ -1,15 +1,17 @@
 function test_standard_errors(models)
-% The ordinary standard errors of LC, LCMXL, GMXL, LML and HLC: the default ones (HessEstFix = 0,
-% the Hessian kept by the optimizer) equal those of the numerical Hessian (HessEstFix = 3), with
-% weights, and the robust ones (RobustStd = 1; LML has none) equal a sandwich made here from a newly
-% computed Hessian and the scores of the respondents (HessEstFix = 1), without weights.
+% The ordinary standard errors of LC, LCMXL, GMXL, LML and HLC. The default ones (HessEstFix = 0, the
+% Hessian kept by the optimizer) equal those of the numerical Hessian (HessEstFix = 3; in LCMXL those
+% of the differences of the gradient, HessEstFix = 5), with weights. The robust ones (RobustStd = 1;
+% LML has none) equal a sandwich made here from a newly computed Hessian and the scores of the
+% respondents (HessEstFix = 1), without weights.
 %   test_standard_errors({'LC','GMXL'})   selected models
 if nargin < 1, models = {'LC','LCMXL','GMXL','LML','HLC'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for m = cellstr(models)
     timer = tic; hlc = strcmp(m{1},'HLC');
     [I,R,E,O,b] = choices(m{1},1); n = numel(b);
-    E.HessEstFix = 3; ref = estimate(m{1},b,I,R,E,O); D = ref.diagnostics;
+    E.HessEstFix = 3; if strcmp(m{1},'LCMXL'), E.HessEstFix = 5; end % the numerical Hessian of its 13 parameters takes minutes
+    ref = estimate(m{1},b,I,R,E,O); D = ref.diagnostics;
     assert(ref.exitf > 0 && all(ref.std(1:n) > 0) && D.MinEigHessian > 0 && isfinite(D.MaxAbsGradient) && isfinite(D.MedianSERatioBHHH) ~= hlc, ...
         '%s: exit flag %d, standard errors %s, smallest eigenvalue of the Hessian %.3g, SE(BHHH)/SE(H) %.3g.',m{1},ref.exitf,mat2str(ref.std(1:n)',3),D.MinEigHessian,D.MedianSERatioBHHH);
     E.HessEstFix = 0; r = estimate(m{1},ref.bhat(1:n),I,R,E,O);

@@ -117,7 +117,7 @@ for model = {'HMXL','HMNL','MIMIC'}
             o.HybridBlockSize = 0; o.RealMin = 1; a{end-1} = o; fo = feval(entry,a{:}); [~,go] = feval(entry,a{:});
             h = 1e-5; ap = a; am = a; ap{end}(end) = ap{end}(end)+h; am{end}(end) = am{end}(end)-h;
             d = [relative(fo,f),relative(go(:,end),(feval(entry,ap{:})-feval(entry,am{:}))/(2*h))];
-            assert(d(1) < 1e-9 && d(2) < 1e-6,'%s, indicator of type %d, theta = %d, RealMin = 1: the old code differs by %.2g, its derivative with respect to theta by %.2g.',model{1},type,theta,d);
+            assert(d(1) < 1e-9 && d(2) < 1e-6,'%s, indicator of type %d, theta = %d, RealMin = 1: the old code differs by %.2g, its derivative with respect to theta by %.2g.',model{1},type,theta,d(1),d(2));
         end
         if strcmp(model{1},'MIMIC'), continue; end
         o.Dist(1) = 2; o.HybridBlockSize = []; a{end-1} = o; f1 = feval(entry,a{:}); o.RealMin = 0; a{end-1} = o; f = feval(entry,a{:});
