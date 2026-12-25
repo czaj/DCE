@@ -476,9 +476,7 @@ if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
     Results.hess = Results.jacobian'*Results.jacobian;
 end
 % Results.ihess = inv(Results.hess);
-% differences of the likelihood (HessEstFix = 3) give a parameter without effect an exact zero on the diagonal and rounding noise elsewhere
-noCurvature = diag(Results.hess)' == 0 & all(abs(Results.hess) <= 1e-8*max(abs(Results.hess(:))),1);
-EstimOpt.BLimit = ((all(Results.hess == 0,1) | noCurvature) & EstimOpt.BActive == 1);
+EstimOpt.BLimit = (full(diag(Results.hess))' == 0 & EstimOpt.BActive == 1); % own curvature only: the cross terms are rounding noise in the numerical Hessian and NaN from fminunc for a parameter held at 0
 EstimOpt.BActive(EstimOpt.BLimit == 1) = 0; % zero curvature: report without SE, invert the rest
 Results.hess = Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1);
 [Results.ihess, Results.HessDiagnostics] = hessianInverse(Results.hess,'MDCEV',true);

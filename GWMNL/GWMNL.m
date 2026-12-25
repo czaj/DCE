@@ -495,19 +495,20 @@ if EstimOpt.BStrap == 0
             Indx2 = [Indx2, (FindIndx(j)-1)*EstimOpt.NCT+1:FindIndx(j)*EstimOpt.NCT];
         end
 
+        free = full(diag(Omega)) ~= 0; % a parameter without effect on the likelihood has no curvature: no standard error, the others keep theirs
+        InvOmega = zeros(EstimOpt.NVarA);
+        InvOmega(free,free) = inv(Omega(free,free));
         if EstimOpt.Clustered == 1
-            InvOmega = inv(Omega);
             J = J.*Weights_n(1:EstimOpt.NAlt-1:end,ones(EstimOpt.NVarA,1));
             J = reshape(J, EstimOpt.NCT, EstimOpt.NP, EstimOpt.NVarA);
             J = reshape(sum(J,1),[EstimOpt.NP,EstimOpt.NVarA]);
             U = J'*J;
             InvOmega = InvOmega*U*InvOmega;
-        else
-            InvOmega = inv(Omega);
         end
 
         %InvOm = Omega\(XXstar');
         stdx = sqrt(diag(InvOmega));
+        stdx(~free) = NaN;
         Results.ihess(:,:,FindIndx) = InvOmega(:,:, ones(LocNo,1));
         Results.std(:, FindIndx) =stdx(:, ones(LocNo,1));
         HX(n) = trace(XXstar(Indx1,:)*InvOmega*VXl(:,Indx1));

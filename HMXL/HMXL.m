@@ -1304,7 +1304,7 @@ if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
     Results.hess = Results.hess(EstimOpt.BLimit(EstimOpt.BActive == 1) == 0,EstimOpt.BLimit(EstimOpt.BActive == 1) == 0);
     EstimOpt.BActive(EstimOpt.BLimit == 1) = 0;
 else
-    EstimOpt.BLimit = (all(Results.hess == 0,1) & EstimOpt.BActive == 1);
+    EstimOpt.BLimit = (full(diag(Results.hess))' == 0 & EstimOpt.BActive == 1); % own curvature only: the cross terms are rounding noise in the numerical Hessian and NaN from fminunc for a parameter held at 0
     EstimOpt.BActive(EstimOpt.BLimit == 1) = 0; % zero curvature: report without SE, invert the rest
     Results.hess = Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1);
 end
