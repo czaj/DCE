@@ -1105,9 +1105,9 @@ Tail(3:17,1) = {'LL at convergence';'LL at constant(s) only';strcat('McFadden''s
 Tail(3:11,2) = num2cell(Results.stats); % "at constants only" is the measurement model here: no need for MNL0
 
 if any(INPUT.W ~= 1)
-    Tail(13,2) = {'weighted maximum likelihood'};
+    Tail(13,2) = {'weighted simulated maximum likelihood'};
 else
-    Tail(13,2) = {'maximum likelihood'};
+    Tail(13,2) = {'simulated maximum likelihood'};
 end
 
 switch EstimOpt.Draws

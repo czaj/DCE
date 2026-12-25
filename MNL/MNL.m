@@ -421,7 +421,7 @@ end
 
 if EstimOpt.Display ~= 0
     fprintf('\n')
-    cprintf('Opmization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
+    cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
     if strcmp(OptimOpt.GradObj,'on')
         if EstimOpt.NumGrad == 0
             cprintf('Gradient: '); cprintf('*Black','user-supplied, analytical \n')

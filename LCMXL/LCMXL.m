@@ -1027,9 +1027,9 @@ if isnan(LL0) % without the constants-only model two of the statistics are not d
 end
 
 if any(INPUT.W ~= 1)
-    Tail(13,2) = {'weighted maximum likelihood'};
+    Tail(13,2) = {'weighted simulated maximum likelihood'};
 else
-    Tail(13,2) = {'maximum likelihood'};
+    Tail(13,2) = {'simulated maximum likelihood'};
 end
 
 switch EstimOpt.Draws
