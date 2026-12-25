@@ -15,6 +15,8 @@ function test_mdcev_options(parts,outDir)
 %               with HessEstFix = 0 the standard errors come from the observed Hessian also with
 %               trust-region and its built-in Hessian (they were BHHH standard errors), in MMDCEV
 %               also when only the standard deviation of a fixed coefficient is held.
+%               OptimOpt.HessianFcn = 'objective', the current name of Hessian = 'user-supplied', works
+%               (the models stopped: "Output argument h ... not assigned").
 % 'kept'        HessEstFix = 0 where fminunc keeps no observed Hessian. NumGrad = 1: it differenced the
 %               numerical gradient again and no standard error was reported; L-BFGS: it returns no
 %               Hessian and the models stopped after the estimation. HessEstFix is changed to 3 or
@@ -109,6 +111,9 @@ for m = {'MDCEV','MMDCEV'}
         assert(isequal(isfinite(q.std),free) && max(abs(q.std(free)./r.std(free)-1)) < 1e-2,'%s, %s, HessEstFix = 0: standard errors [%s], from the observed Hessian [%s].',m{1},strjoin(s{1},' '),num2str(q.std'),num2str(r.std'));
         assert(abs(q.LL-r.LL) < 1e-5,'%s, %s: LL %.6f, %.6f with quasi-newton.',m{1},strjoin(s{1},' '),q.LL,r.LL);
     end
+    O = optimoptions('fminunc','Algorithm','trust-region','SpecifyObjectiveGradient',true,'Display','off'); P = O; O.HessianFcn = 'objective'; P.Hessian = 'user-supplied';
+    q = estimate(m{1},I,R,E,O); r = estimate(m{1},I,R,E,P);
+    assert(isequal(q.bhat,r.bhat) && isequaln(q.std,r.std),'%s: HessianFcn = ''objective'' and Hessian = ''user-supplied'' must be the same.',m{1});
     fprintf('%s_HELD_PASS\n',m{1});
 end
 end

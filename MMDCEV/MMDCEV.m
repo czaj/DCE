@@ -69,6 +69,9 @@ if nargin == 3
 elseif nargin < 4
     error('MMDCEV:Arguments','Too few input arguments for MMDCEV(INPUT,Results_old,EstimOpt,OptimOpt)')
 end
+if isobject(OptimOpt) && isprop(OptimOpt,'HessianFcn') && isequal(OptimOpt.HessianFcn,'objective')
+    OptimOpt.Hessian = 'user-supplied'; % the earlier name of the same setting, which is read below and in LL_mmdcev_MATlike
+end
 
 EstimOpt.NVarA = size(INPUT.Xa,2);
 NVarA = EstimOpt.NVarA;

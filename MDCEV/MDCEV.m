@@ -70,6 +70,9 @@ if nargin == 3
 elseif nargin < 4
     error('MDCEV:Arguments','Too few input arguments for MDCEV(INPUT,Results_old,EstimOpt,OptimOpt)')
 end
+if isobject(OptimOpt) && isprop(OptimOpt,'HessianFcn') && isequal(OptimOpt.HessianFcn,'objective')
+    OptimOpt.Hessian = 'user-supplied'; % the earlier name of the same setting, which is read below and in LL_mdcev_MATlike
+end
 
 warning off MATLAB:mir_warning_maybe_uninitialized_temporary
 
