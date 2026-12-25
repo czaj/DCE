@@ -19,4 +19,5 @@ if isequal(OptimOpt.GradObj,'on')
     end
 end
 LL = LL.*W;
+if any(~isfinite(b0)), LL(:) = NaN; end % with EstimOpt.RealMin > 0 and in the old likelihood it has a floor there
 f = trial_points('check','HLC',sum(LL),g,LL,j); % NaN: the optimizer rejects the point

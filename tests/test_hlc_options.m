@@ -67,7 +67,8 @@ function test_hlc_options(parts)
 % 'checks'  EstimOpt.HessEstFix = 6 stopped HLC after the estimation; an unknown MeaSpecMatrix gave
 %          "No starting values available"; HMNL results with a scale parameter gave "Unexpected
 %          measurement parameter count". Now the errors HLC:HessEstFix, HLC:MeaSpecMatrix and
-%          HLC:StartingValues before the estimation.
+%          HLC:StartingValues before the estimation. NaN in the starting values with RealMin > 0 or the
+%          old likelihood was returned as the solution (exitf = 1): HLC:NonFiniteStart, as with RealMin = 0.
 % 'trustregion'  OptimOpt.Algorithm = 'trust-region': HLC switched the user-supplied gradient off
 %          and fminunc refused to start. It uses the numerical gradient with the BHHH Hessian; from
 %          the solution of the quasi-Newton algorithm it does not move.
@@ -320,6 +321,9 @@ try, estimate(b,J,R,F,O,0); catch problem, ids{2} = problem.identifier; end
 F.HessEstFix = 1; F.MeaSpecMatrix = [0 7];
 try, estimate(b,J,R,F,O,0); catch problem, ids{3} = problem.identifier; end
 assert(isequal(ids,{'HLC:StartingValues','HLC:HessEstFix','HLC:MeaSpecMatrix'}),'HLC: expected the errors HLC:StartingValues, HLC:HessEstFix and HLC:MeaSpecMatrix, got "%s", "%s" and "%s".',ids{:});
+c = b; c(1) = NaN; [J,R,F,O] = prepare(I,E); F(2) = F; F(1).RealMin = 1; F(2).HybridBlockSize = 0; ids = {'',''}; % both replace a likelihood that is not finite by a floor
+for k = 1:2, try, estimate(c,J,R,F(k),O,2); catch problem, ids{k} = problem.identifier; end, end
+assert(all(strcmp(ids,'HLC:NonFiniteStart')),'HLC, NaN in the starting values: expected the error HLC:NonFiniteStart with RealMin = 1 and with the old likelihood, got "%s" and "%s".',ids{:});
 fprintf('HLC_CHECKS_PASS\n');
 end
 
