@@ -39,7 +39,10 @@ measured performance from recommended practice.
   covariance option remains applicable. The default, `HessEstFix = 0`, is
   changed to it (to 3 with a numerical gradient), with a message, where the matrix
   the optimizer returns gives no valid standard errors: with `ConstVarActive = 1`,
-  `NumGrad = 1` and L-BFGS.
+  `NumGrad = 1` and L-BFGS, and when an `OutputFcn` stops the optimization. It is not
+  changed with a trust-region algorithm and `OptimOpt.Hessian = 'user-supplied'`: the
+  models supply BHHH, so the standard errors are BHHH, too, as the output says. Set
+  `HessEstFix = 5` for those of the observed Hessian.
 
 `clear hybrid_likelihood` releases the current cache and resets GPU selection.
 Changed data, options, model or process pool replace the cache; changed
@@ -71,11 +74,11 @@ Fields of `EstimOpt`, all optional. MIMIC ignores those that concern choices.
 | `StrMatrix` | - | `NLatent` x columns of `Xstr`, or one column for all covariates: 0 leaves the covariate out of the structural equation |
 | `LVMatrix` | - | `NVarA` x `NLatent`: 0 leaves out the interaction of the attribute with the latent variable |
 | `ScaleLV` | 0 | 1: the latent variables enter the scale of utility as well, as `exp(b*LV)` |
-| `Dist` | 0 | HMXL: -1 constant, 0 normal, 1 lognormal, 2 normal censored at zero; HMNL transforms the coefficient, which varies with the latent variables only: 0 and -1 as it is, 1 its exponent, 2 `max(b,0)`. Other values are an error |
+| `Dist` | 0; HMXL in WTP-space: 1 for the monetary attributes | HMXL: -1 constant, 0 normal, 1 lognormal, 2 normal censored at zero; HMNL transforms the coefficient, which varies with the latent variables only: 0 and -1 as it is, 1 its exponent, 2 `max(b,0)`. Other values are an error |
 | `CountCut` | 80 | larger counts are set to it (types 3-6) |
 | `MissingIndMea` | - | 1 marks an indicator as missing in addition to NaN and Inf; the size of `INPUT.Xmea`, or one row per respondent |
 | `NamesLV`; `NamesStr`, `NamesMea`, `NamesMeaExp` | `LV 1`, ...; numbers | names in the tables |
-| `MaxAbsB` | 1000 | HMNL and HMXL reject a point with a larger parameter (in absolute value), also when the maximum lies there: rescale the variable or raise the limit |
+| `MaxAbsB` | 1000 | HMNL and HMXL reject a point with a larger parameter (in absolute value), also when the maximum lies there: rescale the variable or raise the limit. Starting values beyond it are an error |
 | `RealMin` | 0 | 1: floor of `realmin` for the simulated probability; 2 and 3: penalties and floors (`ProbMin`, 1e-300) instead of rejected points, 3 also limits the gradient (`MaxAbsGrad`) |
 | `MaxExp`, `SigmaMin` | 50, 1e-8 | limits of the exponents of thresholds and `sigma` |
 
