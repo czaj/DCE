@@ -33,7 +33,8 @@ function test_lc_options(parts)
 %          where LC takes the numerical gradient itself, fminunc differenced a gradient that is a
 %          finite difference (no standard errors, or wrong ones); with ConstVarActive = 1 fmincon
 %          returned its quasi-Newton approximation; with L-BFGS fminunc returns none and LC
-%          stopped after the estimation. They equal those of the numerical Hessian.
+%          stopped after the estimation. They equal those of the numerical Hessian. The same when an
+%          output function of the user stops fminunc, which then returns no Hessian either.
 % 'robust'  EstimOpt.RobustStd = 1: the sandwich covariance (Results.ihess) was symmetric only up
 %          to rounding, so with an ill-conditioned Hessian the simulation of the class shares
 %          failed and their standard errors were missing without a word. It is symmetric.
@@ -62,7 +63,11 @@ function test_lc_options(parts)
 % 'held'   trust-region with the Hessian it builds itself did not hold a parameter with
 %          BActive = 0: it moved, and the table showed it as held. It stays at its starting
 %          value, and the solution is that of the quasi-Newton algorithm.
-if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped','checks','trustregion','syntax','backup','held'}; end
+% 'zero'   an attribute without any effect (it never varies) gets no standard errors, the other
+%          parameters keep theirs. With the default Hessian they had none if a coefficient of that
+%          attribute started at 0, or if another parameter was held at 0: fminunc differences with
+%          a step of 0 for a parameter that is exactly 0 and returns NaN.
+if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped','checks','trustregion','syntax','backup','held','zero'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -185,6 +190,8 @@ function part_hessian()
 [J,R,F,O] = prepare(I,E); F.HessEstFix = 3; reference = estimate(b,J,R,F,O,[]);
 F.HessEstFix = 0; F.NumGrad = 1; check('NumGrad = 1',estimate(reference.bhat,J,R,F,O,[]),reference,3);
 F.NumGrad = 0; for name = {'lbfgs',{'lbfgs',7}}, P = O; P.HessianApproximation = name{1}; check('L-BFGS',estimate(reference.bhat,J,R,F,P,[]),reference,5); end
+P = O; P.OutputFcn = @(x,values,state) strcmp(state,'iter') && values.iteration >= 3; s = estimate(b,J,R,F,P,[]);
+assert(s.exitf == -1 && s.EstimOpt.HessEstFix == 5 && s.LL < reference.LL,'LC, stopped by an output function: exit flag %d, HessEstFix used %d (5 expected).',s.exitf,s.EstimOpt.HessEstFix);
 [J,R,F,O] = prepare(I,E); F.BActive = active; F.HessEstFix = 3; reference = estimate(b,J,R,F,O,[]);
 E.ConstVarActive = 1; [J,R,F,O] = prepare(I,E); F.BActive = active; F.HessEstFix = 0; check('ConstVarActive = 1',estimate(reference.bhat,J,R,F,O,[]),reference,5);
 E.ConstVarActive = 0; skipped = false(E.NCT,E.NP); skipped(2,1:3:end) = true; skipped(4,2:3:end) = true;
@@ -290,6 +297,16 @@ quasi = estimate(b,J,R,F,O,[]); O.Algorithm = 'trust-region'; O.Hessian = 'off';
 r = estimate(b,J,R,F,O,[]); stay = estimate(quasi.bhat,J,R,F,O,[]);
 assert(r.bhat(2) == b(2) && stay.bhat(2) == b(2) && r.exitf > 0 && abs(stay.LL-quasi.LL) < 1e-6,'LC, trust-region: a parameter held at %.4f ends at %.4f; LL from the quasi-Newton solution %.6f (%.6f).',b(2),r.bhat(2),stay.LL,quasi.LL);
 fprintf('LC_HELD_TRUST_REGION_PASS LL %.6f, quasi-Newton %.6f\n',r.LL,quasi.LL);
+end
+
+%% Parameters that are exactly zero and an attribute without effect
+function part_zero()
+[I,E,b] = choices(0); I.Xa(:,2) = 0; none = [2 5]; n = numel(b); [J,R,F,O] = prepare(I,E); F.HessEstFix = 0;
+start = b; start(none) = 0; r = estimate(start,J,R,F,O,[]);
+assert(isequal(find(isnan(r.std))',none) && r.stats(9) == n,'LC, an attribute without effect whose coefficients start at 0: no standard errors at %s (%s expected), k = %d.',mat2str(find(isnan(r.std))'),mat2str(none),r.stats(9));
+F.BActive = ones(1,n); F.BActive(1) = 0; start = b; start(1) = 0; r = estimate(start,J,R,F,O,[]);
+assert(isequal(find(isnan(r.std))',[1 none]) && r.stats(9) == n-1,'LC, an attribute without effect and a parameter held at 0: no standard errors at %s (%s expected), k = %d.',mat2str(find(isnan(r.std))'),mat2str([1 none]),r.stats(9));
+fprintf('LC_ZERO_PARAMETERS_PASS\n');
 end
 
 %% Helpers

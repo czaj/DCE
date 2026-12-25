@@ -548,6 +548,13 @@ else
     R2 = mean(exp(-Results.LLdetailed/EstimOpt.NCT),1);
 end
 
+if EstimOpt.HessEstFix == 0 && (isempty(Results.hess) || any(isnan(Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1)),'all'))
+    % fminunc returns no Hessian when an output function of the user stops it, and NaN for a parameter that is
+    % exactly 0 (one without effect on the likelihood that started at 0), for which it differences with a step of 0
+    EstimOpt.HessEstFix = 3 + 2*(EstimOpt.NumGrad == 0);
+    cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the optimizer returned no Hessian, or NaN for a parameter that is exactly 0 \n',EstimOpt.HessEstFix)
+end
+
 if EstimOpt.HessEstFix == 1
     f = LL_lc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xs,INPUT.MissingInd,EstimOpt,Results.bhat);
     Results.jacobian = numdiff(@(B) INPUT.W.*LL_lc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xs,INPUT.MissingInd,EstimOpt,B),INPUT.W.*f,Results.bhat,isequal(OptimOpt.FinDiffType,'central'),EstimOpt.BActive);
@@ -592,7 +599,7 @@ end
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
     Results.hess = Results.jacobian'*Results.jacobian;
 end
-EstimOpt.BLimit = (all(Results.hess == 0,1) & EstimOpt.BActive == 1);
+EstimOpt.BLimit = (all(Results.hess(EstimOpt.BActive == 1,:) == 0,1) & EstimOpt.BActive == 1); % without the rows of held parameters: NaN from fminunc if held at 0
 EstimOpt.BActive(EstimOpt.BLimit == 1) = 0; % zero curvature: report without SE, invert the rest
 Results.hess = Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1);
 [Results.ihess, Results.HessDiagnostics] = hessianInverse(Results.hess,'LC',true);

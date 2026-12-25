@@ -47,9 +47,9 @@ function test_lcmxl_options(parts)
 %          is not the observed one: with a numerical gradient (NumGrad = 1, which LCMXL itself
 %          sets for Dist = 2) fminunc differenced a gradient that is a finite difference and
 %          there were no standard errors; with ConstVarActive = 1 fmincon returned its
-%          quasi-Newton approximation; with L-BFGS fminunc returns none and LCMXL stopped after
-%          the estimation. They equal those of the analytical gradient under fminunc with the
-%          same BActive.
+%          quasi-Newton approximation; with L-BFGS, or when an output function of the user stops
+%          it, fminunc returns none and LCMXL stopped after the estimation. They equal those of
+%          the analytical gradient under fminunc with the same BActive.
 % 'gradient'  unavailable alternatives, two monetary attributes in WTP-space, a coefficient that
 %          is lognormal in one class only: LCMXL switched to the numerical gradient ("not
 %          supported by analytical gradient"), much slower and, with the default Hessian, without
@@ -87,7 +87,11 @@ function test_lcmxl_options(parts)
 % 'held'   trust-region with the Hessian it builds itself did not hold a parameter with
 %          BActive = 0: it moved, and the table showed it as held. It stays at its starting
 %          value, and the solution is that of the quasi-Newton algorithm.
-if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream','skipped','dist','checks','flat','syntax','backup','held'}; end
+% 'zero'   an attribute without any effect (it never varies) gets no standard errors, the other
+%          parameters keep theirs with the default Hessian also if the model has a constant
+%          coefficient (its st. deviation is held at 0) or if coefficients without effect start at
+%          0: fminunc differences with a step of 0 for a parameter that is exactly 0 (NaN).
+if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','gradient','dispersion','robust','stream','skipped','dist','checks','flat','syntax','backup','held','zero'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -259,6 +263,8 @@ c = estimate(held.bhat,J,R,F,O,[]); q = c.std(free)./held.std(free);
 assert(c.EstimOpt.HessEstFix == 3 && all(isfinite(q)) && max(abs(q-1)) < .02,'LCMXL, NumGrad = 1 with the default Hessian: HessEstFix used %d (3 expected), %d of %d standard errors, relative to those of the analytical gradient %.3f to %.3f.',c.EstimOpt.HessEstFix,sum(isfinite(q)),sum(free),min(q),max(q));
 F.NumGrad = 0; O.HessianApproximation = 'lbfgs'; l = estimate(held.bhat,J,R,F,O,[]); p = l.std(free)./held.std(free);
 assert(l.EstimOpt.HessEstFix == 5 && all(isfinite(p)) && max(abs(p-1)) < .02,'LCMXL, L-BFGS with the default Hessian: HessEstFix used %d (5 expected), %d of %d standard errors, relative to those of BFGS %.3f to %.3f.',l.EstimOpt.HessEstFix,sum(isfinite(p)),sum(free),min(p),max(p));
+[J,R,F,O] = prepare(I,E); F.HessEstFix = 0; O.OutputFcn = @(x,values,state) strcmp(state,'iter') && values.iteration >= 3; s = estimate(b,J,R,F,O,[]);
+assert(s.exitf == -1 && s.EstimOpt.HessEstFix == 5,'LCMXL, stopped by an output function: exit flag %d, HessEstFix used %d (5 expected).',s.exitf,s.EstimOpt.HessEstFix);
 fprintf('LCMXL_OPTIMIZER_HESSIAN_PASS relative standard errors: ConstVarActive = 1 %.4f to %.4f, NumGrad = 1 %.4f to %.4f, L-BFGS %.4f to %.4f\n',min(ratio),max(ratio),min(q),max(q),min(p),max(p));
 end
 
@@ -387,6 +393,17 @@ quasi = estimate(b,J,R,F,O,[]); O.Algorithm = 'trust-region'; O.Hessian = 'off';
 r = estimate(b,J,R,F,O,20); stay = estimate(quasi.bhat,J,R,F,O,[]);
 assert(r.bhat(2) == b(2) && stay.bhat(2) == b(2) && abs(stay.LL-quasi.LL) < 1e-6,'LCMXL, trust-region: a parameter held at %.4f ends at %.4f; LL from the quasi-Newton solution %.6f (%.6f).',b(2),r.bhat(2),stay.LL,quasi.LL);
 fprintf('LCMXL_HELD_TRUST_REGION_PASS LL %.6f, quasi-Newton %.6f\n',r.LL,quasi.LL);
+end
+
+%% Parameters that are exactly zero and an attribute without effect
+function part_zero()
+[I,E,b] = choices(); I.Xa(:,2) = 0; E.Dist = [-1 0 1]; [J,R,F,O] = prepare(I,E); F.HessEstFix = 0; none = [2 5 8 11]; held = [7 10];
+for start = [0 1]
+    c = b; if start == 0, c(none) = 0; end
+    r = estimate(c,J,R,F,O,10); missing = find(isnan(r.std))'; expected = sort([none held]);
+    assert(isequal(missing,expected) && r.stats(9) == numel(b)-2,'LCMXL, an attribute without effect and a constant coefficient: no standard errors at %s (%s expected), k = %d.',mat2str(missing),mat2str(expected),r.stats(9));
+end
+fprintf('LCMXL_ZERO_PARAMETERS_PASS\n');
 end
 
 %% Helpers
