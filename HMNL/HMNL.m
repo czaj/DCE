@@ -900,7 +900,7 @@ if ~exist('b0','var')
         else
             EstimOpt0.BActive = ones(1,numel(idx0));
         end
-        Results.MNL_LV = MNL(INPUT0,[],EstimOpt0,OptimOpt0);
+        Results.MNL_LV = dceWithoutBackup(@() MNL(INPUT0,[],EstimOpt0,OptimOpt0));
         b0 = zeros(EstimOpt.NVarA*(1+EstimOpt.NVarM+EstimOpt.NLatent)+EstimOpt.NVarS,1); % zeros for the latent variables left out
         b0(idx0) = Results.MNL_LV.bhat;
         b0 = [b0;Results_old.MIMIC.bhat];

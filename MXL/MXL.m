@@ -474,7 +474,7 @@ if EstimOpt.FullCov == 0
             OptimOpt_tmp.Display = 'off';
             OptimOpt_tmp.FunValCheck= 'off';
             OptimOpt_tmp.Diagnostics = 'off';
-            Results_old.MNL = MNL(INPUT,Results_old,EstimOpt_tmp,OptimOpt_tmp);            
+            Results_old.MNL = dceWithoutBackup(@() MNL(INPUT,Results_old,EstimOpt_tmp,OptimOpt_tmp));
         end        
         Results_old.MNL.bhat = Results_old.MNL.bhat(:);
         % b0 = [length(EstimOpt.NVarA) first parameters; length(EstimOpt.NVarA) second
@@ -610,7 +610,7 @@ else % EstimOpt.FullCov == 1
                 OptimOpt_tmp.Display = 'off';
                 OptimOpt_tmp.FunValCheck= 'off';
                 OptimOpt_tmp.Diagnostics = 'off';
-                Results_old.MNL = MNL(INPUT,Results_old,EstimOpt_tmp,OptimOpt_tmp);
+                Results_old.MNL = dceWithoutBackup(@() MNL(INPUT,Results_old,EstimOpt_tmp,OptimOpt_tmp));
             end
             Results_old.MNL.bhat = Results_old.MNL.bhat(:);
             b0 = [Results_old.MNL.bhat(1:NVarA);zeros(sum(1:NVarA),1);Results_old.MNL.bhat(NVarA+1:end)];

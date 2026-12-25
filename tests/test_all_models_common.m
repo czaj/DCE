@@ -16,7 +16,8 @@ function test_all_models_common(parts,models,complete)
 %             w*g*g', the middle of the robust covariance matrix that of w^2*g*g', with the scores g of a run
 %             without weights. HessEstFix = 0 is changed where the optimizer gets the BHHH matrix with squared weights.
 % 'backup'    The global B_backup: values of the user are starting values; those that an estimation has left
-%             only for a second run of the same model on the same data, or with EstimOpt.UseBackup = 1.
+%             only for a second run of the same model on the same data, or with EstimOpt.UseBackup = 1. A run that stops
+%             before its first iteration leaves nothing, and an auxiliary model (MXL, HMNL, HLC) is not the previous run.
 % 'retained'  EstimOpt.HessEstFix = 0 takes the Hessian of the optimizer. Where the
 %             optimizer has none of the likelihood - numerical gradient (NumGrad = 1), L-BFGS,
 %             fmincon (ConstVarActive = 1), an OutputFcn that stops the search - the option is changed
@@ -104,11 +105,11 @@ end
 
 %% Starting values from B_backup
 function problems = part_backup(S)
-global B_backup B_backup_auto %#ok<GVMIS>
-problems = {}; kept = {B_backup,B_backup_auto}; putBack = onCleanup(@() setBackup(kept{:})); %#ok<NASGU>
+global B_backup B_backup_auto B_backup_run %#ok<GVMIS>
+problems = {}; kept = {B_backup,B_backup_auto,B_backup_run}; putBack = onCleanup(@() setBackup(kept{:})); %#ok<NASGU>
 if strcmp(S.name,'GWMNL'), S.E.StartMatFull = 1; S.b = S.b*ones(1,S.E.NP); end
 f = S.field; O = S.O; O.MaxIter = 2; O.OutputFcn = @outputf; E = S.E; E.HessEstFix = 1; R = S.R; R.(f).b0 = [S.b*.8;S.last]; name = S.name; I = S.I; %#ok<NASGU>
-evalc('r = feval(name,I,R,E,O)'); left = {B_backup,B_backup_auto}; b = left{2}; % two iterations: the parameters stay in B_backup
+evalc('r = feval(name,I,R,E,O)'); left = {B_backup,B_backup_auto,B_backup_run}; b = left{2}; % two iterations: the parameters stay in B_backup
 if ~isequal(b(:),reshape(r.bhat(1:numel(b)),[],1)) || isequal(left{1},b) || max(abs(left{1}(:)-b(:))) > 2*eps(max(abs(b(:)))), problems{end+1} = 'B_backup is not the marked copy of the estimates'; return, end
 if isfield(r,'b0'), problems{end+1} = 'the results have a field b0, which a second run would take for starting values of the user'; end
 chain = S.R; chain.(f) = r; otherData = S; otherOptions = S; moreIterations = S; moreIterations.O.FunctionTolerance = 1e-9;
@@ -118,15 +119,23 @@ if isfield(S.E,'Dist'), otherOptions.E.Dist(1) = 1; else, otherOptions.E.WTP_spa
 request = {'UseBackup',1}; never = {'UseBackup',0}; typed = S.b*1.1+.01;
 cases = {'results not passed on',S,S.R,{},[];'results not passed on, UseBackup = 1',S,S.R,request,b;'results not passed on, UseBackup = 0',S,S.R,never,[]; ...
     'second run of the same model',S,chain,{},b;'second run, other algorithm and tolerance',moreIterations,chain,{},b;'second run, UseBackup = 0',S,chain,never,[]; ...
-    'other data',otherData,chain,{},[];'other data, UseBackup = 1',otherData,chain,request,b;'',S,chain,{},[];'second run after other data',S,chain,{},b;'other options',otherOptions,chain,{},[]};
+    'other data',otherData,chain,{},[];'other data, again after a run without iterations',otherData,chain,{},[];'second run after other data without iterations',S,chain,{},b; ...
+    'other data, UseBackup = 1',otherData,chain,request,b;'other options',otherOptions,chain,{},[]};
 if any(strcmp(name,{'GWMNL','MDCEV','MIMIC','HLC'})), cases(end,:) = []; end % no distributions, and WTP-space needs other starting values
+if strcmp(name,'GWMNL'), cases(contains(cases(:,1),'after'),:) = []; end % leaves its parameters in B_backup without iterations, too
 for c = cases'
-    B_backup = left{1}; B_backup_auto = left{2}; problems = started(problems,c{1},c{2},c{3},c{4},c{5},b);
+    if ~contains(c{1},'after'), [B_backup,B_backup_auto,B_backup_run] = left{:}; end % as the first run has left them
+    problems = started(problems,c{1},c{2},c{3},c{4},c{5},b);
 end
 for c = {'values typed in',typed;'the estimates (B_backup = Results.x.bhat)',b}' % with whatever data and options, also right after the estimation
     for V = {S,otherData}
-        B_backup = c{2}; B_backup_auto = left{2}; problems = started(problems,c{1},V{1},chain,never,c{2},[]);
+        [~,B_backup_auto,B_backup_run] = left{:}; B_backup = c{2}; problems = started(problems,c{1},V{1},chain,never,c{2},[]);
     end
+end
+if any(strcmp(name,{'MXL','HMNL','HLC'})) % these estimate an auxiliary model for their own starting values (MXL without MNL results)
+    R = S.R; B_backup = []; if ~strcmp(name,'MXL'), F = E; F.BActive = []; [~,R.MIMIC] = evalc('MIMIC(I,R,F,O)'); end %#ok<NASGU>
+    [text,r] = evalc('feval(name,I,R,E,O)'); R.(f) = r; if ~contains(text,{'Estimating additional MNL','Using MNL results'}), problems{end+1} = 'no auxiliary model'; end
+    problems = started(problems,'second run after one with an auxiliary model',S,R,{},r.bhat,[]);
 end
 end
 
@@ -138,7 +147,6 @@ O = S.O; O.MaxIter = 0; name = S.name; I = S.I; b = []; %#ok<NASGU>
 try, [~,r] = evalc('feval(name,I,R,opt,O)'); b = reshape(r.bhat(1:numel(S.b)),size(S.b));
 catch ex, if ~contains(ex.message,{'No starting values','estimate MNL with'}), problems{end+1} = sprintf('%s: stopped (%s)',label,ex.message); return, end
 end
-if isempty(label), return, end % only a new "previous run"
 if ~isempty(expected) && ~isequal(b,expected), problems{end+1} = sprintf('%s: started from [%s], expected [%s]',label,num2str(b(1:min(end,4)),6),num2str(expected(1:min(end,4)),6)); end
 if ~isempty(avoid) && isempty(expected) && isequal(b,avoid), problems{end+1} = sprintf('%s: started from what the estimation before it left in B_backup',label); end
 if ~strcmp(name,'GWMNL') && ~isequal(before,{B_backup,B_backup_auto}), problems{end+1} = sprintf('%s: B_backup was changed without an iteration',label); end
@@ -445,7 +453,7 @@ function removeFolder(folder)
 if isfolder(folder), rmdir(folder,'s'); end
 end
 
-function setBackup(b,auto)
-global B_backup B_backup_auto %#ok<GVMIS>
-B_backup = b; if nargin > 1, B_backup_auto = auto; end
+function setBackup(b,auto,run)
+global B_backup B_backup_auto B_backup_run %#ok<GVMIS>
+B_backup = b; if nargin > 1, B_backup_auto = auto; B_backup_run = run; end
 end
