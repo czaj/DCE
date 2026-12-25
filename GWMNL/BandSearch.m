@@ -96,11 +96,14 @@ for n = 1:NoReg
     %size(XXstar)
     %InvOm = Omega\(XXstar');
     Omega = VXl*XXstar;
+    free = diag(Omega) ~= 0; % without the parameters that have no effect on the likelihood, as in GWMNL
     if EstimOpt.Clustered  == 0
-        InvOm = Omega\VXl(:,Indx1);
+        InvOm = zeros(EstimOpt.NVarA,length(Indx1));
+        InvOm(free,:) = Omega(free,free)\VXl(free,Indx1);
         HX(n) = trace(XXstar(Indx1,:)*InvOm);
     else
-        InvOm = inv(Omega);
+        InvOm = zeros(EstimOpt.NVarA);
+        InvOm(free,free) = inv(Omega(free,free));
         J = J.*Weights_n(1:EstimOpt.NAlt-1:end,ones(EstimOpt.NVarA,1));
         J = reshape(J, EstimOpt.NCT, EstimOpt.NP, EstimOpt.NVarA);
         J = reshape(sum(J,1),[EstimOpt.NP,EstimOpt.NVarA]);
