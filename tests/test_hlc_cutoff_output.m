@@ -31,6 +31,7 @@ for item=1:2
   assert(isnan(r.DetailsM(idx(2),3)));
  end
 end
+assert(isequaln(r.DetailsOP,r.DetailsM([2 3 5 6],:)),'HLC: Results.DetailsOP differs from the cutoffs in the table.');
 save(fullfile(outDir,'hlc_cutoffs.mat'),'r');fprintf('HLC_PUBLIC_CUTOFF_PASS\n');
 end
 function restore(settings,value)

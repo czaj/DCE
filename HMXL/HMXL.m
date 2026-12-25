@@ -1659,7 +1659,6 @@ for i = 1:size(INPUT.Xmea,2)
 
     if EstimOpt.MeaSpecMatrix(i) == 2
         l = k + EstimOpt.CutMatrix(i) - length(unique(INPUT.Xmea(EstimOpt.MissingIndMea(:,i) == 0,i))) + 1;
-        Results.DetailsOP = vertcat(Results.DetailsOP,Results.DetailsM(l+1:l+length(unique(INPUT.Xmea(EstimOpt.MissingIndMea(:,i) == 0,i)))-1,:));
         ncut = k+EstimOpt.CutMatrix(i)-l;
         idx = l+(1:ncut);
         globalIdx = numel(Results.bhat)-size(Results.DetailsM,1)+idx;
@@ -1668,6 +1667,7 @@ for i = 1:size(INPUT.Xmea,2)
         [threshold,cutoffSE,cutoffP] = hybrid_cutoffs(Results.DetailsM(idx,1),Results.ihess(globalIdx,globalIdx),cutoffMaxExp);
         Results.DetailsM(idx(2:end),1) = threshold(2:end);
         Results.DetailsM(idx(2:end),3:4) = [cutoffSE(2:end),cutoffP(2:end)];
+        Results.DetailsOP = vertcat(Results.DetailsOP,Results.DetailsM(idx,:)); % the cutoffs as in the table
     end
 
     if EstimOpt.MeaSpecMatrix(i) == 5 || EstimOpt.MeaSpecMatrix(i) == 6
