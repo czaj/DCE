@@ -132,8 +132,6 @@ function Results = LCMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % save tmp_LCMXL
 % return
 
-global B_backup
-
 tic
 
 Results.bhat = [];
@@ -322,6 +320,7 @@ EstimOpt.jitter1 = 0.8; % Jittering parameter (relative) for MNL or MXL starting
 EstimOpt.jitter2 = 0.3; % Jittering parameter (absolute) for class probabilities starting values
 
 if EstimOpt.FullCov == 0
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,(2*EstimOpt.NVarA + EstimOpt.NVarS)*EstimOpt.NClass + EstimOpt.NVarC*(EstimOpt.NClass - 1),'LCMXL_d',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
     if isfield(Results_old,'LCMXL_d') && isfield(Results_old.LCMXL_d,'b0') % starting values provided
         Results_old.LCMXL_d.b0_old = Results_old.LCMXL_d.b0(:);
         Results_old.LCMXL_d = rmfield(Results_old.LCMXL_d,'b0');
@@ -333,9 +332,8 @@ if EstimOpt.FullCov == 0
             disp('Using provided LCMXL_d starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == (2*EstimOpt.NVarA + EstimOpt.NVarS)*EstimOpt.NClass + EstimOpt.NVarC*(EstimOpt.NClass - 1)
-        b0 = B_backup(:);
-        disp('Using the starting values from Backup')
+    if ~exist('b0','var') && ~isempty(bBackup)
+        b0 = bBackup;
     end
     if ~exist('b0','var')
         if isfield(Results_old,'LC') && isfield(Results_old.LC,'bhat')
@@ -366,6 +364,7 @@ if EstimOpt.FullCov == 0
     end
 
 else % EstimOpt.FullCov == 1
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NClass*(EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarS) + EstimOpt.NVarC*(EstimOpt.NClass - 1),'LCMXL',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
     if isfield(Results_old,'LCMXL') && isfield(Results_old.LCMXL,'b0') % starting values provided
         Results_old.LCMXL.b0_old = Results_old.LCMXL.b0(:);
         Results_old.LCMXL = rmfield(Results_old.LCMXL,'b0');
@@ -377,9 +376,8 @@ else % EstimOpt.FullCov == 1
             disp('Using provided LCMXL starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == EstimOpt.NClass*(EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarS) + EstimOpt.NVarC*(EstimOpt.NClass - 1)
-        b0 = B_backup(:);
-        disp('Using the starting values from Backup')
+    if ~exist('b0','var') && ~isempty(bBackup)
+        b0 = bBackup;
     end
     if ~exist('b0','var')
         if isfield(Results_old,'LCMXL_d') && isfield(Results_old.LCMXL_d,'bhat')

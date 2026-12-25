@@ -102,7 +102,6 @@ function Results = LC(INPUT,Results_old,EstimOpt,OptimOpt)
 
 tic
 
-global B_backup
 
 Results.bhat = [];
 Results.R = [];
@@ -249,6 +248,7 @@ end
 EstimOpt.jitter1 = 1.1; % Jittering parameter (relative) for MNL starting values (attributes)
 EstimOpt.jitter2 = 0.1; % Jittering parameter (absolute) for class probabilities starting values
 
+[bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,(EstimOpt.NVarA + EstimOpt.NVarS)*EstimOpt.NClass + (EstimOpt.NClass - 1)*EstimOpt.NVarC,'LC',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
 if isfield(Results_old,'LC') && isfield(Results_old.LC,'b0') % starting values provided
     Results_old.LC.b0_old = Results_old.LC.b0(:);
     Results_old.LC = rmfield(Results_old.LC,'b0');
@@ -262,11 +262,8 @@ if isfield(Results_old,'LC') && isfield(Results_old.LC,'b0') % starting values p
         end
     end
 end
-if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == (EstimOpt.NVarA+EstimOpt.NVarS)*EstimOpt.NClass + (EstimOpt.NClass-1)*EstimOpt.NVarC
-    b0 = B_backup(:);
-    if EstimOpt.Display == 1
-        disp('Using the starting values from Backup')
-    end
+if ~exist('b0','var') && ~isempty(bBackup)
+    b0 = bBackup;
 end
 if ~exist('b0','var')
     if isfield(Results_old,'MNL') && isfield(Results_old.MNL,'bhat')

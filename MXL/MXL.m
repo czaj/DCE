@@ -204,8 +204,6 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % save tmp_MXL
 % return
 
-global B_backup
-
 tic
 
 Results.bhat = [];
@@ -437,6 +435,8 @@ end
 %% Starting values
 
 % NVar parameters of MXL, followed by the logits of the probability masses
+if EstimOpt.FullCov == 0, name = 'MXL_d'; else, name = 'MXL'; end
+[bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,NVar+[0 NVarSpike],name,Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
 [Results_old,massOld] = splitMasses(Results_old);
 massStart = NaN(NVarSpike,1);
 
@@ -452,9 +452,8 @@ if EstimOpt.FullCov == 0
             disp('Using provided MXL_d starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && size(B_backup,2) == 1 && any(size(B_backup,1) == NVar+[0 NVarSpike]) % one column: GWMNL leaves a matrix with one for each respondent
-        b0 = B_backup(:);
-        disp('Using the starting values from Backup')
+    if ~exist('b0','var') && ~isempty(bBackup)
+        b0 = bBackup;
     end
     if ~exist('b0','var') && NVarSpike > 0
         [bNested,massStart] = nestedStart(Results_old,massOld,'MXL_d',EstimOpt,NVar);
@@ -574,9 +573,8 @@ else % EstimOpt.FullCov == 1
             disp('Using provided MXL starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && size(B_backup,2) == 1 && any(size(B_backup,1) == NVar+[0 NVarSpike])
-        b0 = B_backup(:);
-        disp('Using the starting values from Backup')
+    if ~exist('b0','var') && ~isempty(bBackup)
+        b0 = bBackup;
     end
     if ~exist('b0','var') && NVarSpike > 0
         [bNested,massStart] = nestedStart(Results_old,massOld,'MXL',EstimOpt,NVar);
@@ -1182,7 +1180,7 @@ Results = Best.Results;
 LL = Best.LL;
 b0 = Best.b0;
 if size(b0Starts,2) > 1
-    B_backup = Results.bhat(:);
+    keepBackup(Results.bhat(:))
 end
 
 

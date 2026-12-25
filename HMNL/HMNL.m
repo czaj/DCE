@@ -125,7 +125,6 @@ function Results = HMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 %    Results.HMNL = HMNL(INPUT,Results,EstimOpt,OptimOpt);
 
 
-global B_backup;
 
 % save tmp_HMNL
 % return
@@ -747,6 +746,7 @@ end
 
 %% Starting values
 
+[bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NVarA*(1 + EstimOpt.NLatent + EstimOpt.NVarM) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS,'HMNL',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
 if isfield(Results_old,'HMNL') && isfield(Results_old.HMNL,'b0') % starting values provided
     Results_old.HMNL.b0_old = Results_old.HMNL.b0(:);
     Results_old.HMNL = rmfield(Results_old.HMNL,'b0');
@@ -759,9 +759,8 @@ if isfield(Results_old,'HMNL') && isfield(Results_old.HMNL,'b0') % starting valu
     end
 end
 b0User = exist('b0','var') == 1; % starting values given by the user
-if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == EstimOpt.NVarA*(1 + EstimOpt.NLatent + EstimOpt.NVarM) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS
-    b0 = B_backup(:);
-    disp('Using the starting values from Backup')
+if ~exist('b0','var') && ~isempty(bBackup)
+    b0 = bBackup;
 end
 % save tmp1
 % if ~exist('b0','var')

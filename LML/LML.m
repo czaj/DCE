@@ -128,7 +128,6 @@ function Results = LML(INPUT,Results_old,EstimOpt,OptimOpt)
 % save tmp_LML
 % return
 
-global B_backup
 
 tic
 
@@ -324,11 +323,8 @@ NVar = sum((EstimOpt.Dist == 0 | EstimOpt.Dist == 1)*EstimOpt.NOrder + ...
     (EstimOpt.Dist == 5 | EstimOpt.Dist == 6 | EstimOpt.Dist == 7 | EstimOpt.Dist == 8)*(EstimOpt.NOrder+1),2) + ...
     EstimOpt.StepVar;
 
-if exist('B_backup','var') && ~isempty(B_backup) && isvector(B_backup)
-    B_backup = B_backup(:);
-end
-
 if EstimOpt.FullCov == 0
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,NVar,'LML_d',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
     if isfield(Results_old,'LML_d') && isfield(Results_old.LML_d,'b0') % starting values provided
         Results_old.LML_d.b0_old = Results_old.LML_d.b0(:);
         Results_old.LML_d = rmfield(Results_old.LML_d,'b0');
@@ -340,14 +336,14 @@ if EstimOpt.FullCov == 0
             disp('Using provided LML_d starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == NVar
-        b0 = B_backup(:);
-        disp('Using the starting values from Backup')
+    if ~exist('b0','var') && ~isempty(bBackup)
+        b0 = bBackup;
     end
     if  ~exist('b0','var')
         b0 = zeros(NVar,1);
     end
 else
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,NVar + NVarA*(NVarA-1)/2,'LML',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
     if isfield(Results_old,'LML') && isfield(Results_old.LML,'b0') % starting values provided
         Results_old.LML.b0_old = Results_old.LML.b0(:);
         Results_old.LML = rmfield(Results_old.LML,'b0');
@@ -359,9 +355,8 @@ else
             disp('Using provided LML starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == NVar + NVarA*(NVarA-1)/2
-        b0 = B_backup(:);
-        disp('Using the starting values from Backup')
+    if ~exist('b0','var') && ~isempty(bBackup)
+        b0 = bBackup;
     end
     if  ~exist('b0','var')
         if isfield(Results_old,'LML_d') && isfield(Results_old.LML_d,'bhat') && numel(Results_old.LML_d.bhat) == NVar && ... % LML_d of the same specification
@@ -469,10 +464,7 @@ else
         OptimOpt_tmp.Diagnostics = 'off';
         OptimOpt_tmp.OptimalityTolerance = 1e-3;
         OptimOpt_tmp.StepTolerance = 1e-3;
-        backup = B_backup; % starting values of LML, not of MXL_d
-        B_backup = [];
-        Results_old.MXL_d = MXL(INPUT_tmp,Results_old,EstimOpt_tmp,OptimOpt_tmp);
-        B_backup = backup;
+        Results_old.MXL_d = dceWithoutBackup(@() MXL(INPUT_tmp,Results_old,EstimOpt_tmp,OptimOpt_tmp)); % B_backup is for LML, not for MXL_d
         EstimOpt.Bounds = [Results_old.MXL_d.bhat(1:NVarA) - 2*abs(Results_old.MXL_d.bhat(NVarA+1:NVarA*2)),Results_old.MXL_d.bhat(1:NVarA) + 2*abs(Results_old.MXL_d.bhat(NVarA+1:NVarA*2))];
         if isfield(Results_old.MXL_d,'EstimOpt') && isfield(Results_old.MXL_d.EstimOpt,'Dist') && length(Results_old.MXL_d.EstimOpt.Dist) == NVarA
             % in WTP-space MXL makes the monetary parameter(s) log-normal: their bounds are those of the parameter, not of its log

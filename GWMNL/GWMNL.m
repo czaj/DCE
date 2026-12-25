@@ -63,8 +63,6 @@ function Results = GWMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 % save tmp_MNL
 % return
 
-global B_backup
-
 tic
 
 Results.bhat = [];
@@ -228,26 +226,27 @@ end
 %% Starting values
 
 if isfield(EstimOpt,'StartMatFull') && EstimOpt.StartMatFull == 1
+    bBackup = startFromBackup(EstimOpt,{[EstimOpt.NVarA EstimOpt.NP]},'GWMNL',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
     if isfield(Results_old,'GWMNL') && isfield(Results_old.GWMNL,'b0') && ...
             isequal(size(Results_old.GWMNL.b0), [EstimOpt.NVarA, EstimOpt.NP])
         b0 = Results_old.GWMNL.b0;
         disp('Using provided GWMNL starting values')
-    elseif exist('B_backup','var') && ~isempty(B_backup) && size(B_backup,1) == EstimOpt.NVarA && size(B_backup,2) == EstimOpt.NP
-        b0 = B_backup;
-        disp('Using the starting values from Backup')
+    elseif ~isempty(bBackup)
+        b0 = bBackup;
     else
-        error('No starting values - use EstimOpt.StartMatFull = 0 and run MNL first');
+        error('No starting values - use EstimOpt.StartMatFull = 0 and run MNL first, or EstimOpt.UseBackup = 1 to go on from the local models that an interrupted GWMNL has left in B_backup');
     end
+    BNow = b0; % the estimates of the local models, kept in B_backup
 
 else
     EstimOpt.StartMatFull = 0;
+    bBackup = startFromBackup(EstimOpt,EstimOpt.NVarA,'GWMNL',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
     if isfield(Results_old,'GWMNL') && isfield(Results_old.GWMNL,'b0') && ...
             isvector(Results_old.GWMNL.b0) && numel(Results_old.GWMNL.b0) == EstimOpt.NVarA
         b0 = Results_old.GWMNL.b0(:);
         disp('Using provided GWMNL starting values')
-    elseif exist('B_backup','var') && ~isempty(B_backup) && size(B_backup,1) == EstimOpt.NVarA && size(B_backup,2) == 1
-        b0 = B_backup;
-        disp('Using the starting values from Backup')
+    elseif ~isempty(bBackup)
+        b0 = bBackup;
     elseif isfield(Results_old,'MNL') && isfield(Results_old.MNL,'bhat') && length(Results_old.MNL.bhat) == EstimOpt.NVarA  % MNL starting values provided
         disp('Using MNL results as starting values')
         Results_old.MNL.b0_old = Results_old.MNL.bhat;
@@ -260,7 +259,7 @@ else
     else
         error('No starting values - run MNL first');
     end
-    B_backup = b0(:, ones(EstimOpt.NP,1));
+    BNow = b0(:, ones(EstimOpt.NP,1)); % the estimates of the local models, kept in B_backup
 
 end
 if any(~isfinite(b0(:))) % the likelihood has a floor there, too
@@ -546,7 +545,8 @@ if EstimOpt.BStrap == 0
         %Results.LL(FindIndx) = -LL;
         Results.exitf(FindIndx) = exitf;
 
-        B_backup(:, FindIndx) = bhat(:, ones(LocNo,1));
+        BNow(:, FindIndx) = bhat(:, ones(LocNo,1));
+        keepBackup(BNow)
     end
     if any(NEff < EstimOpt.NVarA+1)
         cprintf(rgb('DarkOrange'), 'WARNING: No standard errors for %d of %d local models - with the weights of the kernel they have fewer effective respondents (%.1f at least) than parameters + 1, too few for clustered standard errors. Use a larger bandwidth \n',sum(NEff < EstimOpt.NVarA+1),NoReg,min(NEff))
@@ -621,7 +621,8 @@ else
         Results.LL(FindIndx) = -LL;
         Results.exitf(FindIndx) = exitf;
 
-        B_backup(:, FindIndx) = bhat(:, ones(LocNo,1));
+        BNow(:, FindIndx) = bhat(:, ones(LocNo,1));
+        keepBackup(BNow)
     end
 end
 

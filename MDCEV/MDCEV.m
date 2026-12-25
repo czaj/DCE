@@ -60,7 +60,6 @@ function Results = MDCEV(INPUT,Results_old,EstimOpt,OptimOpt)
 % save tmp_MDCEV
 % return
 
-global B_backup
 
 tic
 
@@ -219,10 +218,11 @@ end
 
 %% Starting values
 expectedN = EstimOpt.NVarA*(1+EstimOpt.NVarM) + EstimOpt.NVarP*(1+EstimOpt.NVarU) + 1;
+[bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,expectedN,'MDCEV',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
 if isfield(Results_old,'MDCEV')
     if isfield(Results_old.MDCEV,'b0')
         start = Results_old.MDCEV.b0;
-    elseif isfield(Results_old.MDCEV,'b0_old')
+    elseif isfield(Results_old.MDCEV,'b0_old') && isempty(bBackup)
         start = Results_old.MDCEV.b0_old;
     else
         start = [];
@@ -236,11 +236,8 @@ if isfield(Results_old,'MDCEV')
         cprintf(rgb('DarkOrange'),'WARNING: Incorrect no. of starting values or model specification \n')
     end
 end
-if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == expectedN
-    b0 = B_backup(:);
-    if EstimOpt.Display ~= 0
-        disp('Using the starting values from Backup')
-    end
+if ~exist('b0','var') && ~isempty(bBackup)
+    b0 = bBackup;
 end
 
 if ~exist('b0','var')

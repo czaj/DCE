@@ -2,8 +2,10 @@ function b0 = hybrid_excluded_start(model,o,b0,byUser)
 % Starting values of what EstimOpt.LVMatrix leaves out (interactions with the latent
 % variables) and of what EstimOpt.StrMatrix leaves out (structural covariates), in MIMIC,
 % HMNL and HMXL.
-%   byUser = false  the model made the starting values itself, from earlier results or from
-%                   the global B_backup: these elements start, and so stay, at zero
+%   byUser = false  the model made the starting values itself, from earlier results, or they come
+%                   from the global B_backup (startFromBackup), also when the user put there the
+%                   estimates of a model without these restrictions: these elements start, and so
+%                   stay, at zero
 %   byUser = true   the user gave them (Results.<model>.b0): they stay as given, and the
 %                   parameter is held at that value; a message says so if it is not zero
 excluded = [];

@@ -133,7 +133,6 @@ function Results = HMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % email address: mik@czaj.org
 % Website: http://czaj.org/#
 
-global B_backup;
 
 % save tmp_HMXL
 % return
@@ -783,6 +782,7 @@ end
 %% Starting values
 b0User = false; % starting values given by the user
 if EstimOpt.FullCov == 0
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NVarA*(2 + EstimOpt.NLatent + EstimOpt.NVarM) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS,'HMXL_d',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
     if isfield(Results_old,'HMXL_d') && isfield(Results_old.HMXL_d,'b0') % starting values provided
         Results_old.HMXL_d.b0_old = Results_old.HMXL_d.b0(:);
         Results_old.HMXL_d = rmfield(Results_old.HMXL_d,'b0');
@@ -795,9 +795,8 @@ if EstimOpt.FullCov == 0
             disp('Using provided HMXL_d starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == (EstimOpt.NVarA*(2 + EstimOpt.NLatent + EstimOpt.NVarM) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS)
-        b0 = B_backup(:);
-        disp('Using the starting values from Backup')
+    if ~exist('b0','var') && ~isempty(bBackup)
+        b0 = bBackup;
     end
     if ~exist('b0','var')
         if isfield(Results_old,'HMNL') && isfield(Results_old.HMNL,'bhat')
@@ -833,6 +832,7 @@ if EstimOpt.FullCov == 0
         end
     end
 elseif EstimOpt.FullCov == 1
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NVarA*(1 + EstimOpt.NLatent+EstimOpt.NVarM) + sum(1:EstimOpt.NVarA) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS,'HMXL',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
     if isfield(Results_old,'HMXL') && isfield(Results_old.HMXL,'b0') % starting values provided
         Results_old.HMXL.b0_old = Results_old.HMXL.b0(:);
         Results_old.HMXL = rmfield(Results_old.HMXL,'b0');
@@ -845,9 +845,8 @@ elseif EstimOpt.FullCov == 1
             disp('Using provided HMXL starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == (EstimOpt.NVarA*(1 + EstimOpt.NLatent+EstimOpt.NVarM) + sum(1:EstimOpt.NVarA) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS)
-        b0 = B_backup(:);
-        disp('Using the starting values from Backup')
+    if ~exist('b0','var') && ~isempty(bBackup)
+        b0 = bBackup;
     end
     if ~exist('b0','var')
         if isfield(Results_old,'HMXL_d') && isfield(Results_old.HMXL_d,'bhat')
@@ -865,6 +864,7 @@ elseif EstimOpt.FullCov == 1
     end
 
 elseif EstimOpt.FullCov == 2 % allowing for correlation between random terms and LV
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NVarA*(1 + EstimOpt.NLatent + EstimOpt.NVarM) + sum(1:(EstimOpt.NVarA+EstimOpt.NLatent)) - EstimOpt.NLatent + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS,'HMXL_e',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
     if isfield(Results_old,'HMXL_e') && isfield(Results_old.HMXL_e,'b0') % starting values provided
         Results_old.HMXL_e.b0_old = Results_old.HMXL_e.b0(:);
         Results_old.HMXL_e = rmfield(Results_old.HMXL_e,'b0');
@@ -877,9 +877,8 @@ elseif EstimOpt.FullCov == 2 % allowing for correlation between random terms and
             disp('Using provided HMXL_e starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == (EstimOpt.NVarA*(1 + EstimOpt.NLatent + EstimOpt.NVarM) + sum(1:(EstimOpt.NVarA+EstimOpt.NLatent)) - EstimOpt.NLatent + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut + EstimOpt.NVarS)
-        b0 = B_backup(:);
-        disp('Using the starting values from Backup')
+    if ~exist('b0','var') && ~isempty(bBackup)
+        b0 = bBackup;
     end
     if ~exist('b0','var')
         if isfield(Results_old,'HMXL') && isfield(Results_old.HMXL,'bhat')

@@ -8,8 +8,6 @@ function [Bhat, EMinfo] = EM_LC(Y,Xa,Xc,Xs, MissingInd, EstimOpt,OptimOpt,B)
 %                     seconds, and whether the tolerances were met before the
 %                     iteration cap (EstimOpt.EMMaxIter, default 1000).
 
-global B_backup;
-
 EMtic = tic;
 
 NP = EstimOpt.NP;
@@ -85,7 +83,7 @@ while ((b_diff > TolX) || (LL_diff > TolFun)) && iter <= EstimOpt.EMMaxIter
     Bclass = Bmnl(1:NVarA,:);
     Bs = Bmnl(NVarA+1:end,:);
     B = [Bclass(:); Bs(:); Theta(:)];
-    B_backup = B;
+    keepBackup(B)
     LLnew = LL_lc(YY,Xa,Xc,Xs,MissingInd,EstimOpt,B);
     LLnew = -sum(LLnew);
     LL_diff = abs(LLnew - LL);

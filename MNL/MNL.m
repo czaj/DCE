@@ -79,8 +79,6 @@ function Results = MNL(INPUT,Results_old,EstimOpt,OptimOpt)
 % save tmp_MNL
 % return
 
-global B_backup
-
 tic
 
 Results.bhat = [];
@@ -245,6 +243,7 @@ end
 %% Starting values
 
 
+[bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NVarA*(1+EstimOpt.NVarM) + EstimOpt.NVarS + EstimOpt.NVarNLT,'MNL',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
 if isfield(Results_old,'MNL') && isfield(Results_old.MNL,'b0') % MNL starting values provided
     Results_old.MNL.b0_old = Results_old.MNL.b0;
     Results_old.MNL = rmfield(Results_old.MNL,'b0');
@@ -260,11 +259,8 @@ if isfield(Results_old,'MNL') && isfield(Results_old.MNL,'b0') % MNL starting va
         end
     end
 end
-if ~exist('b0','var') && exist('B_backup','var') && size(B_backup,2) == 1 && size(B_backup,1) == EstimOpt.NVarA*(1+EstimOpt.NVarM) + EstimOpt.NVarS + EstimOpt.NVarNLT % one column: GWMNL leaves a matrix with one for each respondent
-    b0 = B_backup(:);
-    if EstimOpt.Display ~= 0
-        disp('Using the starting values from Backup')
-    end
+if ~exist('b0','var') && ~isempty(bBackup)
+    b0 = bBackup;
 end
 if ~exist('b0','var')
     if EstimOpt.Display ~= 0
@@ -313,7 +309,7 @@ if ~exist('b0','var')
         OptimOpt0 = OptimOpt;
         OptimOpt0.Display = 'off';
         OptimOpt0.OutputFcn = []; % no table of iterations either
-        Results0 = MNL(INPUT,struct(),EstimOpt0,OptimOpt0);
+        Results0 = dceWithoutBackup(@() MNL(INPUT,struct(),EstimOpt0,OptimOpt0));
         bPref = Results0.bhat(:);
         WTPIdx = 1:EstimOpt.NVarA - EstimOpt.WTP_space;
         if numel(bPref) == numel(b0) && all(isfinite(bPref)) && all(abs(bPref(EstimOpt.WTP_matrix)) > sqrt(eps))

@@ -14,7 +14,7 @@ if isequal(OptimOpt.GradObj,'on')
             j = j.*W;
             f = -sum(LL);
             j(:,EstimOpt.BActive == 0) = 0;
-            g = -sum(j);
+            g = -sum(j,1); % also with a single choice task
             h = j'*j;
         else            
             [LL, j] = LLfun(b0);
@@ -23,7 +23,7 @@ if isequal(OptimOpt.GradObj,'on')
             j = j.*W;
             f = -sum(LL);
             j(:,EstimOpt.BActive == 0) = 0;
-            g = -sum(j);
+            g = -sum(j,1); % also with a single choice task
         end
     else         
         LL = LLfun(b0);

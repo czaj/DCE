@@ -139,7 +139,6 @@ function Results = GMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % save tmp_GMXL
 % return
 
-global B_backup;
 % ModelOpt, EstimOpt.FullCov
 % G_MNL_0:       b = [b_1,...,b_NVarA, l_1,...,l_NVarA, m_1,...,m_NVarA*NVarM, s_1,...,s_NVarS, t_1,...,t_NVarT, tau, gamma]
 % G_MNL_1:       b = [b1,...,bNVarA, l_11,l_21,...,l_2NVarA,l_22,l_23,...,l_2NVarA,... ... ,l_NVarANVarA,  m_1,...,m_NVarA*NVarM, s_1,...,s_NVarS, t_1,...,t_NVarT, tau, gamma]
@@ -330,6 +329,7 @@ if ~isfield(EstimOpt,'Gamma0')
 end
 
 if EstimOpt.FullCov == 0
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NVarA*2 + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1 + ~any(EstimOpt.Gamma0 == [0 1]),'GMXL_d',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
     if isfield(Results_old,'GMXL_d') && isfield(Results_old.GMXL_d,'b0') % starting values provided
         Results_old.GMXL_d.b0_old = Results_old.GMXL_d.b0(:);
         Results_old.GMXL_d = rmfield(Results_old.GMXL_d,'b0');
@@ -344,18 +344,8 @@ if EstimOpt.FullCov == 0
             disp('Using provided GMXL_d starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup)
-        if (EstimOpt.Gamma0 == 0 || EstimOpt.Gamma0 == 1)
-            if numel(B_backup) == EstimOpt.NVarA*2 + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1
-                b0 = B_backup(:);
-                disp('Using the starting values from Backup')
-            end
-        else
-            if numel(B_backup) == EstimOpt.NVarA*2 + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 2
-                b0 = B_backup(:);
-                disp('Using the starting values from Backup')
-            end
-        end
+    if ~exist('b0','var') && ~isempty(bBackup)
+        b0 = bBackup;
     end
     if ~exist('b0','var') % There is no Backup nor starting values provided
         if isfield(Results_old,'MXL_d') && isfield(Results_old.MXL_d,'bhat') %%isfield(Results_old,'MNL') && isfield(Results_old.MNL,'bhat')
@@ -381,6 +371,7 @@ if EstimOpt.FullCov == 0
 
 elseif EstimOpt.FullCov == 1
 
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1 + ~any(EstimOpt.Gamma0 == [0 1]),'GMXL',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
     if isfield(Results_old,'GMXL') && isfield(Results_old.GMXL,'b0') % starting values provided
         Results_old.GMXL.b0_old = Results_old.GMXL.b0(:);
         Results_old.GMXL = rmfield(Results_old.GMXL,'b0');
@@ -395,15 +386,8 @@ elseif EstimOpt.FullCov == 1
             disp('Using provided GMXL starting values')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && ...
-            ((EstimOpt.Gamma0 == 0 || EstimOpt.Gamma0 == 1) && (numel(B_backup) == EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1) || ...
-            (EstimOpt.Gamma0 ~= 0 && EstimOpt.Gamma0 ~= 1 && numel(B_backup) == EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 2))
-        disp('Using the starting values from Backup')
-        if (EstimOpt.Gamma0 == 0 || EstimOpt.Gamma0 == 1) && (numel(B_backup) == EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 1)
-            b0 = B_backup(:);
-        elseif (EstimOpt.Gamma0 ~= 0 && EstimOpt.Gamma0 ~= 1) && (numel(B_backup) == EstimOpt.NVarA + sum(1:EstimOpt.NVarA) + EstimOpt.NVarM*EstimOpt.NVarA + EstimOpt.NVarS + EstimOpt.NVarT + 2)
-            b0 = B_backup(:);
-        end
+    if ~exist('b0','var') && ~isempty(bBackup)
+        b0 = bBackup;
     end
     if ~exist('b0','var') % There is no Backup nor starting values provided
         if isfield(Results_old,'MXL') && isfield(Results_old.MXL,'bhat')
@@ -782,7 +766,7 @@ end
 
 Results = trial_points('finish','GMXL',Results,LL);
 Results.LL = -LL;
-Results.b0 = b0;
+Results.b0_old = b0; % not in b0, the field for the starting values of the user
 
 Results.LLdetailed = LL_gmxl(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,INPUT.XXt,err_sliced,EstimOpt,Results.bhat);
 Results.LLdetailed = Results.LLdetailed.*INPUT.W;

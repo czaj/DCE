@@ -67,8 +67,6 @@ function Results = MMDCEV(INPUT,Results_old, EstimOpt,OptimOpt)
 % save tmp_MNL
 % return
 
-global B_backup
-
 tic
 
 Results.bhat = [];
@@ -271,10 +269,11 @@ end
 %% Starting values
 if EstimOpt.FullCov == 0
     expectedN = (2+EstimOpt.NVarM)*EstimOpt.NVarA + EstimOpt.NVarP*(1+EstimOpt.NVarU) + 1;
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,expectedN,'MMDCEV_d',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
     if isfield(Results_old,'MMDCEV_d')
         if isfield(Results_old.MMDCEV_d,'b0')
             start = Results_old.MMDCEV_d.b0;
-        elseif isfield(Results_old.MMDCEV_d,'b0_old')
+        elseif isfield(Results_old.MMDCEV_d,'b0_old') && isempty(bBackup)
             start = Results_old.MMDCEV_d.b0_old;
         else
             start = [];
@@ -288,11 +287,8 @@ if EstimOpt.FullCov == 0
             cprintf(rgb('DarkOrange'),'WARNING: Incorrect no. of starting values or model specification \n')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == expectedN
-        b0 = B_backup(:);
-        if EstimOpt.Display ~= 0
-            disp('Using the starting values from Backup')
-        end
+    if ~exist('b0','var') && ~isempty(bBackup)
+        b0 = bBackup;
     end
     if ~exist('b0','var')
         if (isfield(Results_old,'MDCEV') && isfield(Results_old.MDCEV,'bhat') && length(Results_old.MDCEV.bhat) == (EstimOpt.NVarA*(1+EstimOpt.NVarM) + EstimOpt.NVarP*(1+EstimOpt.NVarU) + 1))
@@ -319,10 +315,11 @@ if EstimOpt.FullCov == 0
 
 else
     expectedN = EstimOpt.NVarA*(1+EstimOpt.NVarM) + sum(1:EstimOpt.NVarA) + EstimOpt.NVarP*(1+EstimOpt.NVarU) + 1;
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,expectedN,'MMDCEV',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
     if isfield(Results_old,'MMDCEV')
         if isfield(Results_old.MMDCEV,'b0')
             start = Results_old.MMDCEV.b0;
-        elseif isfield(Results_old.MMDCEV,'b0_old')
+        elseif isfield(Results_old.MMDCEV,'b0_old') && isempty(bBackup)
             start = Results_old.MMDCEV.b0_old;
         else
             start = [];
@@ -336,11 +333,8 @@ else
             cprintf(rgb('DarkOrange'),'WARNING: Incorrect no. of starting values or model specification \n')
         end
     end
-    if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == expectedN
-        b0 = B_backup(:);
-        if EstimOpt.Display ~= 0
-            disp('Using the starting values from Backup')
-        end
+    if ~exist('b0','var') && ~isempty(bBackup)
+        b0 = bBackup;
     end
     if ~exist('b0','var')
         if (isfield(Results_old,'MMDCEV_d') && isfield(Results_old.MMDCEV_d,'bhat') && length(Results_old.MMDCEV_d.bhat) == ((2+EstimOpt.NVarM)*EstimOpt.NVarA + EstimOpt.NVarP*(1+EstimOpt.NVarU) + 1))

@@ -114,8 +114,6 @@ function Results = HLC(INPUT,Results_old,EstimOpt,OptimOpt)
 % email address: mik@czaj.org
 % Website: http://czaj.org/#
 
-global B_backup;
-
 % save tmp_HLC
 % return
 
@@ -576,6 +574,7 @@ end
 EstimOpt.jitter1 = 0.8; % Jittering parameter (relative) for HMNL starting values (attributes)
 EstimOpt.jitter2 = 0.1; % Jittering parameter (absolute) for class probabilities starting values
 
+[bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NVarA*EstimOpt.NClass + (EstimOpt.NVarC + EstimOpt.NLatent)*(EstimOpt.NClass - 1) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut,'HLC',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
 if isfield(Results_old,'HLC') && isfield(Results_old.HLC,'b0') % starting values provided
     Results_old.HLC.b0_old = Results_old.HLC.b0(:);
     Results_old.HLC = rmfield(Results_old.HLC,'b0');
@@ -587,9 +586,8 @@ if isfield(Results_old,'HLC') && isfield(Results_old.HLC,'b0') % starting values
         disp('Using provided HLC starting values')
     end
 end
-if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == (EstimOpt.NVarA*EstimOpt.NClass + (EstimOpt.NVarC + EstimOpt.NLatent)*(EstimOpt.NClass - 1) + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut)
-    b0 = B_backup(:);
-    disp('Using the starting values from Backup')
+if ~exist('b0','var') && ~isempty(bBackup)
+    b0 = bBackup;
 end
 
 if ~exist('b0','var')

@@ -115,7 +115,6 @@ function Results = MIMIC(INPUT,Results_old,EstimOpt,OptimOpt)
 % save tmp_MIMIC
 % return
 
-global B_backup
 
 tic
 
@@ -625,6 +624,7 @@ end
 
 %% Starting values
 
+[bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut,'MIMIC',Results_old,INPUT); % values in the global B_backup, [] if there are none to start from
 if isfield(Results_old,'MIMIC') && isfield(Results_old.MIMIC,'b0') % starting values provided
     Results_old.MIMIC.b0_old = Results_old.MIMIC.b0(:);
     Results_old.MIMIC = rmfield(Results_old.MIMIC,'b0');
@@ -637,9 +637,8 @@ if isfield(Results_old,'MIMIC') && isfield(Results_old.MIMIC,'b0') % starting va
     end
 end
 b0User = exist('b0','var') == 1; % starting values given by the user
-if ~exist('b0','var') && exist('B_backup','var') && isvector(B_backup) && numel(B_backup) == EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut
-    b0 = B_backup(:);
-    disp('Using the starting values from Backup')
+if ~exist('b0','var') && ~isempty(bBackup)
+    b0 = bBackup;
 end
 if ~exist('b0','var')
     b0 = zeros(EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut,1);
