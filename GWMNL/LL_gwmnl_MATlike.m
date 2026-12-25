@@ -17,9 +17,8 @@ if EstimOpt.NumGrad == 0
     if isequal(OptimOpt.Hessian,'user-supplied') == 1
         [LL, j] = LLfun(b0);
         f = -sum(Weights.*LL);
-        j = j.*Weights(:, ones(size(j,2),1));
-        g = -sum(j); ...
-        h = j'*j;
+        g = -sum(j.*Weights(:, ones(size(j,2),1))); ...
+        h = j'*(j.*Weights(:, ones(size(j,2),1))); % the weights enter the Hessian once
     else
         [LL, j] = LLfun(b0);
         f = -sum(Weights.*LL);
@@ -31,9 +30,8 @@ else
     f = -sum(Weights.*LL);
     if isequal(OptimOpt.Hessian,'user-supplied') == 1
         j = -numdiff(LLfun,LL,b0,isequal(OptimOpt.FinDiffType,'central'),ones(EstimOpt.NVarA,1));...
-        j = j.*Weights(:, ones(size(j,2),1));    
-        g = sum(j,1)'; ...
-        h = j'*j;
+        g = sum(j.*Weights(:, ones(size(j,2),1)),1)'; ...
+        h = j'*(j.*Weights(:, ones(size(j,2),1)));
     else
         j = -numdiff(LLfun,LL,b0,isequal(OptimOpt.FinDiffType,'central'),ones(EstimOpt.NVarA,1));...
         j = j.*Weights(:, ones(size(j,2),1));

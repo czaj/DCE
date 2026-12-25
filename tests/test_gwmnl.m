@@ -32,7 +32,10 @@ function test_gwmnl(parts)
 %           and AIC against the weighted MNL (only the estimates were right, with
 %           NumGrad = 1; with the analytical gradient the model stopped).
 % 'hessian' HessEstFix = 0 with a numerical gradient (standard errors were wrong) or with
-%           L-BFGS (the model stopped): replaced by HessEstFix = 1.
+%           L-BFGS (the model stopped): replaced by HessEstFix = 1. The trust-region algorithm:
+%           with the user-supplied Hessian the standard errors were up to 3.7 times too large
+%           (outer product of the weighted scores on both sides of the sandwich), without it the
+%           model stopped with Clustered = 0 (sparse Hessian).
 if nargin < 1, parts = {'local','pattern','search','options','wtp','start','missing','hessian'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
@@ -171,6 +174,16 @@ for name = {'a numerical gradient','L-BFGS'}
     [r,text] = estimate(I,R,F,P); gap = max(abs(r.std(:)./a.std(:)-1));
     assert(contains(text,'HessEstFix from 0 to 1') && gap < 1e-4 && abs(r.AIC-a.AIC) < 1e-6,'GWMNL with %s and HessEstFix = 0: standard errors differ by %.2g from those of HessEstFix = 1, AIC %.6f and %.6f.',name{1},gap,r.AIC,a.AIC);
     fprintf('GWMNL_HESSIAN_PASS %s: HessEstFix = 0 becomes 1, standard errors within %.1e\n',name{1},gap);
+end
+O.OptimalityTolerance = 1e-9; O.StepTolerance = 1e-9; O.FunctionTolerance = 1e-12;
+for v = {[1 1],[1 2],[0 1]} % Clustered, WeightSum
+    clustered = v{1}(1); ws = v{1}(2); E.Clustered = clustered; E.WeightSum = ws; E.HessEstFix = 1; a = estimate(I,R,E,O); E.HessEstFix = 0; gap = 0;
+    for supplied = {'off','user-supplied'}
+        P = O; P.Algorithm = 'trust-region'; P.Hessian = supplied{1}; [r,text] = estimate(I,R,E,P); d = max(abs(r.std(:)./a.std(:)-1)); gap = max(gap,d);
+        assert(max(abs(r.bhat(:)-a.bhat(:))) < 1e-4 && d < 1e-3 && abs(r.AIC-a.AIC) < 1e-5 && contains(text,'HessEstFix from 0 to 1') == strcmp(supplied{1},'user-supplied'), ...
+            'GWMNL, trust-region, Hessian %s, Clustered %d, WeightSum %d: standard errors differ by %.2g from those of quasi-newton, AIC %.6f and %.6f.',supplied{1},clustered,ws,d,r.AIC,a.AIC);
+    end
+    fprintf('GWMNL_HESSIAN_PASS trust-region, Clustered %d, WeightSum %d: standard errors within %.1e of quasi-newton\n',clustered,ws,gap);
 end
 end
 

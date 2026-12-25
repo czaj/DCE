@@ -262,10 +262,11 @@ if (isfield(EstimOpt, 'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) &&
     end
     OptimOpt.Hessian = 'off';
 end
-if EstimOpt.HessEstFix ~= 1 && ((EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)))
+if EstimOpt.HessEstFix ~= 1 && ((EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')) || (isequal(OptimOpt.Algorithm,'quasi-newton') && strncmp(optimHessianApproximation(OptimOpt),'lbfgs',5)) || (~isequal(OptimOpt.Algorithm,'quasi-newton') && isequal(OptimOpt.Hessian,'user-supplied')))
     % The Hessian the optimizer returns is not the observed one here: fminunc differences a gradient
-    % that is itself a finite difference, and with L-BFGS it returns none.
-    cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from %d to 1 (Dekker (2014) formula) - the Hessian retained from the optimization gives no valid standard errors with a numerical gradient or with L-BFGS \n',EstimOpt.HessEstFix)
+    % that is itself a finite difference, with L-BFGS it returns none, and with the user-supplied Hessian
+    % the outer product of the scores, which cannot stand on both sides of the clustered sandwich.
+    cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from %d to 1 (Dekker (2014) formula) - the Hessian retained from the optimization gives no valid standard errors with a numerical gradient, with L-BFGS or with the user-supplied (BHHH) Hessian \n',EstimOpt.HessEstFix)
     EstimOpt.HessEstFix = 1;
 end
 
@@ -473,7 +474,7 @@ if EstimOpt.BStrap == 0
         if EstimOpt.HessEstFix == 1 % use Dekker formula
             Omega = VXl*XXstar;
         else
-           Omega = hess;
+           Omega = full(hess); % sparse with the built-in Hessian of the trust-region algorithm
         end
         Indx1 = [];
         Indx2 = [];
