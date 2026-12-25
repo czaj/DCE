@@ -54,7 +54,8 @@ function test_lcmxl_options(parts)
 % 'kinks'  Dist = 2 with trust-region and the user-supplied (BHHH) Hessian: the standard errors come
 %          from that matrix, also with the default Hessian. The numerical Hessian, which replaces
 %          it where the gradient is numerical, is not positive definite because max(b,0) has a kink
-%          wherever a draw crosses zero, and there were no standard errors.
+%          wherever a draw crosses zero, and there were no standard errors. The same with the Hessian
+%          that trust-region builds itself, for which LCMXL supplies the BHHH matrix, too.
 % 'gradient'  unavailable alternatives, two monetary attributes in WTP-space, a coefficient that
 %          is lognormal in one class only: LCMXL switched to the numerical gradient ("not
 %          supported by analytical gradient"), much slower and, with the default Hessian, without
@@ -279,9 +280,11 @@ end
 
 %% Dist = 2 with the BHHH Hessian of the trust-region algorithm
 function part_kinks()
-[I,E,b] = choices(); E.Dist = [0 2 1]; [J,R,F,O] = prepare(I,E); O.Algorithm = 'trust-region'; O.Hessian = 'user-supplied';
-one = estimate(b,J,R,F,O,2); F.HessEstFix = 0; r = estimate(b,J,R,F,O,2);
-assert(r.EstimOpt.HessEstFix == 0 && all(isfinite(r.std)) && max(abs(r.std./one.std-1)) < 1e-4,'LCMXL, Dist = 2 with trust-region: HessEstFix used %d (0 expected), %d of %d standard errors.',r.EstimOpt.HessEstFix,sum(isfinite(r.std)),numel(b));
+[I,E,b] = choices(); E.Dist = [0 2 1]; [J,R,F,O] = prepare(I,E); O.Algorithm = 'trust-region';
+for hessian = {'user-supplied','off'}
+    O.Hessian = hessian{1}; F.HessEstFix = 1; one = estimate(b,J,R,F,O,2); F.HessEstFix = 0; r = estimate(b,J,R,F,O,2);
+    assert(r.EstimOpt.HessEstFix == 0 && all(isfinite(r.std)) && max(abs(r.std./one.std-1)) < 1e-4,'LCMXL, Dist = 2 with trust-region, Hessian %s: HessEstFix used %d (0 expected), %d of %d standard errors.',hessian{1},r.EstimOpt.HessEstFix,sum(isfinite(r.std)),numel(b));
+end
 fprintf('LCMXL_KINKS_PASS\n');
 end
 
