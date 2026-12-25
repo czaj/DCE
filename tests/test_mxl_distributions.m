@@ -40,7 +40,7 @@ end
 %% Likelihood and gradient of each respondent
 function part_gradient()
 for d = [4 9:17]
-    worst = [0 0]; count = 0; other = 9+mod(d,9); % a second distribution in the same model
+    worst = [0 0]; count = 0; other = 9+mod(d+(d > 8),9); % a second distribution in the same model
     for full = 0:1
         for wtp = 0:2
             for missing = 0:2
@@ -60,17 +60,17 @@ end
 
 function gap = checkCase(C,name,gradient)
 args = {C.YY,C.XXa,C.XXm,C.Xs,C.err,C.E}; f = LL_mxl(args{:},C.b); direct = directLL(C);
-gap = [max(abs(f-direct)./abs(direct)),0];
+gap = [max(abs(f-direct)./abs(direct),[],'includenan'),0]; % NaN is not left out here and below
 assert(gap(1) < 1e-9,'%s: likelihood differs from the direct computation by %.2g.',name,gap(1));
 if nargin > 2 && ~gradient, return, end
 [f2,g] = LL_mxl(args{:},C.b); J = zeros(size(g));
-assert(max(abs(f2-f)./abs(f)) < 1e-12,'%s: the likelihood with and without the gradient differs.',name);
+assert(max(abs(f2-f)./abs(f),[],'includenan') < 1e-12,'%s: the likelihood with and without the gradient differs.',name);
 h = 1e-5; if isfield(C,'step'), h = C.step; end
 for k = 1:numel(C.b)
     e = zeros(size(C.b)); e(k) = h; J(:,k) = (LL_mxl(args{:},C.b+e)-LL_mxl(args{:},C.b-e))/(2*h);
 end
-gap(2) = max(abs(g-J),[],'all')/max(1,max(abs(J),[],'all'));
-[~,k] = max(max(abs(g-J),[],1));
+gap(2) = max(abs(g-J),[],'all','includenan')/max(1,max(abs(J),[],'all'));
+[~,k] = max(max(abs(g-J),[],1,'includenan'),[],'includenan');
 assert(gap(2) < 1e-6,'%s: gradient differs from finite differences by %.2g (parameter %d: %.6g instead of %.6g).',name,gap(2),k,sum(g(:,k)),sum(J(:,k)));
 end
 
@@ -240,7 +240,7 @@ end
 %% Individual scores
 function part_scores()
 for d = [0:4 9:17]
-    worst = 0; count = 0; other = 9+mod(d,9);
+    worst = 0; count = 0; other = 9+mod(d+(d > 8),9);
     for full = 0:1
         for wtp = 0:2
             for missing = 0:2
@@ -268,8 +268,8 @@ for full = 0:1
                         V = taskCovariates(C); worst = max(worst,checkScores(V,[name ', Xm by task'])); count = count+1;
                         % covariates that are the same in all rows of a respondent: the same scores as with one value for each of them
                         V.XXm = randn(RandStream('mt19937ar','Seed',3),2,C.E.NP); P = V; P.E.mCT = 0; V.XXm = repelem(V.XXm,1,C.E.NAlt*C.E.NCT);
-                        a = BayesScoresMXL(V.YY,V.XXa,V.XXm,V.Xs,V.err,V.E,V.b); p = BayesScoresMXL(P.YY,P.XXa,P.XXm,P.Xs,P.err,P.E,P.b); same = max(same,max(abs(a-p),[],'all'));
-                        assert(same < 1e-9,'%s: scores with constant Xm given by row differ by %.2g.',name,same);
+                        a = BayesScoresMXL(V.YY,V.XXa,V.XXm,V.Xs,V.err,V.E,V.b); p = BayesScoresMXL(P.YY,P.XXa,P.XXm,P.Xs,P.err,P.E,P.b); gap = max(abs(a-p),[],'all','includenan'); same = max(same,gap);
+                        assert(gap < 1e-9,'%s: scores with constant Xm given by row differ by %.2g.',name,gap);
                     end
                 end
             end
@@ -293,7 +293,7 @@ end
 end
 
 function gap = checkScores(C,name)
-[~,expected] = directLL(C); gap = max(abs(BayesScoresMXL(C.YY,C.XXa,C.XXm,C.Xs,C.err,C.E,C.b)-expected)./max(1,abs(expected)),[],'all');
+[~,expected] = directLL(C); gap = max(abs(BayesScoresMXL(C.YY,C.XXa,C.XXm,C.Xs,C.err,C.E,C.b)-expected)./max(1,abs(expected)),[],'all','includenan');
 assert(gap < 1e-9,'%s: individual scores differ from the direct computation by %.2g.',name,gap);
 end
 
