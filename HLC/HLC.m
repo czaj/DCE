@@ -634,7 +634,11 @@ if ~exist('b0','var')
     elseif isfield(Results_old,'HMNL') && isfield(Results_old.HMNL,'bhat')
         disp('Using HMNL results as starting values')
         Results_old.HMNL.bhat = Results_old.HMNL.bhat(:);
-        if EstimOpt.WTP_space > 0
+        EstimOpt0 = struct('WTP_space',EstimOpt.WTP_space,'Dist',0); % options of the HMNL results: without them as in HLC and no transformations
+        if isfield(Results_old.HMNL,'EstimOpt') && isfield(Results_old.HMNL.EstimOpt,'WTP_space'), EstimOpt0.WTP_space = Results_old.HMNL.EstimOpt.WTP_space; end
+        if isfield(Results_old.HMNL,'EstimOpt') && isfield(Results_old.HMNL.EstimOpt,'Dist'), EstimOpt0.Dist = Results_old.HMNL.EstimOpt.Dist; end
+        Results_old.HMNL.bhat(EstimOpt0.Dist == 1) = exp(Results_old.HMNL.bhat(EstimOpt0.Dist == 1)); % the coefficient is the exponent of the parameter
+        if EstimOpt.WTP_space > 0 && EstimOpt0.WTP_space == 0 % HMNL in WTP-space has WTP already
             Results_old.HMNL.bhat(1:(EstimOpt.NVarA-EstimOpt.WTP_space)) = Results_old.HMNL.bhat(1:(EstimOpt.NVarA-EstimOpt.WTP_space))./Results_old.HMNL.bhat(EstimOpt.WTP_matrix);
         end
         b0 = [Results_old.HMNL.bhat((1:EstimOpt.NVarA)'*ones(1,EstimOpt.NClass),:).* ...

@@ -90,7 +90,11 @@ function test_hlc_options(parts)
 %          whose standard deviation is 1e-17 and not zero, became a column of -1 and no parameter had
 %          a standard error; nor did any with the default Hessian if these coefficients started at 0
 %          (as they do after MIMIC): fminunc differences with a step of 0 for a parameter that is exactly 0.
-if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion','flat','syntax','backup','manyindicators','novariation'}; end
+% 'hmnlstart'  starting values from HMNL: for a model in WTP-space HLC divided the first estimates of
+%          HMNL by the cost coefficient also when HMNL was in WTP-space and they were WTP already;
+%          with a cost coefficient of 0.01 HLC stopped 66 log-likelihood points below the maximum and
+%          reported convergence. The parameter of a lognormal coefficient (Dist = 1) is now its exponent.
+if nargin < 1, parts = {'missing','recode','namesc','strnorm','auxiliary','zinb','constvaractive','legacy','unused','labels','hessian','robust','stream','skipped','checks','trustregion','flat','syntax','backup','manyindicators','novariation','hmnlstart'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -403,6 +407,20 @@ for value = [2 .1] % the standard deviation of a column of 0.1 is not zero but r
     assert(all(isfinite(r.hess),'all') && isequal(find(r.EstimOpt.BLimit),[8 11]),'HLC with covariates without variation (%g and %g) whose coefficients are 0: %d elements of the default Hessian are not finite, parameters %s have no curvature (8 and 11 expected).',value/2,value,sum(~isfinite(r.hess),'all'),mat2str(find(r.EstimOpt.BLimit)));
 end
 fprintf('HLC_NO_VARIATION_PASS LL %.6f\n',r.LL);
+end
+
+%% Starting values from HMNL
+function part_hmnlstart()
+[I,E,b] = choices(); rest = [.1;.1;.1;b(9:end)]; % interactions with the latent variable, structural and measurement parameters
+for k = 1:3
+    F = E; F.WTP_space = double(k < 3); [J,R,F,O] = prepare(I,F);
+    if k == 1, h = [40;60;.02]; from = struct('WTP_space',1,'Dist',[0;0;0]); expected = h; w = 'HMNL and HLC in WTP-space';
+    elseif k == 2, h = [.8;1.2;.02]; from = struct('WTP_space',0,'Dist',[0;0;0]); expected = [40;60;.02]; w = 'HLC in WTP-space, HMNL in preference space';
+    else, h = [.8;1.2;log(.02)]; from = struct('WTP_space',0,'Dist',[0;0;1]); expected = [.8;1.2;.02]; w = 'HMNL with a lognormal cost coefficient'; end
+    R.HMNL = struct('bhat',[h;rest],'EstimOpt',from); r = estimate([],J,R,F,O,0); q = r.b0_old(1:6)./[expected;expected]; % random numbers between 0 and 0.8, EstimOpt.jitter1
+    assert(all(q >= 0 & q <= .8),'HLC, %s: the starting values are %s times the coefficients of HMNL (0 to 0.8 expected).',w,mat2str(q',3));
+end
+fprintf('HLC_HMNL_START_PASS\n');
 end
 
 %% Helpers
