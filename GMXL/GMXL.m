@@ -19,7 +19,9 @@ function Results = GMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	DistS = 1; the scale is always log-normal, any other value is changed to 1 with a warning
 % •	Gamma0 = 0; type II, the residual taste heterogeneity is scaled; 1 - type I, it is not scaled; between 0 and 1 - gamma is
 %   estimated and starts there. The scale multiplies a log-normal coefficient, scale*exp(b), with every Gamma0: its residual heterogeneity
-%   is a factor of the coefficient, not a term added to it, so that gamma applies only to the normal and spike coefficients
+%   is a factor of the coefficient, not a term added to it, so that gamma applies only to the normal and spike coefficients.
+%   With log-normal coefficients only and FullCov = 1 tau is not identified (Hess and Rose 2012): the model is MXL, and tau and its
+%   standard error come from the simulation noise; a warning says so
 % •	tau0 = 1; the standard deviation tau of the log of the scale starts at exp(sqrt(tau0))
 % INPUT.Xt holds covariates of tau: tau*exp(Xt*b). Xm and Xt have one value for each respondent, Xs may vary within a respondent.
 % Gamma, fixed or free, is the last element of Results.bhat; BActive may have an entry for it or not when it is fixed.
@@ -529,6 +531,10 @@ else
             disp(['Parameters with zeros are constrained to their initial values: ' mat2str(EstimOpt.BActive')])
         end
     end
+end
+
+if EstimOpt.FullCov == 1 && all(EstimOpt.Dist == 1) && EstimOpt.NVarT == 0 && all(EstimOpt.BActive == 1)
+    cprintf(rgb('DarkOrange'),'WARNING: tau is not identified - with log-normal parameters only and FullCov = 1 the scale cannot be told from their covariance: use MXL, or FullCov = 0 \n')
 end
 
 %% Generate pseudo-random draws

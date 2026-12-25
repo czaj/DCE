@@ -781,7 +781,7 @@ Programs can test the identifiers. What stops now used to give a wrong or meanin
 | `MDCEV:ConstraintsUnsupported`, `MDCEV:Income`, `MDCEV:Arguments` and the same in MMDCEV; `MDCEV:ClusterSE`; `MMDCEV:StartingValues`, `MMDCEV:NSim` | see section C |
 | `MNL:Xm` (warning) | `INPUT.Xm` with a wrong number of rows is left out |
 
-Printed as `WARNING:` lines: the change of `HessEstFix`; `Xm`, `Xs` or `BActiveClass` in latent class models that do not use them; indicators
+Printed as `WARNING:` lines: the change of `HessEstFix`; `tau` of GMXL that is not identified (all coefficients lognormal, `FullCov = 1`); `Xm`, `Xs` or `BActiveClass` in latent class models that do not use them; indicators
 with missing values. Spelling was corrected in printed text ("Optimization algorithm", "Measurement equation for:"): scripts that search the
 output for the old words need a change.
 
