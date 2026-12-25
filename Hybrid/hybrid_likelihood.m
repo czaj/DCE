@@ -1,6 +1,6 @@
 function [f,g,backend] = hybrid_likelihood(model,args,need)
 % One exact-input cache; pooled moments stay fixed across respondent blocks.
-persistent previous data resident decisions device failed poolPrevious workers
+persistent previous data resident decisions device failed poolPrevious workers hasPCT
 o = args{end-1}; b = args{end}; inputs = args(1:end-1);
 mode = 'auto';
 if isfield(o,'GPU') && ~isempty(o.GPU)
@@ -11,7 +11,8 @@ if isfield(o,'GPU') && ~isempty(o.GPU)
 end
 assert(ismember(mode,{'auto','cpu','gpu'}),'DCE:Hybrid:GPUOption','GPU must be auto, cpu or gpu.');
 pool = [];
-if license('test','Distrib_Computing_Toolbox') && isempty(getCurrentTask()), pool = gcp('nocreate'); end
+if isempty(hasPCT), hasPCT = license('test','Distrib_Computing_Toolbox') && exist('getCurrentTask','file') ~= 0; end % a licence does not mean that the toolbox is installed
+if hasPCT && isempty(getCurrentTask()), pool = gcp('nocreate'); end
 key = {model,inputs};
 if isempty(previous) || ~isequaln(previous,key) || ~isequal(pool,poolPrevious)
     if ~isempty(workers) && isvalid(workers), delete(workers); end
@@ -30,7 +31,7 @@ nWorkers = 0; if ~isempty(pool), nWorkers = pool.NumWorkers; end
 cpu = @() hybrid_evaluate(data,b,blockSize,need,nWorkers,workers);
 backend = 'cpu'; slot = 1+need;
 if strcmp(mode,'cpu') || failed || decisions(slot) < 0 ||...
-        ~license('test','Distrib_Computing_Toolbox') || exist('gpuDeviceCount','file') == 0 || ~isempty(getCurrentTask())
+        ~hasPCT || exist('gpuDeviceCount','file') == 0 || ~isempty(getCurrentTask())
     [f,g] = cpu(); return;
 end
 try

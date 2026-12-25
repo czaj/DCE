@@ -1,4 +1,9 @@
 function test_vce_routing
+% vce_likelihood on the CPU and the GPU: the same values, the backend that was asked for,
+% and the CPU without a message where the Parallel Computing Toolbox is not installed.
+hasGPU = gpuDeviceCount('available') > 0;
+if hasGPU, device = gpuDevice; hasGPU = device.SupportsDouble && device.AvailableMemory > 1e9; end
+if ~hasGPU, fprintf('No usable GPU: only the CPU path is tested.\n'); end
 for model = {'MDCEV','MMDCEV'}
     c = vce_fixture(model{1},3,1,1,1);
     for mode = {'cpu','auto','gpu'}
@@ -11,6 +16,8 @@ for model = {'MDCEV','MMDCEV'}
             for repeat = 1:2
                 [f,g,backend] = vce_likelihood(c.model,c.data,c.opt,c.b,true);
                 assert(max(abs(f-fc)) < 1e-8 && max(abs(g-gc),[],'all') < 1e-6);
+                assert(strcmp(backend,'cpu') || (hasGPU && ~strcmp(mode{1},'cpu')),'%s, GPU = ''%s'': the backend is %s.',c.model,mode{1},backend);
+                assert(~hasGPU || ~strcmp(mode{1},'gpu') || strcmp(backend,'gpu'),'%s, GPU = ''gpu'' was evaluated on the CPU (change %d, call %d).',c.model,change,repeat);
             end
             fprintf('VCE routing %s %s -> %s change=%d\n',c.model,mode{1},backend,change);
         end
@@ -44,5 +51,21 @@ catch ex
     failed = strcmp(ex.identifier,'DCE:VCE:BlockSize');
 end
 assert(failed,'Invalid block size was accepted.');
+% The toolbox licensed but not installed (its folders off the path): before the fix every evaluation
+% stopped with "Unrecognized function or variable 'getCurrentTask'", also with GPU = 'cpu'.
+c.opt.VCEBlockSize = 2; [fc,gc] = vce_likelihood(c.model,c.data,c.opt,c.b,true);
+kept = path; putBack = onCleanup(@() withToolbox(kept)); %#ok<NASGU>
+folders = strsplit(kept,pathsep); rmpath(strjoin(folders(contains(folders,fullfile('toolbox','parallel'))),pathsep));
+clear vce_likelihood
+assert(exist('getCurrentTask','file') == 0,'The Parallel Computing Toolbox is still on the path.');
+for mode = {'cpu','auto'}
+    c.opt.GPU = mode{1}; [f,g,backend] = vce_likelihood(c.model,c.data,c.opt,c.b,true);
+    assert(strcmp(backend,'cpu') && isequal(f,fc) && isequal(g,gc),'Without the Parallel Computing Toolbox the values differ.');
+end
+clear putBack
 fprintf('VCE_ROUTING_PASSED\n');
+end
+
+function withToolbox(kept)
+path(kept); clear vce_likelihood
 end
