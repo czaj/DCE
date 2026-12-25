@@ -7,7 +7,8 @@ function test_output_fields(outDir)
 % Checked with MNL on simulated data: a relative output folder, the log, a
 % second run, which keeps the file of the first one, a third one that replaces
 % it (xlsOverwrite = 1), a second stage, which replaces the file of the first
-% one and no other, an output folder that cannot be created, Display = 0,
+% one and no other (none with xlsOverwrite = 0), an output folder that cannot be
+% created, Display = 0,
 % and a genOutput without the two names (an older Tools), with which the
 % estimation must still finish. Needs Tools with printOutputLinks.
 if nargin < 1 || isempty(outDir), outDir = tempname; end
@@ -77,7 +78,9 @@ assert(strcmp(s.MNL.OutputFile,f1) && contains(txt,'This run replaces the file o
 stage2 = fileread(f1); id = ''; try, evalc('MNL(in,s,ew,o3)'); catch ex, id = ex.identifier; end
 [txt,r6] = evalc('MNL(in,s,ew,o1)');
 assert(strcmp(id,'test:stopped') && ~strcmp(r6.OutputFile,f1) && strcmp(fileread(f1),stage2) && ~contains(txt,'continues') && ~isequal(r6.b0_old,s.MNL.bhat),'A model in WTP-space, started again after it was stopped, wrote %s.',r6.OutputFile);
-fprintf('OUTPUT_FIELDS_PASS a second stage replaces the file of the first one, another specification does not\n');
+ek = es; ek.ProjectName = 'both'; ek.xlsOverwrite = 0; s = old; [~,s.MNL] = evalc('MNL(in,s,ek,o1)'); [txt,r7] = evalc('MNL(in,s,ek,o2)');
+assert(isequal(r7.b0_old,s.MNL.bhat) && ~strcmp(r7.OutputFile,s.MNL.OutputFile) && contains(txt,'The existing file is kept'),'The second stage with xlsOverwrite = 0 wrote %s.',r7.OutputFile);
+fprintf('OUTPUT_FIELDS_PASS a second stage replaces the file of the first one, but not with xlsOverwrite = 0; another specification does not\n');
 
 % an output folder that cannot be created does not stop the estimation
 fid = fopen(fullfile(outDir,'a file'),'w'); fclose(fid);

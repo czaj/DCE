@@ -56,8 +56,9 @@ and more exact alternative in these models: about 2300 evaluations for 12 parame
 **Results files.** The last lines of the output name the file that was written and the one that was kept; `Results.OutputFile` has the new
 name. In a loop set `EstimOpt.xlsOverwrite = 1`, or `EstimOpt.Display = 0` for no files at all. One file is still replaced without a request:
 that of the previous stage, when a second run only continues the first one with other settings of the optimizer (algorithm, tolerances, limits,
-`Display`). The output says `This run replaces the file of the previous stage: ...`. When the draws, the seed, `HessEstFix`, `RobustStd`
-or any other option differs, both files stay. The text log is never replaced, also one that you name with `EstimOpt.OutputLogFile`.
+`Display`). The output says `This run replaces the file of the previous stage: ...`; `EstimOpt.xlsOverwrite = 0`, set by you, keeps it, too.
+When the draws, the seed, `HessEstFix`, `RobustStd` or any other option differs, both files stay. The text log is never replaced, also one that
+you name with `EstimOpt.OutputLogFile`.
 
 Scripts that read the results files of MXL by name have to look for the new names:
 
