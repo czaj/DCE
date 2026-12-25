@@ -9,13 +9,18 @@ function test_hmxl_scores
 % 2. Tasks with different numbers of available alternatives: equal to the loops.
 %    Before the fix BayesScoresHMXL stopped after the estimation ("Size arguments
 %    must be real integers"), because it reshaped the utilities with the mean
-%    number of alternatives.
+%    number of alternatives. With a whole mean (tasks with two and with four
+%    alternatives) it did not stop: the scores of these respondents were wrong.
 % 3. INPUT.Xm that vary between choice tasks: the error HMXL:ScoresXm before the
 %    estimation starts. Before the fix the function stopped after the estimation.
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
-cases = {{'complete data'},{'missing first task','missFirst',12},{'uneven alternatives','missAlt',15}};
+cases = {{'complete data'},{'missing first task','missFirst',12},{'uneven alternatives','missAlt',15},{'two and four alternatives','NAlt',4,'NCT',2}};
 for k = 1:numel(cases)
     F = hybrid_public_fixture('HMXL',cases{k}{2:end});
+    if k == 4 % two alternatives that were not chosen are missing in the first task of 20 respondents
+        for n = 1:20, out = find(F.raw.Y(1:4,n) == 0); F.raw.Y(out(1:2),n) = NaN; end
+        F.INPUT.Y = F.raw.Y(:); F.INPUT.MissingInd = double(isnan(F.INPUT.Y));
+    end
     r = run(F,1);
     assert(isfield(r,'Scores') && isequal(size(r.Scores),[F.EstimOpt.NP,3]) && all(isfinite(r.Scores),'all'),'%s: no finite scores.',cases{k}{1});
     difference = max(abs(r.Scores-loopScores(F,r)),[],'all');
