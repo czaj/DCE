@@ -14,16 +14,25 @@ function test_hybrid_starting_values(parts)
 %              not. Before the fix the logarithm was taken a second time: with FullCov = 0
 %              when HMNL had no lognormal coefficient (as in WTP-space with the default
 %              distributions, where HMNL takes the cost as it is), with FullCov = 1 always.
-%              With MXL_d normal and HMNL lognormal it was not taken at all.
+%              With MXL_d normal and HMNL lognormal it was not taken at all. The effects of
+%              the latent variables and of the covariates of the means come from HMNL: where
+%              the coefficient is linear there, they are divided by it (hybrid_lognormal_start),
+%              and so is a standard deviation from a normal coefficient in MXL_d.
 % 'hmnl'       HMNL with a lognormal coefficient (Dist = 1) starts, from MNL or from the
 %              auxiliary MNL, at the logarithm of the MNL coefficient. Before the fix it
 %              started at the coefficient itself. With a cost in thousands (0.05 to 0.2)
 %              and an MNL coefficient of 10 the start was exp(10), two thousand times too
 %              large, and HMNL stopped with "HMNL:NonFiniteStart".
+% 'units'      The start and the path of HMNL with a lognormal cost do not depend on the units of
+%              the cost, from MNL and from MIMIC results, also with a covariate of the means: only
+%              the constant of the logarithm changes. Before the fix the effects of the covariate
+%              and of the latent variable started at their linear values, in the units of the
+%              coefficient: with the cost in thousands HMNL stopped with "HMNL:NonFiniteStart",
+%              with a cost in hundreds it could end a hundred points below the maximum.
 % 'backup'     A matrix in the global B_backup (GWMNL leaves one, a column for each respondent)
 %              is not taken for starting values, also with as many rows as the model has
 %              parameters. Before the fix all its elements were, and the model stopped.
-if nargin < 1 || isempty(parts), parts = {'sigma','lognormal','hmnl','backup'}; end
+if nargin < 1 || isempty(parts), parts = {'sigma','lognormal','hmnl','units','backup'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 
@@ -52,17 +61,20 @@ if ismember('lognormal',parts)
         distMXL = {[0 0 1],[0 0 0],[0 0 1]}; distHMNL = {[0 0 0],[0 0 1],[0 0 1]};
         R = struct('MXL_d',struct('bhat',mxl,'EstimOpt',struct('Dist',distMXL{k})),'HMNL',struct('bhat',hmnl,'EstimOpt',struct('Dist',distHMNL{k})));
         E = F.EstimOpt; E.Dist = [0 0 1]; expected = mxl(3);
-        if distMXL{k}(3) ~= 1, expected = log(abs(mxl(3))); end
+        sd = mxl(6); if distMXL{k}(3) ~= 1, expected = log(abs(mxl(3))); sd = mxl(6)/abs(mxl(3)); end
+        effect = hmnl(6); if distHMNL{k}(3) ~= 1, effect = hmnl(6)/hmnl(3); end
         r = run('HMXL',F.INPUT,E,R,0);
-        assert(abs(r.b0_old(3)-expected) < 1e-12 && isequal(r.b0_old([1 2 4:6]),mxl([1 2 4:6])),...
+        assert(abs(r.b0_old(3)-expected) < 1e-12 && isequal(r.b0_old([1 2 4 5]),mxl([1 2 4 5])),...
             'HMXL FullCov 0, Dist(3) of MXL_d %d and of HMNL %d: the mean starts at %.4f, expected %.4f.',distMXL{k}(3),distHMNL{k}(3),r.b0_old(3),expected);
+        assert(max(abs(r.b0_old([6 9])-[sd;effect])) < 1e-12 && isequal(r.b0_old([7 8]),hmnl([4 5])),...
+            'HMXL FullCov 0, Dist(3) of MXL_d %d and of HMNL %d: standard deviation and effect of the latent variable start at %s, expected %s.',distMXL{k}(3),distHMNL{k}(3),mat2str(r.b0_old([6 9])',4),mat2str([sd effect],4));
     end
     for d = [0 1]
-        E = F.EstimOpt; E.Dist = [0 0 1]; E.FullCov = 1; expected = hmnl(3);
-        if d ~= 1, expected = log(hmnl(3)); end
+        E = F.EstimOpt; E.Dist = [0 0 1]; E.FullCov = 1; expected = hmnl(3); effect = hmnl(6);
+        if d ~= 1, expected = log(hmnl(3)); effect = hmnl(6)/hmnl(3); end
         r = run('HMXL',F.INPUT,E,struct('HMNL',struct('bhat',hmnl,'EstimOpt',struct('Dist',[0 0 d]))),0);
-        assert(abs(r.b0_old(3)-expected) < 1e-12 && isequal(r.b0_old(1:2),hmnl(1:2)),...
-            'HMXL FullCov 1, Dist(3) of HMNL %d: the mean starts at %.4f, expected %.4f.',d,r.b0_old(3),expected);
+        assert(abs(r.b0_old(3)-expected) < 1e-12 && isequal(r.b0_old(1:2),hmnl(1:2)) && abs(r.b0_old(12)-effect) < 1e-12,...
+            'HMXL FullCov 1, Dist(3) of HMNL %d: the mean starts at %.4f, expected %.4f, the effect of the latent variable at %.4f, expected %.4f.',d,r.b0_old(3),expected,r.b0_old(12),effect);
     end
     fprintf('HMXL_LOGNORMAL_START_PASS\n');
 end
@@ -80,6 +92,27 @@ if ismember('hmnl',parts)
     s = run('HMNL',F.INPUT,E,struct('MNL',struct('bhat',[0.8;-0.6;0])),1);
     assert(s.b0_old(3) == 0 && isfinite(s.LL) && s.exitf ~= -999,'HMNL from MNL: a lognormal coefficient that MNL has at zero starts at %.4f.',s.b0_old(3));
     fprintf('HMNL_LOGNORMAL_START_PASS LL %.4f\n',r.LL);
+end
+
+if ismember('units',parts)
+    for M = [0 1]
+        F = hybrid_public_fixture('HMNL','M',M,'NP',100); G = hybrid_public_fixture('MIMIC','M',M,'NP',100);
+        E = F.EstimOpt; E.Dist = [0 0 1]; k = [1 2 4:numel(F.b0)]; % all parameters but the constant of the cost
+        for route = {'MNL','MIMIC'}
+            for unit = [1 1e-3 1e2]
+                INPUT = F.INPUT; INPUT.Xa(:,3) = INPUT.Xa(:,3)*unit; R = struct('MIMIC',struct('bhat',G.b0));
+                if strcmp(route{1},'MNL')
+                    linear = [0.8;-0.6;1/unit;repmat([0.2;-0.1;0.3/unit],M,1)]; R = struct('MNL',struct('bhat',linear));
+                end
+                r = run('HMNL',INPUT,E,R,400);
+                if unit == 1, s = r; continue; end
+                assert(max(abs(r.b0_old(k)-s.b0_old(k))) < 1e-3 && abs(r.b0_old(3)+log(unit)-s.b0_old(3)) < 1e-3 && abs(r.LL-s.LL) < 1e-3,...
+                    'HMNL from %s, %d covariate(s) of the means, cost times %g: start %s, LL %.4f; without the change of units start %s, LL %.4f.',...
+                    route{1},M,unit,mat2str(r.b0_old(1:6+3*M)',3),r.LL,mat2str(s.b0_old(1:6+3*M)',3),s.LL);
+            end
+            fprintf('HMNL_UNITS_PASS from %s, %d covariate(s) of the means: LL %.4f\n',route{1},M,s.LL);
+        end
+    end
 end
 
 if ismember('backup',parts)

@@ -807,10 +807,11 @@ if EstimOpt.FullCov == 0
             if isfield(Results_old,'MXL_d') && isfield(Results_old.MXL_d,'bhat') && isfield(Results_old.HMNL,'bhat')
                 disp('Using MXL_d and HMNL results as starting values')
                 Results_old.MXL_d.bhat = Results_old.MXL_d.bhat(:);
-                Results_old.HMNL.bhat = Results_old.HMNL.bhat(:);
+                Results_old.HMNL.bhat = lognormalInHMXL(Results_old.HMNL,EstimOpt,INPUT.Xm);
                 b0 = [Results_old.MXL_d.bhat(1:2*EstimOpt.NVarA);Results_old.HMNL.bhat(EstimOpt.NVarA+1:end)];
                 if isfield(Results_old.MXL_d,'EstimOpt') && isfield(Results_old.MXL_d.EstimOpt,'Dist')
-                    idxLog = EstimOpt.Dist(:) == 1 & Results_old.MXL_d.EstimOpt.Dist(:) ~= 1; % the means are those of MXL_d: a coefficient lognormal there too has the mean of its logarithm already
+                    idxLog = find(EstimOpt.Dist(:) == 1 & Results_old.MXL_d.EstimOpt.Dist(:) ~= 1 & b0(1:EstimOpt.NVarA) ~= 0); % the means are those of MXL_d: a coefficient lognormal there too has the mean of its logarithm already
+                    b0(EstimOpt.NVarA+idxLog) = min(1,abs(b0(EstimOpt.NVarA+idxLog)./b0(idxLog)));
                     b0(idxLog) = log(abs(b0(idxLog)));
                 end
             else
@@ -845,12 +846,8 @@ elseif EstimOpt.FullCov == 1
             b0 = [Results_old.HMXL_d.bhat(1:EstimOpt.NVarA);vc_tmp(tril(ones(size(vc_tmp))) == 1);Results_old.HMXL_d.bhat(EstimOpt.NVarA*2+1:end)];
         elseif isfield(Results_old,'HMNL') && isfield(Results_old.HMNL,'bhat')
             disp('Using HMNL results as starting values')
-            Results_old.HMNL.bhat = Results_old.HMNL.bhat(:);
+            Results_old.HMNL.bhat = lognormalInHMXL(Results_old.HMNL,EstimOpt,INPUT.Xm);
             b0 = [Results_old.HMNL.bhat(1:EstimOpt.NVarA);zeros(sum(1:EstimOpt.NVarA,2),1);Results_old.HMNL.bhat(EstimOpt.NVarA+1:end)];
-            if isfield(Results_old.HMNL,'EstimOpt') && isfield(Results_old.HMNL.EstimOpt,'Dist')
-                idxLog = EstimOpt.Dist(:) == 1 & Results_old.HMNL.EstimOpt.Dist(:) ~= 1; % coefficients lognormal here but not in HMNL
-                b0(idxLog) = log(abs(b0(idxLog)));
-            end
         else
             error('No starting values available - run HMNL or HMXL_d first')
         end
@@ -1813,6 +1810,16 @@ if EstimOpt.Display ~= 0
     end
 end
 
+end
+
+function b = lognormalInHMXL(HMNL,EstimOpt,Xm)
+% Parameters of HMNL as starting values: coefficients lognormal in HMXL but not in HMNL are converted.
+b = HMNL.bhat(:);
+if isfield(HMNL,'EstimOpt') && isfield(HMNL.EstimOpt,'Dist') && numel(b) >= EstimOpt.NVarA*(1+EstimOpt.NVarM+EstimOpt.NLatent)
+    idx = EstimOpt.NVarA*(0:EstimOpt.NVarM+EstimOpt.NLatent)+find(EstimOpt.Dist(:) == 1 & HMNL.EstimOpt.Dist(:) ~= 1);
+    if ndims(Xm) == 3, Xm = reshape(permute(Xm,[2 1 3]),EstimOpt.NVarM,[]); end % NVarM x observations
+    b(idx) = hybrid_lognormal_start(reshape(b(idx),size(idx)),Xm');
+end
 end
 
 function g = hybridGradient(fun,W,b)
