@@ -45,9 +45,15 @@ What follows from this:
 - Every good has a translation gamma_k (1 in the alpha profile). The forms of
   the paper for an outside good (its section 5) are not available; a numeraire
   that is always bought is entered as one more alternative.
-- Tasks with missing or all-zero quantities are not supported.
+- Tasks with missing or all-zero quantities are not supported
+  (`DataCleanDCE_MDCEV` stops at them with an error about `INPUT.MissingInd`).
+  In MMDCEV leave out the respondents who have such tasks. In MDCEV, where
+  every task is an observation of its own, leave out the tasks and enter each
+  remaining one as a respondent with one task (`NCT = 1`, `NP` = number of
+  tasks): the estimates and standard errors are those of the panel layout.
 - Without price variation between the goods the scale sigma is not identified
-  in the alpha profile: hold it at one with `EstimOpt.BActive` (below).
+  when every good has an alpha (the alpha profile): hold it at one with
+  `EstimOpt.BActive` (below).
 
 ### Data
 
@@ -80,6 +86,9 @@ Tools checks the data, sets the defaults and returns `OptimOpt`.
   a parameter elsewhere. `ConstVarActive = 1` is not supported.
 - `NamesA`, `NamesAlt` (names of the profile parameters), `NamesU`, `NamesM`,
   `HessEstFix`, `NumGrad`, `Display`: see the headers of the two functions.
+  With `NumGrad = 1` the default `HessEstFix = 0` is changed to 3 and with
+  L-BFGS (`OptimOpt.HessianApproximation = 'lbfgs'`) to 5, with a message: the
+  optimizer then keeps no Hessian that standard errors could be taken from.
 
 ### Parameters and results
 
@@ -93,7 +102,7 @@ followed by its coefficients of `Xu`; log(sigma). A profile parameter a (plus
 `Results.DetailsProfile`, `Results.DetailsScale` and the printed table give
 alpha, gamma and sigma with delta-method standard errors (the coefficients
 themselves when `Xu` is used). `Results.LLdetailed` is the negative
-log-likelihood by task (MDCEV) or by respondent (MMDCEV).
+log-likelihood by task (MDCEV) or by respondent (MMDCEV), times the weight.
 
     EstimOpt.NP = 500; EstimOpt.NCT = 6; EstimOpt.NAlt = 4;
     EstimOpt.Profile = 2;                                  % gamma profile
@@ -176,7 +185,10 @@ equations in bounded blocks, using Tools' shared `mdcevDemand`. Bisection
 works on all task/draw pairs in a block together. MMDCEV selects `NSim` draws
 before constructing random coefficients, instead of constructing all `NRep`
 coefficient draws and then discarding most of them. Sobol scrambling and draw
-ordering are preserved for the same random state.
+ordering are preserved for the same random state, except that after Sobol or
+Halton taste draws the utility errors take the dimensions of the sequence that
+follow those of the tastes: in the same dimensions the two depend on each other
+([DRAWS.md](../DRAWS.md)).
 
 These prediction functions currently run on CPU; `GPU` controls likelihood
 evaluation. `VCEBlockSize` also bounds prediction blocks. The original random
