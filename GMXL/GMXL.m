@@ -18,7 +18,8 @@ function Results = GMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % Scale and taste heterogeneity:
 % •	DistS = 1; the scale is always log-normal, any other value is changed to 1 with a warning
 % •	Gamma0 = 0; type II, the residual taste heterogeneity is scaled; 1 - type I, it is not scaled; between 0 and 1 - gamma is
-%   estimated and starts there. A log-normal coefficient is defined differently with Gamma0 = 0 (scale times exp(b)) and otherwise (exp(scale times b))
+%   estimated and starts there. The scale multiplies a log-normal coefficient, scale*exp(b), with every Gamma0: its residual heterogeneity
+%   is a factor of the coefficient, not a term added to it, so that gamma applies only to the normal and spike coefficients
 % •	tau0 = 1; the standard deviation tau of the log of the scale starts at exp(sqrt(tau0))
 % INPUT.Xt holds covariates of tau: tau*exp(Xt*b). Xm and Xt have one value for each respondent, Xs may vary within a respondent.
 % Gamma, fixed or free, is the last element of Results.bhat; BActive may have an entry for it or not when it is fixed.
@@ -31,7 +32,7 @@ function Results = GMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	1 - lognormal,
 % o	2 - max(b,0) of a normal b,
 % o	5 - Weibull (Gamma0 = 0 and FullCov = 0 only, and not together with 1 or 2)
-%   Other codes are an error. The gradient is analytical for 0 and -1, with Gamma0 = 0 also for 1, and numerical otherwise.
+%   Other codes are an error. The gradient is analytical for -1, 0 and 1, and numerical otherwise.
 % •	FullCov = 0; set to 1 for correlated random parameters, 0 if not
 %
 %
@@ -257,6 +258,8 @@ if isfield(EstimOpt,'Gamma0') == 0
 end
 if ~isscalar(EstimOpt.Gamma0) || ~(EstimOpt.Gamma0 >= 0 && EstimOpt.Gamma0 <= 1)
     error('GMXL:Gamma0','EstimOpt.Gamma0 must be a number from 0 to 1: with 0 and 1 gamma is fixed, with a value in between it is estimated from that starting value')
+elseif EstimOpt.Gamma0 > 0 && EstimOpt.Gamma0 < 1 && any(EstimOpt.Dist == 1) && ~any(EstimOpt.Dist == 0 | EstimOpt.Dist == 2)
+    error('GMXL:Gamma0','gamma cannot be estimated: it does not enter log-normal coefficients and there are no other random ones. Set EstimOpt.Gamma0 = 0')
 end
 
 % if EstimOpt.WTP_space > 0
@@ -460,6 +463,9 @@ if EstimOpt.Gamma0 == 0
 elseif EstimOpt.Gamma0 == 1
     disp('GMXL type I - variance of residual taste heterogeneity not scaled (gamma = 1)');
 end
+if EstimOpt.Gamma0 ~= 0 && any(EstimOpt.Dist == 1)
+    disp('Log-normal parameters are multiplied by the scale, gamma applies to the other random parameters only');
+end
 
 %if EstimOpt.Dist(1) == 5 && b0(end-1) == 0
 %   disp('Tau cannot equal 0 for Weibull distributed scale - using tau=1 instead');
@@ -597,16 +603,10 @@ end
 %     OptimOpt.GradObj = 'off';
 %     cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied gradient to numerical - WTP-space not supported by analytical gradient \n')
 % end
-if EstimOpt.Gamma0 ~= 0 && EstimOpt.NumGrad == 0 && any(EstimOpt.Dist > 0)
+if EstimOpt.NumGrad == 0 && any(EstimOpt.Dist > 1)
     EstimOpt.NumGrad = 1;
     OptimOpt.GradObj = 'off';
-    cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied gradient to numerical - Non-normal random parameters not supported by analytical gradient for GMXL and GMXL of type I \n')
-end
-
-if EstimOpt.Gamma0 == 0 && EstimOpt.NumGrad == 0 && any(EstimOpt.Dist > 1)
-    EstimOpt.NumGrad = 1;
-    OptimOpt.GradObj = 'off';
-    cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied gradient to numerical - Non-normal or log-normal random parameters not supported by analytical gradient for GMXL of type II \n')
+    cprintf(rgb('DarkOrange'),'WARNING: Setting user-supplied gradient to numerical - Random parameters other than normal and log-normal not supported by analytical gradient for GMXL \n')
 end
 
 if EstimOpt.NumGrad == 0 && EstimOpt.DistS > 1

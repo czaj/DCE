@@ -31,6 +31,7 @@ differ. "Points" are log-likelihood points between the solution that was reporte
 | GMXL | `Dist = -1` with `Draws` 1 or 2, or with `FullCov = 1` unless started from an MXL with the same `Dist` | first version | the "constant" stayed random |
 | GMXL | `Xs` that vary within a respondent, between choice tasks or alternatives; not with `NumGrad = 1` | May 2016 | up to 2.8 points; effect of `Xs` 0.13 to 0.41 instead of 0.29 to 0.47 |
 | GMXL | `Dist = 5` (Weibull) in one model with a constant, which was zero, or with `Dist` 1 or 2, which made it normal | not dated | LL off by 1.8 at the same parameters |
+| GMXL | a lognormal coefficient (`Dist = 1`) together with `Gamma0` above 0 (type I, or gamma estimated). Not with the default `Gamma0 = 0` | first version | the scale multiplied the logarithm of the coefficient instead of the coefficient, so that the results depended on the units of the attribute. On simulated data (`tau` 0.7, cost coefficient 0.05 per euro) type I gave `tau` 0.06 with the cost in euros and 0.53 with the same cost in hundreds of euros, log-likelihoods 3.1 points apart; now 0.61 and the same log-likelihood |
 | GMXL | a lognormal coefficient with an MNL coefficient in the hundreds (a cost in thousands), started from MNL results (no MXL_d in `Results`) | first version | up to 73 points in 6 of 12 samples with a coefficient of 400 to 900; none with one of 10 to 30 |
 | **MNL** | `Xs` with `SCEXP = 0`, or `Xs` that vary between the alternatives of a task; not with `NumGrad = 1` | March 2017 | up to 1.0 and 3.6 points |
 | MNL | `Xs` in WTP-space with `Xm` that vary between alternatives; not with `NumGrad = 1` | 6 July 2026 | up to 0.03 points, 0.2 standard errors |
@@ -581,6 +582,14 @@ model ended with an error, in most cases after the estimation, and returned noth
   warning. On data simulated with `tau = 0.8` the old code reported 2.5 to 2.6, the new one 0.77 to 0.81. On the demo data
   (GMXL_d, 1024 draws) `tau` is 0.83 instead of 2.81, the log-likelihood -6887.1 instead of -6896.9, and WTP at the median
   cost 0.71 instead of 0.56 for the first attribute. Results with `Draws` 1 and 2 are identical.
+- **A lognormal coefficient is multiplied by the scale with every `Gamma0`**: `sigma*exp(b+eta)`, as it always was with the default
+  `Gamma0 = 0` (type II). With type I and with an estimated gamma it was `exp(sigma*(b+(1-gamma)*eta)+gamma*eta)`: the scale then
+  depended on the units of the attribute, lowered a coefficient below 1 instead of raising it, and `gamma = 0` was not type II.
+  The scale is the inverse of the standard deviation of the error term and multiplies whole coefficients (Fiebig et al. 2010,
+  eq. 6-9; Hess and Rose 2012; Hess and Train 2017, eq. 5-8). Gamma says how much of the residual heterogeneity
+  *added* to a coefficient is scaled; in `exp(b)*exp(eta)` it is a factor, scaled or not it gives the same, so that gamma applies
+  to the normal and spike coefficients only. An estimated gamma without such a coefficient is an error (`GMXL:Gamma0`). The
+  gradient of these models is now analytical. Type II and models without lognormal coefficients give identical results.
 - `Draws = 5` uses the Sobol layout `'global'`, because respondents have to differ in their draws.
 - Starting values of a lognormal coefficient from MNL as in MXL: the standard deviation of its logarithm starts at 1, large effects of `Xm`
   are divided by the coefficient. With `Xm` and a cost in thousands GMXL stopped at its starting values.
@@ -765,7 +774,7 @@ Programs can test the identifiers. What stops now used to give a wrong or meanin
 | `<MODEL>:BActive` (MDCEV, MMDCEV) | wrong length of `EstimOpt.BActive` |
 | `MXL:Dist`, `LCMXL:Dist`, `HMNL:UnsupportedDist`, `HMXL:UnsupportedDist` | `Dist` codes that the model does not have; before, they were estimated as normal or as another distribution |
 | `GMXL:Dist`; `MMDCEV:Dist` | `Dist = 5` (Weibull) together with 1 or 2; wrong length of `Dist` |
-| `MNL:HessEstFix` and the same in MXL, LC, LCMXL, HLC; `MNL:ConstVarActive`, `MXL:ConstVarActive`; `MXL:Triang`; `GMXL:Gamma0`; `<MODEL>:NClass`; `HLC:MeaSpecMatrix` | a value that is not allowed |
+| `MNL:HessEstFix` and the same in MXL, LC, LCMXL, HLC; `MNL:ConstVarActive`, `MXL:ConstVarActive`; `MXL:Triang`; `GMXL:Gamma0`; `<MODEL>:NClass`; `HLC:MeaSpecMatrix` | a value that is not allowed (`GMXL:Gamma0` also: gamma estimated although all random coefficients are lognormal) |
 | `HMXL:ScoresXm` | `Scores = 1` with `Xm` that vary between choice tasks |
 | `GWMNL:MissingData`, `GWMNL:BandType` | unanswered choice tasks; `BandType` 2 or 3 with `INPUT.Crds2` |
 | `GWMNL:Crds`, `GWMNL:Crds2` | `INPUT.Crds` is not NP x 2, `INPUT.Crds2` has not one row for each respondent |

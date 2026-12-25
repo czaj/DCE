@@ -22,6 +22,9 @@ function test_gmxl_options(parts)
 % 'lognormal' Starting values from MNL of a lognormal coefficient that is large there (a cost in thousands): the
 %          standard deviation of its logarithm starts at 1 and the effects of Xm are divided by it, as in
 %          MXL (mxl_lognormal_start). Before, GMXL stopped with an error, or far below the maximum.
+% 'gamma'  The scale multiplies a log-normal coefficient, sigma*exp(b+eta), with every gamma. With
+%          Gamma0 above 0 it multiplied the logarithm, exp(sigma*(b+(1-gamma)*eta)+gamma*eta), so that
+%          the log-likelihood depended on the units of the attribute and gamma near 0 was not type II.
 % 'weibull' Weibull coefficients (Dist = 5): a constant coefficient next to them was
 %          zero, Draws = 1 and 2 gave complex numbers, and together with log-normal
 %          or spike coefficients they were treated as normal without a message.
@@ -46,7 +49,7 @@ function test_gmxl_options(parts)
 %          differences of the gradient (trust-region algorithm, OptimOpt.Hessian 'off').
 % Part 'scale' also checks that the respondents do not share the draws of the scale
 % term (Draws = 5 with the layout 'respondent' removed the scale heterogeneity).
-if nargin < 1, parts = {'scale','constant','onetask','xs','start','lognormal','weibull','lengths','count','uneven','respondent','inputs','hessian','held'}; end
+if nargin < 1, parts = {'scale','constant','onetask','xs','start','lognormal','gamma','weibull','lengths','count','uneven','respondent','inputs','hessian','held'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -163,6 +166,28 @@ for j = 1:2
 end
 assert(abs(diff(LL)) < .5,'GMXL with a lognormal cost: LL %.4f, with the cost in thousands %.4f.',LL);
 fprintf('GMXL_LOGNORMAL_START_PASS LL %.4f, with the cost in thousands %.4f\n',LL);
+end
+
+%% Log-normal coefficients and gamma
+function part_gamma()
+for v = {{struct,0,1},{struct,1,1},{struct,1,.3},{struct('NM',1,'NS',1,'NT',1,'missing',1),0,.3},{struct('NM',1,'NT',1,'NS',1,'byTask',1),1,.3},{struct('A',4,'uneven',1),1,1}}
+    [opt,full,gamma] = v{1}{:}; [I,R,E,O,b] = choices(opt); E.FullCov = full; E.Dist = [0 0 1]; E.Gamma0 = gamma; E.Draws = 1; b(3) = log(b(3)); x = b;
+    if full, L = diag(b(4:6))+[0 0 0;.3 0 0;-.2 .25 0]; x = [b(1:3);L(tril(true(3)));b(7:end)]; end
+    if gamma < 1, x = [x;-.5]; end %#ok<AGROW>
+    err = standardNormals(E,4); LL = -sum(direct(I,E,x,err)); g = differences(I,E,x,err); r = estimate(x,I,R,E,O,0); gap = max(abs(r.g(:)-g))/max(abs(g));
+    assert(r.EstimOpt.NumGrad == 0 && abs(r.LL-LL) < 1e-9*abs(LL) && gap < 1e-6,'GMXL, log-normal cost, FullCov %d, Gamma0 %.1f: LL %.10f, direct %.10f, gradient differs by %.2g (NumGrad %d).',full,gamma,r.LL,LL,gap,r.EstimOpt.NumGrad);
+    fprintf('GMXL_GAMMA_PASS log-normal cost, FullCov %d, Gamma0 %.1f: LL %.6f, gradient difference %.1e\n',full,gamma,LL,gap);
+end
+[I,R,E,O,b] = choices(struct); E.Dist = [0 0 1]; b(3) = log(b(3)); J = I; J.Xa(:,3) = J.Xa(:,3)/100; c = b; c(3) = b(3)+log(100); LL = zeros(2,3);
+for k = 1:3 % type II, type I, gamma of almost 0
+    E.Gamma0 = [0 1 .5]*((1:3)' == k); last = -40*ones(k == 3,1);
+    r = estimate([b;last],I,R,E,O,0); LL(1,k) = r.LL; r = estimate([c;last],J,R,E,O,0); LL(2,k) = r.LL; % the cost in hundreds
+end
+assert(max(abs(diff(LL))) < 1e-8 && abs(LL(1,3)-LL(1,1)) < 1e-8 && abs(LL(1,2)-LL(1,1)) > 1e-3,'GMXL, log-normal cost: LL of type II, type I and gamma = 0 %s, with the cost in other units %s.',mat2str(LL(1,:),10),mat2str(LL(2,:),10));
+E.Dist = [-1 -1 1]; E.Gamma0 = 0; a = estimate(b,I,R,E,O,0); E.Gamma0 = 1; r = estimate(b,I,R,E,O,0); % no coefficient that gamma applies to
+E.Gamma0 = .5; try, estimate([b;0],I,R,E,O,0); id = ''; catch problem, id = problem.identifier; end
+assert(abs(a.LL-r.LL) < 1e-8 && strcmp(id,'GMXL:Gamma0'),'GMXL with constants and a log-normal cost: type II %.10f, type I %.10f; a free gamma must be the error GMXL:Gamma0 (%s).',a.LL,r.LL,id);
+fprintf('GMXL_GAMMA_PASS gamma = 0 is type II, LL %.6f, also with the cost in other units; without normal coefficients type I is type II\n',LL(1,1));
 end
 
 %% Weibull coefficients
@@ -287,8 +312,9 @@ end
 function f = direct(I,E,b,err)
 % Minus log simulated probability of each respondent's choices (N x 1).
 %   sigma = exp(tau*exp(Xt*bt)*e0)/(its mean over respondents, draw by draw), e0 the last column of err
-%   type II (Gamma0 = 0): beta = sigma*T(mu+eta); otherwise beta = T(sigma*(mu+(1-gamma)*eta)+gamma*eta)
-%   mu = a+M*Xm, eta = L*e (zero for a constant coefficient), T = exp (Dist 1) or max(.,0) (Dist 2)
+%   normal coefficients: beta = sigma*(mu+(1-gamma)*eta)+gamma*eta; spike (Dist 2): max(.,0) of the same
+%   log-normal coefficients (Dist 1): beta = sigma*exp(mu+eta), with every gamma
+%   mu = a+M*Xm, eta = L*e (zero for a constant coefficient)
 %   utility = (Xa.*exp(Xs*bs))*beta
 N = E.NP; T = E.NCT; A = E.NAlt; R = E.NRep; K = size(I.Xa,2); Dist = E.Dist(:)'; b = b(:);
 names = {'Xm','Xs','Xt'}; n = [0 0 0];
@@ -305,10 +331,9 @@ for i = 1:N
     if n(1) > 0, mu = a+M*I.Xm(first(i),:)'; end
     for r = 1:R
         e = err((i-1)*R+r,1:K)'; e(Dist == -1) = 0; eta = L*e; eta(Dist == -1) = 0;
-        if gamma == 0, beta = mu+eta; else, beta = s(r,i)*(mu+(1-gamma)*eta)+gamma*eta; end
-        beta(Dist == 1) = exp(beta(Dist == 1)); beta(Dist == 2) = max(beta(Dist == 2),0);
-        w = Dist == 5; beta(w) = mu(w).*e(w).^(1./diag(L(w,w))); % Weibull: exponential draws, the second parameter is the shape
-        if gamma == 0, beta = s(r,i)*beta; end
+        beta = s(r,i)*(mu+(1-gamma)*eta)+gamma*eta; beta(Dist == 2) = max(beta(Dist == 2),0);
+        w = Dist == 1; beta(w) = s(r,i)*exp(mu(w)+eta(w));
+        w = Dist == 5; beta(w) = s(r,i)*mu(w).*e(w).^(1./diag(L(w,w))); % Weibull: exponential draws, the second parameter is the shape
         lp = 0;
         for t = 1:T
             x = X((t-1)*A+(1:A),:); ok = ~isnan(y(:,t)) & ~any(isnan(x),2);

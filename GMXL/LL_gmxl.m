@@ -115,19 +115,25 @@ elseif sum(Dist == 1) > 0  % Log - normal
             b_mtx_grad = zeros(NVarA,0,NP);
         end
         b_mtx = sigma.*b_mtx;  % NVarA x NRep*NP
-    elseif Gamma0 == 1
-        b_mtx = sigma.*b0n + VC*err(1:end-1,:);
+    else % type I or gamma estimated
+        % Gamma says how much of the residual heterogeneity that is ADDED to a coefficient is scaled. In a log-normal
+        % coefficient, exp(b0n)*exp(VC*err), it is a factor, so that it is the same whether exp(b0n) or all of it is
+        % multiplied by the scale: sigma*exp(b0n+VC*err) for every gamma, as with Gamma0 = 0.
+        residual = VC*err(1:end-1,:);
+        b_mtx_grad = b0n + (1 - gamma)*residual; % what the scale multiplies
+        b_mtx = sigma.*b_mtx_grad + gamma*residual;
+        b_mtx_grad(Dist == 1,:) = b0n(Dist == 1,:) + residual(Dist == 1,:);
+        b_mtx(Dist == 1,:) = b_mtx_grad(Dist == 1,:) + log(sigma);
         [base,scaleDraw] = keep_base(b_mtx,ones(size(sigma)),Dist);
         b_mtx(Dist == 1,:) = exp(b_mtx(Dist == 1,:));
         if any(Dist == 2)
             b_mtx(Dist == 2,:) = max(b_mtx(Dist == 2,:),0);
         end
-    else
-        b_mtx = sigma.*(b0n + (1 - gamma)*VC*err(1:end-1,:)) + gamma*VC*err(1:end-1,:);
-        [base,scaleDraw] = keep_base(b_mtx,ones(size(sigma)),Dist);
-        b_mtx(Dist == 1,:) = exp(b_mtx(Dist == 1,:));
-        if any(Dist == 2)
-            b_mtx(Dist == 2,:) = max(b_mtx(Dist == 2,:),0);
+        if nargout == 2
+            b_mtx_grad(Dist == 1,:) = exp(b_mtx_grad(Dist == 1,:));
+            b_mtx_grad = reshape(b_mtx_grad,[NVarA,NRep,NP]);
+        else
+            b_mtx_grad = zeros(NVarA,0,NP);
         end
     end
 elseif sum(Dist == 2) > 0  % Spike
@@ -260,7 +266,7 @@ else
                 sumFsqueezed = XXa_n(YYy_n,:)' - reshape(X_hat,[NVarA,NRep]); %NVarA x NRep
             end
             b_mtx_grad_n = b_mtx_grad(:,:,n);
-            if Gamma0 == 0 && sum(Dist == 1) > 0
+            if sum(Dist == 1) > 0
                 sumFsqueezed2 = sumFsqueezed;
                 sumFsqueezed(Dist == 1,:) = sumFsqueezed(Dist == 1, :).*b_mtx_grad_n(Dist == 1,:);
             else
@@ -269,7 +275,7 @@ else
             sigma_n = sigma(:,:,n);
             errx_n = errx(n,:);
             mSig_n = mSig;
-            if Gamma0 == 0 && sum(Dist == 1)
+            if sum(Dist == 1) > 0
                 DerTau = b_mtx_grad_n;
             else
                 DerTau = b0n(:,:,n) + (1 - gamma)*Eta(:,:,n);
@@ -286,6 +292,7 @@ else
             end
             if Gamma0 ~= 0 && Gamma0 ~= 1% gradient for gamma
                 DerGam = gamma*(1-gamma)*Eta(:,:,n).*(1-sigma_n);
+                DerGam(Dist == 1,:) = 0; % gamma does not enter a log-normal coefficient
             end
 
             if NVarS >0
@@ -300,11 +307,15 @@ else
 
             sumBeta = sumFsqueezed.*sigma_n;
             VC2tmp = (1 - gamma)*(VC2(:,:,n).*sigma_n) + gamma*VC2(:,:,n);
+            sumFspread = sumFsqueezed;
+            if gamma ~= 0 && sum(Dist == 1) > 0 % the spread of a log-normal coefficient: sigma instead of (1-gamma)*sigma+gamma
+                sumFspread(Dist == 1,:) = sumFspread(Dist == 1,:).*(sigma_n./((1 - gamma)*sigma_n + gamma));
+            end
             if FullCov == 0
-                sumVC2tmp = sumFsqueezed.*VC2tmp;  % NVarA x NRep
+                sumVC2tmp = sumFspread.*VC2tmp;  % NVarA x NRep
                 gtmp = -mean(weighted([sumBeta;sumVC2tmp],U_prod),2)./p0(n);
             else % FullCov = 1
-                sumVC2tmp = sumFsqueezed(indx1,:).*VC2tmp(indx2,:);
+                sumVC2tmp = sumFspread(indx1,:).*VC2tmp(indx2,:);
                 gtmp = -mean(weighted([sumBeta;sumVC2tmp],U_prod),2)./p0(n);
             end
             if NVarS > 0
@@ -353,7 +364,7 @@ else
             F = XXa_n(YYy_n,:) - reshape(X_hat,[NCTMiss(n),NVarA,NRep]);  %NCT x NVarA x NRep
             sumFsqueezed = reshape(sum(F,1),[NVarA,NRep]);  %NVarA x NRep
             b_mtx_grad_n = b_mtx_grad(:,:,n);
-            if Gamma0 == 0 && sum(Dist == 1) > 0
+            if sum(Dist == 1) > 0
                 sumFsqueezed2 = sumFsqueezed;
                 sumFsqueezed(Dist == 1, :) = sumFsqueezed(Dist == 1, :).*b_mtx_grad_n(Dist == 1,:);
             else
@@ -362,7 +373,7 @@ else
             sigma_n = sigma(:,:,n);
             errx_n = errx(n,:);
             mSig_n = mSig;
-            if Gamma0 == 0 && sum(Dist == 1)
+            if sum(Dist == 1) > 0
                 DerTau = b_mtx_grad_n;
             else
                 DerTau = b0n(:,:,n) + (1-gamma)*Eta(:,:,n);
@@ -379,6 +390,7 @@ else
             end
             if Gamma0 ~= 0 && Gamma0 ~= 1% gradient for gamma
                 DerGam = gamma*(1 - gamma)*Eta(:,:,n).*(1 - sigma_n);
+                DerGam(Dist == 1,:) = 0; % gamma does not enter a log-normal coefficient
             end
 
             if NVarS >0
@@ -395,11 +407,15 @@ else
 
             sumBeta = sumFsqueezed.*sigma_n;
             VC2tmp = (1 - gamma)*(VC2(:,:,n).*sigma_n) + gamma*VC2(:,:,n);
+            sumFspread = sumFsqueezed;
+            if gamma ~= 0 && sum(Dist == 1) > 0 % the spread of a log-normal coefficient: sigma instead of (1-gamma)*sigma+gamma
+                sumFspread(Dist == 1,:) = sumFspread(Dist == 1,:).*(sigma_n./((1 - gamma)*sigma_n + gamma));
+            end
             if FullCov == 0
-                sumVC2tmp = sumFsqueezed.*VC2tmp;  % NVarA x NRep
+                sumVC2tmp = sumFspread.*VC2tmp;  % NVarA x NRep
                 gtmp = -mean(weighted([sumBeta;sumVC2tmp],U_prod),2)./p0(n);
             else % FullCov = 1
-                sumVC2tmp = sumFsqueezed(indx1,:).*VC2tmp(indx2,:);
+                sumVC2tmp = sumFspread(indx1,:).*VC2tmp(indx2,:);
                 gtmp = -mean(weighted([sumBeta;sumVC2tmp],U_prod),2)./p0(n);
             end
             if NVarS > 0
