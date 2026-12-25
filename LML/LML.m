@@ -809,6 +809,10 @@ if EstimOpt.NoOutput == 0
     % Hessian quality diagnostics (Tools/hessianDiagnostics): they only read the
     % matrices computed above and never change the estimate or its standard errors
     [Results.diagnostics,DiagnosticsTail] = dceHessDiagnostics(Results,EstimOpt,INPUT.W,'LML',LLfun2);
+    if isfield(Results.diagnostics,'Identified') && isequal(Results.diagnostics.Identified,false) % the scores show that the small curvature is an error of the finite differences
+        Results.ihess(:) = NaN; % not identified: no standard errors, as for a Hessian that is not positive definite
+        Results.HessDiagnostics.ValidInference = false;
+    end
 
 
     %% Output

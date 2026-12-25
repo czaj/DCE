@@ -782,6 +782,10 @@ Results.ihess = direcXpnd(Results.ihess',EstimOpt.BActive);
 % matrices computed above and never change the estimate or its standard errors
 [Results.diagnostics,DiagnosticsTail] = dceHessDiagnostics(Results,EstimOpt,INPUT.W,'LCMXL', ...
     @(B) LL_lcmxl(INPUT.YY,INPUT.XXa,INPUT.XXc,INPUT.Xs,err_sliced,EstimOpt,B),EstimOpt.RobustStd == 1);
+if isfield(Results.diagnostics,'Identified') && isequal(Results.diagnostics.Identified,false) % the scores show that the small curvature is an error of the finite differences
+    Results.ihess(:) = NaN; % not identified: no standard errors, as for a Hessian that is not positive definite
+    Results.HessDiagnostics.ValidInference = false;
+end
 
 % Simulator diagnostics: whether the reported optimum survives an equally valid
 % assignment of the draw blocks to respondents. One gradient evaluation.

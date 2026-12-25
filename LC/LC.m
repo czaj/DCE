@@ -609,6 +609,10 @@ Results.ihess = direcXpnd(Results.ihess',EstimOpt.BActive);
 % matrices computed above and never change the estimate or its standard errors
 [Results.diagnostics,DiagnosticsTail] = dceHessDiagnostics(Results,EstimOpt,INPUT.W,'LC', ...
     @(B) LL_lc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xs,INPUT.MissingInd,EstimOpt,B),EstimOpt.RobustStd == 1);
+if isfield(Results.diagnostics,'Identified') && isequal(Results.diagnostics.Identified,false) % the scores show that the small curvature is an error of the finite differences
+    Results.ihess(:) = NaN; % not identified: no standard errors, as for a Hessian that is not positive definite
+    Results.HessDiagnostics.ValidInference = false;
+end
 if Results.RejectedEvaluations > 0 && ~(Results.diagnostics.MaxNewtonStepSE <= 0.1) % NaN: no maximum either, the Hessian is not positive definite
     cprintf(rgb('DarkOrange'),'WARNING: After the rejected trial points the optimizer stopped before the maximum (largest Newton step: %.2g standard errors) - do not use these results, rescale the attributes or use other starting values \n',Results.diagnostics.MaxNewtonStepSE)
 end

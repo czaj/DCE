@@ -667,6 +667,10 @@ end
 % estimate or its standard errors.
 [Results.diagnostics,DiagnosticsTail] = dceHessDiagnostics(Results,EstimOpt,INPUT.W,'MNL', ...
     @(B) LL_mnl(INPUT.Y,INPUT.Xa,INPUT.Xm,INPUT.Xs,EstimOpt,B),EstimOpt.RobustStd == 1);
+if isfield(Results.diagnostics,'Identified') && isequal(Results.diagnostics.Identified,false) % the scores show that the small curvature is an error of the finite differences
+    Results.ihess(:) = NaN; % not identified: no standard errors, as for a Hessian that is not positive definite
+    Results.HessDiagnostics.ValidInference = false;
+end
 if Results.diagnostics.MaxNewtonStepSE > .1
     warning('MNL:NotAtMaximum',['The optimizer stopped before the maximum (exit flag %d): a Newton step would still move an estimate by %.2g standard errors. ' ...
         'Do not treat these results as converged; rescale attributes with values in the hundreds or thousands, or use other starting values.'], ...

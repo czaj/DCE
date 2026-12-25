@@ -628,6 +628,10 @@ if EstimOpt.Display ~= 0 && Results.diagnostics.MaxNewtonStepSE > .1 % as in MNL
         'Do not treat these results as converged; rescale attributes with values in the hundreds or thousands, or use other starting values.'], ...
         Results.exitf,Results.diagnostics.MaxNewtonStepSE)
 end
+if isfield(Results.diagnostics,'Identified') && isequal(Results.diagnostics.Identified,false) % the scores show that the small curvature is an error of the finite differences
+    Results.ihess(:) = NaN; % not identified: no standard errors, as for a Hessian that is not positive definite
+    Results.HessDiagnostics.ValidInference = false;
+end
 
 
 Results.std = sqrt(diag(Results.ihess));
