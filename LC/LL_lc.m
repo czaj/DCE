@@ -37,6 +37,11 @@ else
     U = reshape(Xa*Bclass,[NAlt,NCT*NP*NClass]); % NAlt x NCT*NP*NClass
 end
 
+XsAlt = nargout == 2 && NVarS > 0 && any(Xs ~= Xs(repelem(1:NAlt:size(Xs,1),NAlt),:),'all'); % covariates of scale that differ between the alternatives of a choice task
+if XsAlt
+    V = U; % for gradient
+end
+
 U = exp(U-max(U));
 U(MissingInd == 1) = 0; % do not include alternatives which were not available
 U_probs =  U./sum(U,1); % NAlt x NCT*NP*NClass
@@ -67,7 +72,7 @@ if nargout == 2 % function value + gradient
     if WTP_space == 0
         if NVarS > 0
             XXa = reshape(Xa.*Scale,[NAlt,NCT*NP,NVarA,NClass]);
-            Xa_tmp = reshape(Xa(YY(:,1:NCT*NP) == 1,:,:).*Scale(1:NAlt:end,:,:),[NCT,NP,NVarA*NClass]) ; % NCT*NP x NVarA
+            Xa_tmp = reshape(Xa(YY(:,1:NCT*NP) == 1,:,:).*Scale(YY(:,1:NCT*NP) == 1,:,:),[NCT,NP,NVarA*NClass]) ; % NCT*NP x NVarA
         else
             XXa = reshape(Xa,[NAlt,NCT*NP,NVarA,1]);
             Xa_tmp = reshape(Xa(YY(:,1:NCT*NP) == 1,:,ones(NClass,1)),[NCT,NP,NVarA*NClass]) ; % NCT*NP x NVarA
@@ -141,6 +146,11 @@ if nargout == 2 % function value + gradient
         if NVarS>0
             g1 = [g1,reshape(gs,[NP,NVarS*NClass])];
         end
+    end
+    if XsAlt % the expressions for gs above take the covariates of the first alternative for the whole choice task
+        gs = sum((reshape(YY,[NAlt,NCT*NP,1,NClass])-U_probs).*reshape(V,[NAlt,NCT*NP,1,NClass]).*reshape(Xs,[NAlt,NCT*NP,NVarS]),1);
+        gs = reshape(sum(reshape(gs,[NCT,NP,NVarS,NClass]),1),[NP,NVarS,NClass]).*reshape(probs.*PClass,[NP,1,NClass]);
+        g1(:,NVarA*NClass+1:end) = reshape(gs,[NP,NVarS*NClass]);
     end
     
     % class membership parameters

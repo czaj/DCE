@@ -6,7 +6,10 @@ function test_lc_likelihood(parts)
 %                 another function than the likelihood of the model was maximised.
 % 'scalewtp'      scale covariates with WTP_space = 2: the analytical gradient stopped with
 %                 a reshape error. It equals central differences of the direct likelihood.
-if nargin < 1, parts = {'bactiveclass','scalewtp'}; end
+% 'scalealternatives'  scale covariates that differ between the alternatives of a choice task: the
+%                 gradient took those of the first alternative for the whole task, so the optimizer
+%                 stopped away from the maximum. In WTP space (one and two monetary attributes) too.
+if nargin < 1, parts = {'bactiveclass','scalewtp','scalealternatives'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
     feval(['part_' p{1}]);
@@ -45,11 +48,28 @@ assert(r.EstimOpt.NumGrad == 0 && gap < 1e-6,'LC, Xs with WTP_space = 2: analyti
 fprintf('LC_SCALE_WTP2_PASS LL %.6f, gradient difference %.1e\n',r.LL,gap);
 end
 
+%% Scale covariates that differ between the alternatives of a choice task
+function part_scalealternatives()
+for W = 0:2
+    [I,E,b] = choices(4,2,2,W,true);
+    [I,R,E,O] = prepare(I,E);
+    r = estimate(b,I,R,E,O,0);
+    f = @(x) sum(directLC(I,r.EstimOpt,x)); g = zeros(size(b));
+    for k = 1:numel(b)
+        e = zeros(size(b)); e(k) = 1e-5*max(1,abs(b(k))); g(k) = (f(b+e)-f(b-e))/(2*e(k));
+    end
+    gap = max(abs(r.g(:)-g))/max(abs(g));
+    assert(abs(r.LL+f(b)) < 1e-9*abs(r.LL) && r.EstimOpt.NumGrad == 0 && gap < 1e-6,'LC, Xs by alternative, WTP_space = %d: LL %.10f, direct %.10f; analytical gradient differs from central differences by %.2g.',W,r.LL,-f(b),gap);
+end
+fprintf('LC_SCALE_BY_ALTERNATIVE_PASS gradient difference %.1e\n',gap);
+end
+
 %% Helpers
-function [I,E,b] = choices(K,C,S,W)
+function [I,E,b] = choices(K,C,S,W,alternatives)
 % Synthetic choices of two latent classes: K attributes (the last W are monetary and enter
 % with a minus sign), S respondent-specific scale covariates (0/1). b is the full parameter
 % vector [attributes by class; scale by class; class membership], used as starting values.
+% alternatives = true: the scale covariates are drawn for every alternative of every choice task.
 rng(3,'twister'); N = 80; T = 5; A = 3;
 X = zeros(A,T,N,K); X(1:2,:,:,1) = randi([0 1],2,T,N); X(1:2,:,:,2:K) = randn(2,T,N,K-1);
 X(1:2,:,:,K-max(W,1)+1:K) = -abs(X(1:2,:,:,K-max(W,1)+1:K));
@@ -61,6 +81,7 @@ for n = 1:N
     [~,j] = max(u,[],1); Y(:,:,n) = double((1:A)' == j);
 end
 I = struct('Y',Y(:),'Xa',reshape(X,[],K)); if S > 0, I.Xs = repelem(xs,A*T,1); end
+if nargin > 4 && alternatives, I.Xs = double(rand(A*T*N,S) > .5); end
 E = struct('NP',N,'NCT',T,'NAlt',A,'NClass',C,'WTP_space',W);
 b = [B(:);bs(:);theta];
 end
@@ -98,8 +119,8 @@ for n = 1:N
         for t = 1:T
             r = rows((t-1)*A+(1:A)); y = I.Y(r); a = ~isnan(y); scale = 1;
             if ~any(a), continue, end
-            if S > 0, scale = exp(I.Xs(r(1),:)*bs(:,c)); end
-            p = exp(I.Xa(r(a),:)*B(:,c)*scale); p = p/sum(p); y = y(a);
+            if S > 0, scale = exp(I.Xs(r(a),:)*bs(:,c)); end
+            p = exp(I.Xa(r(a),:)*B(:,c).*scale); p = p/sum(p); y = y(a);
             P(c) = P(c)*p(y == 1);
         end
     end
