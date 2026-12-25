@@ -315,6 +315,9 @@ for i = 1:EstimOpt.NVarStr
     end
 end
 for i = 1:EstimOpt.NVarMeaExp
+    if any(~isfinite(INPUT.Xmea_exp(INPUT.MissingInd == 0,i)))
+        cprintf(rgb('DarkOrange'),'WARNING: Covariate %d of the measurement equations contains NaN or Inf values \n',i)
+    end
     if max(INPUT.Xmea_exp(INPUT.MissingInd == 0,i)) == min(INPUT.Xmea_exp(INPUT.MissingInd == 0,i))
         cprintf(rgb('DarkOrange'),'WARNING: Covariate %d of the measurement equations is the same for all respondents - its coefficients cannot be estimated \n',i)
     end
@@ -515,6 +518,9 @@ end
 
 INPUT.Xmea = INPUT.Xmea(RowsP,:);
 EstimOpt.MissingIndMea = EstimOpt.MissingIndMea(RowsP,:);
+for i = find(any(EstimOpt.MissingIndMea == 1,1))
+    cprintf(rgb('DarkOrange'),'WARNING: Measurement variable %d is missing for %d of %d respondents - it adds nothing to their likelihood \n',i,sum(EstimOpt.MissingIndMea(:,i) == 1),EstimOpt.NP)
+end
 
 INPUT.XXc = INPUT.Xc(RowsP,:); % NP x NVarC
 if EstimOpt.NVarMeaExp > 0

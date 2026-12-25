@@ -4,7 +4,7 @@ function test_hlc_options(parts)
 %          as a level of its own, so the model expected more parameters than it has and
 %          refused correct starting values ("No starting values available").
 %          The log-likelihood equals a direct computation in which a missing indicator
-%          drops out of the likelihood of its respondent.
+%          drops out of the likelihood of its respondent. The output says how many are missing.
 % 'recode'  an MNL indicator whose levels do not start at 1, with missing choices: HLC renumbers
 %          the levels from 1, but did so only on the rows of observed choices, so a respondent
 %          whose first choice task is missing kept the old code and the indicator seemed to
@@ -103,10 +103,11 @@ function part_missing()
 rows = reshape(1:numel(I.Y),E.NAlt*E.NCT,E.NP);
 I.Xmea(rows(:,3:7:end),2) = NaN; I.Xmea(rows(:,5:9:end),1) = NaN;
 [I,R,E,O] = prepare(I,E);
-r = estimate(b,I,R,E,O,0);
+[r,text] = estimate(b,I,R,E,O,0);
 LL = -sum(directHLC(I,r.EstimOpt,b));
 assert(numel(r.bhat) == numel(b) && size(r.DetailsM,1) == 7,'HLC with missing indicator values: %d parameters, %d of them in the measurement equations (16 and 7 expected).',numel(r.bhat),size(r.DetailsM,1));
 assert(abs(r.LL-LL) < 1e-9*abs(LL),'HLC with missing indicator values: LL %.10f, direct %.10f.',r.LL,LL);
+assert(contains(text,'Measurement variable 1 is missing for 11 of 100') && contains(text,'Measurement variable 2 is missing for 14 of 100'),'HLC with missing indicator values: the output does not say how many there are.');
 r = estimate(b,I,R,E,O,3);
 assert(isfinite(r.LL) && r.LL > LL && r.exitf >= 0,'HLC with missing indicator values does not improve on its starting values.');
 fprintf('HLC_MISSING_INDICATORS_PASS LL %.6f at the starting values\n',LL);
