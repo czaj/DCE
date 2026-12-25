@@ -100,6 +100,31 @@ for k = 1:numel(cases)
     fprintf('%d/%d %s FD %.3g legacy %.3g\n',k,numel(cases),c.name,fd,delta);
     report = struct2table(rows,'AsArray',true); writetable(report,fullfile(outDir,'hybrid.csv'));
 end
+% NB and ZINB indicators with a large theta and RealMin = 1: the old code (HybridBlockSize = 0, in HMNL and HMXL also
+% Dist = 2) had gamma(), which overflows above 171.6, and its derivative of a zero count lacked the factor theta.
+for model = {'HMXL','HMNL','MIMIC'}
+    entry = ['LL_',lower(model{1})];
+    for type = [4 6]
+        C = hybrid_fixture('HMXL',0,0,0,0,0,0,[1 2 4 7]); a = C.Args; o = a{9};
+        o.MeaSpecMatrix = type; o.MeaMatrix = 1; o.Dist = [0 0 0]; a{6} = [0;45;38;52];
+        bm = [log(40);.2;log(200)]; if type == 6, bm = [-1;.3;bm]; end %#ok<AGROW>
+        a{10} = [a{10}(1:end-3);bm];
+        if strcmp(model{1},'HMNL'), a{10}(4:6) = []; a{8} = a{8}(4:end,:);
+        elseif strcmp(model{1},'MIMIC'), a = {a{5},a{6},a{7},a{8}(4:end,:),o,a{10}(end-numel(bm)-1:end)}; end
+        for theta = [2 200]
+            a{end}(end) = log(theta);
+            o.HybridBlockSize = 1; o.RealMin = 0; a{end-1} = o; f = feval(entry,a{:});
+            o.HybridBlockSize = 0; o.RealMin = 1; a{end-1} = o; fo = feval(entry,a{:}); [~,go] = feval(entry,a{:});
+            h = 1e-5; ap = a; am = a; ap{end}(end) = ap{end}(end)+h; am{end}(end) = am{end}(end)-h;
+            d = [relative(fo,f),relative(go(:,end),(feval(entry,ap{:})-feval(entry,am{:}))/(2*h))];
+            assert(d(1) < 1e-9 && d(2) < 1e-6,'%s, indicator of type %d, theta = %d, RealMin = 1: the old code differs by %.2g, its derivative with respect to theta by %.2g.',model{1},type,theta,d);
+        end
+        if strcmp(model{1},'MIMIC'), continue; end
+        o.Dist(1) = 2; o.HybridBlockSize = []; a{end-1} = o; f1 = feval(entry,a{:}); o.RealMin = 0; a{end-1} = o; f = feval(entry,a{:});
+        assert(all(isfinite(f)) && relative(f1,f) < 1e-12,'%s with Dist = 2, indicator of type %d, theta = 200: RealMin = 1 changes the likelihood by %.2g.',model{1},type,relative(f1,f));
+    end
+end
+fprintf('HYBRID_LARGE_THETA_PASS\n');
 if workers > 0
     pool = parpool('Processes',workers); cleanup = onCleanup(@() delete(pool)); %#ok<NASGU>
     for k = 1:numel(cases)

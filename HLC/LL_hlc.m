@@ -129,7 +129,7 @@ for i = 1:size(X_mea,2)
         lam = exp(fit);
         theta = exp(bmea(l+size(X,2)+1));
         u = theta./(theta+lam);  
-        L = min(gamma(theta+X_mea(:,i)),realmax)./(gamma(theta).*min(gamma(X_mea(:,i)+1),realmax));
+        L = exp(gammaln(theta+X_mea(:,i))-gammaln(X_mea(:,i)+1)-gammaln(theta)); % gamma() overflows above 171.6
         L = L.*(u.^theta).*((1 - u).^X_mea(:,i));
         L_mea = L_mea.*L;
         l = l + size(X,2) + 1;
@@ -165,7 +165,7 @@ for i = 1:size(X_mea,2)
         pzip = pzip./(1+pzip);
         lam = exp(fit);
         u = theta./(theta+lam);
-        L = min(gamma(theta+X_mea(:,i)),realmax)./(gamma(theta).*min(gamma(X_mea(:,i)+1),realmax));
+        L = exp(gammaln(theta+X_mea(:,i))-gammaln(X_mea(:,i)+1)-gammaln(theta)); % gamma() overflows above 171.6
         L = (1-pzip).*L.*(u.^theta).*((1-u).^X_mea(:,i));
         IndxZIP = X_mea(:,i) == 0;
         L(IndxZIP,:) = L(IndxZIP,:) + pzip(IndxZIP,:);

@@ -127,11 +127,7 @@ if nargout == 1 % function value only
             lam = exp(fit);
             theta = exp(bmea(l+size(X,2)+1));
             u = theta./(theta+lam); 
-            if EstimOpt.RealMin == 1
-                L = min(gamma(theta+X_mea(:,i)),realmax)./(gamma(theta).*min(gamma(X_mea(:,i)+1),realmax));
-            else
-                L = exp(gammaln(theta+X_mea(:,i))-gammaln(X_mea(:,i)+1)-gammaln(theta));
-            end
+            L = exp(gammaln(theta+X_mea(:,i))-gammaln(X_mea(:,i)+1)-gammaln(theta)); % with every RealMin: gamma() overflows above 171.6
             L = L.*(u.^theta).*((1-u).^X_mea(:,i));
             L_mea = L_mea.*L;
             l = l + size(X,2) + 1;
@@ -174,11 +170,7 @@ if nargout == 1 % function value only
             u = theta./(theta+lam);
             IndxZIP = X_mea(:,i) == 0;
             L(IndxZIP,:) = pzip(IndxZIP,:) + (1-pzip(IndxZIP,:)).*(u(IndxZIP,:).^theta);
-            if EstimOpt.RealMin == 1
-                L(~IndxZIP,:) = (1-pzip(~IndxZIP,:)).*min(gamma(theta+X_mea(~IndxZIP,i)),realmax)./(gamma(theta).*min(gamma(X_mea(~IndxZIP,i)+1),realmax));
-            else
-                L(~IndxZIP,:) = (1-pzip(~IndxZIP,:)).*exp(gammaln(theta+X_mea(~IndxZIP,i))-gammaln(X_mea(~IndxZIP,i)+1)-gammaln(theta));
-            end
+            L(~IndxZIP,:) = (1-pzip(~IndxZIP,:)).*exp(gammaln(theta+X_mea(~IndxZIP,i))-gammaln(X_mea(~IndxZIP,i)+1)-gammaln(theta)); % with every RealMin: gamma() overflows above 171.6
             L(~IndxZIP,:) = L(~IndxZIP,:).*(u(~IndxZIP,:).^theta).*((1-u(~IndxZIP,:)).^X_mea(~IndxZIP,i));
             L_mea = L_mea.*L;
             l = l + 2*size(X,2) + 1;    
@@ -375,11 +367,7 @@ elseif nargout == 2 % function value + gradient
             lam = exp(fit);
             theta = exp(bmea(l+size(X,2)+1));
             u = theta./(theta+lam); 
-            if EstimOpt.RealMin == 1
-                L = min(gamma(theta+X_mea(:,i*ones(EstimOpt.NRep,1))),realmax)./(gamma(theta).*min(gamma(X_mea(:,i)+1),realmax));
-            else
-                L = exp(gammaln(theta+X_mea(:,i))-gammaln(X_mea(:,i)+1)-gammaln(theta));
-            end
+            L = exp(gammaln(theta+X_mea(:,i))-gammaln(X_mea(:,i)+1)-gammaln(theta)); % with every RealMin: gamma() overflows above 171.6
             L = L.*(u.^theta).*((1-u).^X_mea(:,i));
             L_mea = L_mea.*L;
             % Calculations for gradient 
@@ -483,11 +471,7 @@ elseif nargout == 2 % function value + gradient
             u = theta./(theta+lam);
             IndxZIP = X_mea(:,i) == 0;
             L(IndxZIP,:) = pzip(IndxZIP,:) + (1-pzip(IndxZIP,:)).*(u(IndxZIP,:).^theta);
-            if EstimOpt.RealMin == 1
-                L(~IndxZIP,:) = (1-pzip(~IndxZIP,:)).*min(gamma(theta+X_mea(~IndxZIP,i)),realmax)./(gamma(theta).*min(gamma(X_mea(~IndxZIP,i)+1),realmax));
-            else
-                L(~IndxZIP,:) = (1-pzip(~IndxZIP,:)).*exp(gammaln(theta+X_mea(~IndxZIP,i))-gammaln(X_mea(~IndxZIP,i)+1)-gammaln(theta));
-            end
+            L(~IndxZIP,:) = (1-pzip(~IndxZIP,:)).*exp(gammaln(theta+X_mea(~IndxZIP,i))-gammaln(X_mea(~IndxZIP,i)+1)-gammaln(theta)); % with every RealMin: gamma() overflows above 171.6
             L(~IndxZIP,:) = L(~IndxZIP,:).*(u(~IndxZIP,:).^theta).*((1-u(~IndxZIP,:)).^X_mea(~IndxZIP,i));
             L_mea = L_mea.*L;
           
@@ -498,7 +482,7 @@ elseif nargout == 2 % function value + gradient
             if EstimOpt.RealMin == 1
                 grad_tmp1(IndxZIP,:) = (-(1-pzip(IndxZIP,:)).*pzip(IndxZIP,:).*(u(IndxZIP,:).^theta)+pzip(IndxZIP,:)-pzip(IndxZIP,:).^2)./max(L(IndxZIP,:),realmin);
                 grad_tmp2(IndxZIP,:) = (pzip(IndxZIP,:)-1).*lam(IndxZIP,:).*(u(IndxZIP,:).^(theta+1))./max(L(IndxZIP,:),realmin);
-                grad_tmp3(IndxZIP,:) = (1-pzip(IndxZIP,:)).*(u(IndxZIP,:).^theta).*(log(u(IndxZIP,:))+1-u(IndxZIP,:))./max(L(IndxZIP,:),realmin);
+                grad_tmp3(IndxZIP,:) = theta*(1-pzip(IndxZIP,:)).*(u(IndxZIP,:).^theta).*(log(u(IndxZIP,:))+1-u(IndxZIP,:))./max(L(IndxZIP,:),realmin);
             else
                 grad_tmp1(IndxZIP,:) = (-(1-pzip(IndxZIP,:)).*pzip(IndxZIP,:).*(u(IndxZIP,:).^theta)+pzip(IndxZIP,:)-pzip(IndxZIP,:).^2)./L(IndxZIP,:);
                 grad_tmp2(IndxZIP,:) = (pzip(IndxZIP,:)-1).*lam(IndxZIP,:).*(u(IndxZIP,:).^(theta+1))./L(IndxZIP,:);

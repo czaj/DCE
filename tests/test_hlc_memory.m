@@ -19,7 +19,16 @@ args{8}.HybridBlockSize = 1; f = LL_hlc(args{:});
 args{8}.HybridBlockSize = 0; old = LL_hlc(args{:});
 assert(max(abs(f-old)) < 1e-10);
 if useGPU, checkGPU(args,f); end
-fprintf('HLC pooled normalization, singleton blocks and ordered categories passed.\n');
+% Large counts with a large theta (NB and ZINB): gamma() of the old code overflows above 171.6.
+args{5} = [45;0;38;52];
+for type = [4 6]
+    b = [log(40);.2;-.1;log(200)]; if type == 6, b = [-1;.3;.2;b]; end %#ok<AGROW>
+    args{8}.MeaSpecMatrix = type; args{9} = [B(1:end-4);b];
+    args{8}.HybridBlockSize = 1; f = LL_hlc(args{:});
+    args{8}.HybridBlockSize = 0; old = LL_hlc(args{:});
+    assert(max(abs(f-old)) < 1e-9,'HLC, indicator of type %d, theta = 200: the old code differs by %.2g.',type,max(abs(f-old)));
+end
+fprintf('HLC pooled normalization, singleton blocks, ordered categories and large counts passed.\n');
 end
 
 function checkGPU(args,expected)
