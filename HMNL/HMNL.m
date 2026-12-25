@@ -732,7 +732,8 @@ if isfield(EstimOpt,'LVMatrix') && ~isempty(EstimOpt.LVMatrix)
     if ~isfield(EstimOpt,'BActive') || isempty(EstimOpt.BActive)
         EstimOpt.BActive = ones(1,EstimOpt.NVarA*(1 + EstimOpt.NLatent + EstimOpt.NVarM) + EstimOpt.NVarS + EstimOpt.NVarStr*EstimOpt.NLatent + EstimOpt.NVarMea + EstimOpt.NVarcut);
     end
-    EstimOpt.BActive(hybrid_lv_indices('HMNL',EstimOpt)) = EstimOpt.LVMatrix(:);
+    links = hybrid_lv_indices('HMNL',EstimOpt);
+    EstimOpt.BActive(links(EstimOpt.LVMatrix(:) == 0)) = 0; % zeros of EstimOpt.BActive stay zeros, as with StrMatrix
 end
 
 %% Starting values

@@ -39,11 +39,14 @@ function test_hybrid_constraints(parts)
 %    gradient (from -0.4 to -0.88 in MIMIC), while the table showed it as held. StrMatrix
 %    and LVMatrix hold parameters in the same way. With GradObj = 'off' the models switch
 %    the gradient on themselves.
+% 8. EstimOpt.BActive together with LVMatrix: a zero in either of them holds the parameter,
+%    as with StrMatrix. Before the fix LVMatrix replaced what BActive said about the
+%    interactions with the latent variables: a zero there was ignored without a message.
 %
 %   test_hybrid_constraints            all parts
 %   test_hybrid_constraints('shapes')  one part: 'offsets' (1-3), 'shapes' (4), 'start' (5),
-%                                      'constant' (6), 'algorithm' (7)
-if nargin < 1 || isempty(parts), parts = {'offsets','shapes','start','constant','algorithm'}; end
+%                                      'constant' (6), 'algorithm' (7), 'together' (8)
+if nargin < 1 || isempty(parts), parts = {'offsets','shapes','start','constant','algorithm','together'}; end
 if ischar(parts), parts = {parts}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 if ismember('offsets',parts)
@@ -137,6 +140,19 @@ if ismember('algorithm',parts)
             assert(abs(r.LL-LL) < 0.01,'%s, %s: LL %.6f, with quasi-newton %.6f.',m{1},settings{k,1},r.LL,LL);
         end
         fprintf('HYBRID_HELD_EVERY_ALGORITHM_PASS %s LL %.6f\n',m{1},LL);
+    end
+end
+
+if ismember('together',parts)
+    cases = {{'HMNL'},{'HMXL','FullCov',0},{'HMXL','FullCov',1},{'HMXL','FullCov',2}};
+    for k = 1:numel(cases)
+        F = hybrid_public_fixture(cases{k}{:}); label = strjoin(cellfun(@num2str,cases{k},'UniformOutput',false),' ');
+        expected = [F.index.bl(1:2),F.index.bstr,F.index.bmea(1)]; % by LVMatrix, by BActive, by StrMatrix and by BActive, by BActive
+        active = ones(1,numel(F.b0)); active([F.index.bl(2),F.index.bstr(1),F.index.bmea(1)]) = 0;
+        r = run(F,1,'LVMatrix',[0;1;1],'StrMatrix',[1 0],'BActive',active);
+        held = find(r.EstimOpt.BActive == 0);
+        assert(isequal(held(:)',expected) && isequal(r.bhat(expected),F.b0(expected)),'%s: BActive, LVMatrix and StrMatrix together hold parameter(s) %s, expected %s.',label,mat2str(held(:)'),mat2str(expected));
+        fprintf('HYBRID_RESTRICTIONS_TOGETHER_PASS %s\n',label);
     end
 end
 end

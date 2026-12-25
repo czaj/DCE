@@ -953,7 +953,8 @@ if isfield(EstimOpt,'LVMatrix') && ~isempty(EstimOpt.LVMatrix)
     if ~isfield(EstimOpt,'BActive') || isempty(EstimOpt.BActive)
         EstimOpt.BActive = ones(1,length(b0));
     end
-    EstimOpt.BActive(hybrid_lv_indices('HMXL',EstimOpt)) = EstimOpt.LVMatrix(:);
+    links = hybrid_lv_indices('HMXL',EstimOpt);
+    EstimOpt.BActive(links(EstimOpt.LVMatrix(:) == 0)) = 0; % zeros of EstimOpt.BActive stay zeros, as with StrMatrix
 end
 if ~b0User
     b0 = hybrid_excluded_start('HMXL',EstimOpt,b0);
