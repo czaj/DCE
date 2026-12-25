@@ -68,7 +68,9 @@ function test_lc_options(parts)
 % 'zero'   an attribute without any effect (it never varies) gets no standard errors, the other
 %          parameters keep theirs. With the default Hessian they had none if a coefficient of that
 %          attribute started at 0, or if another parameter was held at 0: fminunc differences with
-%          a step of 0 for a parameter that is exactly 0 and returns NaN.
+%          a step of 0 for a parameter that is exactly 0 and returns NaN. With the numerical Hessian
+%          (HessEstFix = 3) they had none either: the cross terms of a parameter without effect are
+%          rounding noise, not 0.
 if nargin < 1, parts = {'start','bactive','constvaractive','nomnl0','oneclass','trialpoints','unused','hessian','robust','em','skipped','checks','trustregion','syntax','backup','held','zero'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
@@ -313,6 +315,8 @@ start = b; start(none) = 0; r = estimate(start,J,R,F,O,[]);
 assert(isequal(find(isnan(r.std))',none) && r.stats(9) == n,'LC, an attribute without effect whose coefficients start at 0: no standard errors at %s (%s expected), k = %d.',mat2str(find(isnan(r.std))'),mat2str(none),r.stats(9));
 F.BActive = ones(1,n); F.BActive(1) = 0; start = b; start(1) = 0; r = estimate(start,J,R,F,O,[]);
 assert(isequal(find(isnan(r.std))',[1 none]) && r.stats(9) == n-1,'LC, an attribute without effect and a parameter held at 0: no standard errors at %s (%s expected), k = %d.',mat2str(find(isnan(r.std))'),mat2str([1 none]),r.stats(9));
+F = rmfield(F,'BActive'); F.HessEstFix = 3; r = estimate(b,J,R,F,O,[]);
+assert(isequal(find(isnan(r.std))',none) && r.stats(9) == n,'LC, an attribute without effect and the numerical Hessian: no standard errors at %s (%s expected), k = %d.',mat2str(find(isnan(r.std))'),mat2str(none),r.stats(9));
 fprintf('LC_ZERO_PARAMETERS_PASS\n');
 end
 

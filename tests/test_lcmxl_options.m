@@ -96,7 +96,8 @@ function test_lcmxl_options(parts)
 % 'zero'   an attribute without any effect (it never varies) gets no standard errors, the other
 %          parameters keep theirs with the default Hessian also if the model has a constant
 %          coefficient (its st. deviation is held at 0) or if coefficients without effect start at
-%          0: fminunc differences with a step of 0 for a parameter that is exactly 0 (NaN).
+%          0: fminunc differences with a step of 0 for a parameter that is exactly 0 (NaN). The
+%          numerical Hessian (HessEstFix = 3) finds the parameters without effect as well.
 if nargin < 1, parts = {'constvaractive','constant','distributions','scores','start','nsdsim','nomnl0','oneclass','censored','unused','labels','hessian','kinks','gradient','dispersion','robust','stream','skipped','dist','checks','flat','syntax','backup','held','zero'}; end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 for p = cellstr(parts)
@@ -262,7 +263,8 @@ end
 
 %% Standard errors when the optimizer does not return the observed Hessian
 function part_hessian()
-[I,E,b] = choices(); active = ones(1,numel(b)); active(2) = 0;
+[I,E,b] = choices(); I.Xa(:,2) = []; E.Dist = [0 1]; b = b([1 3 4 6 7 9 10 12 13]); % few parameters: the numerical Hessian takes long
+active = ones(1,numel(b)); active(1) = 0;
 [J,R,F,O] = prepare(I,E); F.BActive = active; F.HessEstFix = 5; held = estimate(b,J,R,F,O,[]);
 E.ConstVarActive = 1; [J,R1,F,O] = prepare(I,E); R1.MNL = R.MNL; F.BActive = active; F.HessEstFix = 0;
 r = estimate(held.bhat,J,R1,F,O,[]); free = active == 1; ratio = r.std(free)./held.std(free);
@@ -423,6 +425,9 @@ for start = [0 1]
     r = estimate(c,J,R,F,O,10); missing = find(isnan(r.std))'; expected = sort([none held]);
     assert(isequal(missing,expected) && r.stats(9) == numel(b)-2,'LCMXL, an attribute without effect and a constant coefficient: no standard errors at %s (%s expected), k = %d.',mat2str(missing),mat2str(expected),r.stats(9));
 end
+I.Y = I.Y(1:300); I.Xa = I.Xa(1:300,2:3); E.NP = 20; E.NRep = 2; E.Dist = [0 1]; none = [1 3 5 7]; % the numerical Hessian takes long: a small model, not estimated
+[J,R,F,O] = prepare(I,E); F.HessEstFix = 3; r = estimate(b([2 3 5 6 8 9 11 12 13]),J,R,F,O,0);
+assert(isequal(find(r.EstimOpt.BLimit),none),'LCMXL, the numerical Hessian: %s taken for parameters without effect (%s expected).',mat2str(find(r.EstimOpt.BLimit)),mat2str(none));
 fprintf('LCMXL_ZERO_PARAMETERS_PASS\n');
 end
 
