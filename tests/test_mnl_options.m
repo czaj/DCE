@@ -29,7 +29,10 @@ function test_mnl_options(parts)
 %               the Hessian of another trial point (in R2026b), and they were up to 49% off, or missing.
 % 'undefined'   RealMin = 1 gives no value to an undefined probability (it was realmin).
 % 'zero'        an attribute that is 0 everywhere has no standard error, the others keep theirs (none had).
-if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup','arguments','monetary','reject','linesearch','undefined','zero'}; end
+% 'respondent'  Xm that describe the respondent, in WTP-space: the respondents have their own values. From
+%               e867667 (September 2022) to 7dd3ecd (July 2026) most had those of others. Also with unanswered
+%               choice tasks and unavailable alternatives (NaN in Xm), which DataCleanDCE puts last in the task.
+if nargin < 1, parts = {'underflow','optimizer','robust','held','trust','wtp','zeros','checks','expb','labels','backup','arguments','monetary','reject','linesearch','undefined','zero','respondent'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
 
@@ -182,6 +185,21 @@ for h = [0 1 3 4 5]
 end
 c = estimate(D,struct('BActive',[0 1 1 1]),[0;.1;.1;.1]); assert(isequal(isnan(c.std)',logical([1 0 1 0])) && c.EstimOpt.Params == 3,'MNL, a parameter held at 0 and an attribute that is always 0: SE %s.',mat2str(c.std',3));
 fprintf('MNL_ZERO_PARAMETER_PASS SE differ by %.1e\n',worst);
+end
+
+function part_respondent()
+% With a dummy, WTP-space and preference space (interactions in Xa) are the same model.
+N = 200; s = RandStream('mt19937ar','Seed',71); z = repelem(double(rand(s,N,1) > .5),18,1); worst = [0 0];
+for missing = 0:2 % 1: unanswered choice tasks, 2: also unavailable alternatives
+    D = choices(71,N); D.Xm = z; v = reshape(sum(D.Xa.*([.6 -.4 .8 .5]+z*[.6 .6 -.5 .3]),2),3,[]); gone = false(3,6*N);
+    if missing > 0, gone(:,1:9:end) = true; end, if missing > 1, gone(1,2:5:end) = true; gone(2,3:5:end) = true; D.Xm(gone(:)) = NaN; end
+    v(gone) = -Inf; [~,k] = max(v-log(-log(rand(s,3,6*N))),[],1); Y = zeros(3,6*N); Y(sub2ind(size(Y),k,1:6*N)) = 1; Y(gone) = NaN; D.Y = Y(:); D.MissingInd = double(gone(:));
+    a = estimate(D,struct()); c = estimate(D,struct('WTP_space',1)); b = [a.bhat(1:4),a.bhat(1:4)+a.bhat(5:8)]; w = [c.bhat(1:4),c.bhat(1:4)+c.bhat(5:8)];
+    gap = [abs(c.LL-a.LL),max(abs(w(1:3,:)-b(1:3,:)./b(4,:)),[],'all')]; worst = max(worst,gap);
+    assert(gap(1) < 1e-5 && gap(2) < 1e-2,'MNL in WTP-space, Xm by respondent, missing %d: LL %.4f instead of %.4f, WTP differ by %.2g.',missing,c.LL,a.LL,gap(2));
+    assert(a.exitf > 0 && c.exitf > 0 && c.EstimOpt.mCT == 0 && isequal(c.INPUT.Xm,z(1:18:end)),'MNL, Xm by respondent, missing %d: exit flags %d and %d, or the covariates in Results.INPUT.Xm.',missing,a.exitf,c.exitf);
+end
+fprintf('MNL_RESPONDENT_COVARIATES_PASS LL differ by %.1e, WTP by %.1e\n',worst);
 end
 
 function text = estimateText(D,F)

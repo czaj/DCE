@@ -11,7 +11,8 @@ function test_mnl_transformations(parts)
 % 'scale'      the same models without transformed attributes, Xs also by alternative. Before, the
 %              gradient of the parameters of Xs was wrong with SCEXP = 0, with Xs by alternative and
 %              with Xm by alternative in WTP space, and NaN if the first alternative was missing.
-% 'estimate'   the default gives the same optimum and standard errors as NumGrad = 1.
+% 'estimate'   the default gives the same optimum and standard errors as NumGrad = 1, and its log-likelihood
+%              is that of the direct computation (from e867667 to 7dd3ecd it was not with Xm by respondent).
 if nargin < 1, parts = {'parameters','models','scale','estimate'}; end
 for p = cellstr(parts), feval(['part_' p{1}]); end
 end
@@ -125,6 +126,9 @@ for c = [0 1 0 1 0;0 2 0 1 0;1 0 0 1 0;1 1 0 1 0;1 2 0 1 0;0 2 1 1 0;1 2 2 1 0;0
     B_backup = []; E.HessEstFix = 3; E.NumGrad = 1; [~,a] = evalc('MNL(I,[],E,O)'); B_backup = []; E.HessEstFix = 5; E.NumGrad = 0; [~,r] = evalc('MNL(I,[],E,O)');
     name = sprintf('WTP_space %d, Xm %d, Xs %d, transformed %d, missing %d',c); gap = max(abs(r.std./a.std-1));
     assert(r.exitf > 0 && abs(r.LL-a.LL) < 1e-4 && gap < 1e-2,'MNL, %s: LL %.4f (exit %d), with the numerical gradient %.4f; SE differ by %.2g.',name,r.LL,r.exitf,a.LL,gap);
+    C = struct('Y',I.Y,'X',I.Xa,'Xs',zeros(n,0),'full',zeros(n,0),'E',struct('NVarA',3,'NVarM',size(Xm,2),'NVarS',double(c(3) > 0),'WTP_space',c(1),'WTP_matrix',[3 3],'NVarNLT',c(4),'NLTVariables',1,'NLTType',2,'SCEXP',E.SCEXP,'NAlt',A));
+    if c(2) > 0, C.full = I.Xm; end, if c(3) > 0, C.Xs = I.Xs; end % after DataCleanDCE: unavailable alternatives last, as in I.Y and I.Xa
+    f = direct(C,r.bhat); assert(abs(r.LL-sum(f)) < 1e-6 && max(abs(r.LLdetailed(:)-f),[],'includenan') < 1e-7,'MNL, %s: LL %.4f, computed directly at the same parameters %.4f.',name,r.LL,sum(f));
     fprintf('MNL_TRANSFORMATION_ESTIMATION_PASS %s: LL %.4f, difference from the numerical gradient %.1e, SE %.1e\n',name,r.LL,r.LL-a.LL,gap);
 end
 end

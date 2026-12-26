@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **MNL with `Xm` that describe the respondent (gender, age), in WTP-space or with `NLTVariables`, has to be estimated again when it was
+  estimated with a version from 5 September 2022 (e867667) to 8 July 2026 (7dd3ecd).** Most respondents had the covariates of others. This was
+  corrected on 27 August 2026 (984f68e), but this file did not say so. See the first line of MNL in
+  [table A](#a-results-that-should-be-estimated-again) and [section C](#mnl) of version 1.1.0, which says how to recognise a saved result.
+  The code is unchanged.
+- Regression tests: the part `'respondent'` of `tests/test_mnl_options.m` compares MNL in WTP-space with the same model in preference
+  space, and the part `'estimate'` of `tests/test_mnl_transformations.m` compares the log-likelihood with a direct computation. Both fail
+  when the step that takes one row of `Xm` for each respondent is left out.
+
 ## 1.1.0 (26 December 2026)
 
 This section covers the changes since 2 October 2026, among them an audit of the whole
@@ -90,7 +101,8 @@ differ. "Points" are log-likelihood points between the solution that was reporte
 | GMXL | `Dist = 5` (Weibull) in one model with a constant, which was zero, or with `Dist` 1 or 2, which made it normal | not dated | LL off by 1.8 at the same parameters |
 | GMXL | a lognormal coefficient (`Dist = 1`) together with `Gamma0` above 0 (type I, or gamma estimated). Not with the default `Gamma0 = 0` | first version | the scale multiplied the logarithm of the coefficient instead of the coefficient, so that the results depended on the units of the attribute. On simulated data (`tau` 0.7, cost coefficient 0.05 per euro) type I gave `tau` 0.06 with the cost in euros and 0.53 with the same cost in hundreds of euros, log-likelihoods 3.1 points apart; now 0.61 and the same log-likelihood |
 | GMXL | a lognormal coefficient with an MNL coefficient in the hundreds (a cost in thousands), started from MNL results (no MXL_d in `Results`) | first version | up to 73 points in 6 of 12 samples with a coefficient of 400 to 900; none with one of 10 to 30 |
-| **MNL** | `Xs` with `SCEXP = 0`, or `Xs` that vary between the alternatives of a task; not with `NumGrad = 1` | March 2017 | up to 1.0 and 3.6 points |
+| **MNL** | **`Xm` that do not vary within any respondent (gender, age), in WTP-space, or with `NLTVariables` in either space**; also with `NumGrad = 1`. Not in preference space without `NLTVariables`, and not when at least one `Xm` varies between the choice tasks or alternatives of a respondent. How to recognise a saved result: [section C](#mnl) | 5 September 2022 (e867667) to 8 July 2026 (7dd3ecd), corrected on 27 August 2026 (984f68e) | most respondents had the covariates of others, without a warning: other coefficients, standard errors and log-likelihood. In one application -9014.81 instead of -8817.05, and an interaction of -1.22 (s.e. 0.83) instead of -3.00*** (0.69) |
+| MNL | `Xs` with `SCEXP = 0`, or `Xs` that vary between the alternatives of a task; not with `NumGrad = 1` | March 2017 | up to 1.0 and 3.6 points |
 | MNL | `Xs` in WTP-space with `Xm` that vary between alternatives; not with `NumGrad = 1` | 6 July 2026 | up to 0.03 points, 0.2 standard errors |
 | MNL | `NLTVariables` with `Xm`; not with `NumGrad = 1` or with `Xs` | April 2016; `Xm` that vary within a respondent: 6 July 2026 | 71 and 148 points with task-level `Xm` in preference space, else up to 0.26 |
 | MNL | `ExpB` with a parameter held by `BActive` | January 2017 | the held parameter was estimated (0.87 instead of 0.3) |
@@ -399,6 +411,16 @@ model ended with an error, in most cases after the estimation, and returned noth
 
 #### MNL
 
+- **`Xm` that describe the respondent, in WTP-space or with `NLTVariables` (table A).** The likelihood takes row i of `Xm` for respondent i, but
+  from 5 September 2022 (e867667) to 8 July 2026 (7dd3ecd) `Xm` still had one row for every alternative, so that everybody had the covariates
+  of one of the first respondents. Since 27 August 2026 (984f68e) `MNL.m` takes one row for each respondent. That version stopped when some
+  choice tasks were unanswered; it works since 31 August 2026 (dd6f704).
+  - A saved result `R = Results.MNL` of such a model is wrong if `R.EstimOpt.mCT` is 0, `R.INPUT.Xm` has at least one column and
+    `size(R.INPUT.Xm,1) > R.EstimOpt.NP`. In a right one `R.INPUT.Xm` has `NP` rows. Look at the `INPUT` inside the result: that of the script always has
+    one row for every alternative. The exit flag does not show the defect, and the log-likelihood can be too low or too high.
+  - The other models take the covariates of each respondent in their own code and are not affected. One that started from such an MNL (MXL, HMNL)
+    can have ended at another local maximum: estimate it again from the right MNL and compare the log-likelihoods. A parameter held by `BActive` at a value
+    of such an MNL is wrong.
 - Results with `ExpB`: the tables show exp(b) with delta-method standard errors; `bhat`, `std` and `ihess` keep b. The
   starting value of such a parameter is not complex any more when the regression coefficient is negative.
 - MNL no longer stops when the optimizer tries a point at which the chosen alternative is far below the best one. This happened
