@@ -6,7 +6,9 @@
   first estimates, with draws made for each respondent, around the posterior distribution of his or her coefficients and latent variables.
   `Results.IS` has the estimates, standard errors, a table and a results file of their own (`HMXL_d_IS_results_...`); the ordinary results are
   unchanged. Use it when few draws count for some respondents or when standard errors are smaller than possible (next point): in such models they
-  can be several times too small. Options `ISNRep`, `ISNRepMax` and `ISSeed`; `Dist` -1, 0 and 1, `FullCov` 0 and 1. How it works and what it reports:
+  can be several times too small. Options `ISNRep`, `ISNRepMax` and `ISSeed`; `Dist` -1, 0 and 1, `FullCov` 0 and 1. With correlated coefficients
+  the elements of the covariance factor that the data do not determine, because one coefficient hardly varies, are kept without standard errors (row
+  `Not determined`); the standard deviations and the other parameters have theirs. How it works and what it reports:
   [DRAWS.md](DRAWS.md#importance-sampling-after-hmxl). New errors and warnings: `HMXL:ISSpecification` (settings that it does not support, before
   the estimation), `HMXL:ISFit` (the second estimation failed; the ordinary results are returned), `HMXL:ISDrawSensitivity` (more draws are needed)
   and `HMXL:ISNotSettled` (the estimates are not final). Test: `tests/test_hmxl_importance_sampling.m`.

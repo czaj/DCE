@@ -20,7 +20,9 @@ function fit = hybrid_importance(args,W,s)
 %   2. maximizing the likelihood with new draws, fixed during the maximization,
 % until the estimates move no more than new draws alone make them move. Then the
 % respondents whose scores are the noisiest get more draws and the two steps are repeated.
-% The observed Hessian is calculated at the last solution with the same draws.
+% The observed Hessian is calculated at the last solution with the same draws. When it is not positive definite, or
+% shows that other draws would change the estimates by more than 0.3 standard errors or the standard errors
+% by more than 30%, there are more draws, as far as s.MaxDraws allows, and the last steps are repeated.
 %
 % The latent variables are normalised with the moments of the draws of the first
 % estimation, so that the parameters mean the same in both.
@@ -29,15 +31,21 @@ function fit = hybrid_importance(args,W,s)
 %   hess            observed Hessian (all parameters; zeros for held ones and for the random
 %                   part of a coefficient in Vanishing, which is reported without a
 %                   standard error)
-%   Rounds          Step, the largest change of a parameter in every round, and Noise, the
+%   Flat            with correlated coefficients: directions (columns, all parameters) in which the
+%                   covariance factor can be turned with no change in the likelihood (hybrid_flat_directions.m)
+%   Basis           the directions in which the standard errors are calculated: the covariance matrix is
+%                   Basis*inv(Basis'*hess*Basis)*Basis' (Basis without Flat: the identity matrix)
+%   Rounds          for every round Step, the largest change of a parameter, and Noise, the
 %                   largest standard deviation of a parameter over sets of draws, both in
-%                   standard errors
+%                   standard errors, the estimates and others
 %   Settled         the last step was within the noise and inside the region for which the
 %                   draws were made, and the likelihood with other draws is not much lower
 %   LLnew           log-likelihood at the estimates with other draws
 %   SimulationSE    standard deviation of the estimates over sets of draws
+%   SimulationErrorSE  the same for the standard errors, from the Hessian of each half of the draws
 %   SimulationBias  jackknife estimate of the bias from the number of draws
-%   HessHalves      the Hessian from each half of the draws
+%   SimulationError    median and largest SimulationSE and largest SimulationErrorSE in standard errors, for
+%                   correlated coefficients those of the elements of their covariance matrix
 % Errors have the identifier HMXL:ISFit.
 started = tic;
 previous = rng; putBack = onCleanup(@() rng(previous)); %#ok<NASGU>
@@ -69,9 +77,12 @@ if any(small)
 end
 
 options = optimoptions('fminunc','Algorithm','quasi-newton','SpecifyObjectiveGradient',true,'Display','off',...
-    'MaxIterations',200,'MaxFunctionEvaluations',2000,'OptimalityTolerance',1e-2,'StepTolerance',1e-7);
-fit.Rounds = struct('LL',{},'StartLL',{},'Step',{},'Noise',{},'AtLimit',{},'Vanishing',{},'Iterations',{},'ExitFlag',{},'MedianESS',{});
+    'MaxIterations',200,'MaxFunctionEvaluations',2000,'OptimalityTolerance',1e-3,'StepTolerance',1e-7);
+fit.Rounds = struct('LL',{},'StartLL',{},'Step',{},'Noise',{},'AtLimit',{},'AtLowest',{},'Vanishing',{},'Iterations',{},'ExitFlag',{},'MedianESS',{},'bhat',{});
 for round = 1:10
+    if round > 1 && any(info.AtLowest)
+        b = narrower(b,info); state = adapt(S,b,state,owner,1,10+round,info.Vanishing);
+    end
     q = draws(S,b,state,owner,round);
     [b,info] = maximize(S,b,q,active,options);
     info.MedianESS = median(state.ess);
@@ -84,70 +95,108 @@ end
 % more draws where the scores are noisy
 nets = NETS*ones(N,1); limit = max(1,s.MaxDraws/s.NRep)*NETS*N;
 nets = moreNets(S,b,state,nets,active,limit,40);
-for round = 1:6
+options.OptimalityTolerance = 1e-4;
+for round = 1:8
     owner = repelem((1:N)',nets);
     report(s,'draws per respondent: %d to %d, mean %.0f',min(nets)*points,max(nets)*points,mean(nets)*points);
-    if round > 1, state = adapt(S,b,state,owner,2,30+round,info.Vanishing); end
+    if round > 1, b = narrower(b,info); state = adapt(S,b,state,owner,2,30+round,info.Vanishing); end
     q = draws(S,b,state,owner,20+round);
     [b,info] = maximize(S,b,q,active,options);
     info.MedianESS = median(state.ess);
     fit.Rounds(end+1) = info; fit.Settled = settled(info);
     report(s,'with more draws: LL %.3f -> %.3f with the same draws, largest step %.2f SE, noise %.2f SE, %d iterations',info.StartLL,info.LL,info.Step,info.Noise,info.Iterations);
-    if round == 6, break, end
+    if round == 8, break, end
     more = moreNets(S,b,state,nets,active,limit,40+round); % the noise is measured with an error: look again
     if fit.Settled && sum(more) < 1.25*sum(nets), break, end
     nets = more;
 end
-options.OptimalityTolerance = 1e-4; % the last draws: to the maximum
-[b,info] = maximize(S,b,q,active,options);
 if any(q.w(info.Vanishing,:,:) < 1,'all') % a random part that has become very small only now
-    state = adapt(S,b,state,owner,2,45,info.Vanishing);
-    q = draws(S,b,state,owner,45);
-    [b,info] = maximize(S,b,q,active,options);
+    [b,info,state,q,fit] = settle(S,b,info,state,owner,active,options,fit,s,50);
 end
 
-[f,g,noise] = evaluate(S,b,q,true);
+for pass = 1:4
+    [f,g,noise] = evaluate(S,b,q,true);
+    % A random part that has vanished is at the edge of its range (its sign means nothing) and has no standard error: it
+    % stays as it is, and the Hessian is that of the other parameters.
+    curved = active; curved(diagonal(info.Vanishing(row(diagonal-o.NVarA)))) = false;
+    [H,halves] = observedHessian(S,b,q,g,curved); ok = diag(H) ~= 0;
+    part = noise.deviation./max(sqrt(W(q.owner)),realmin); % with it, part'*part is what the simulation adds to the products of the scores
+    [flat,basis] = hybrid_flat_directions(b,H,ok,(o.FullCov == 1)*o.NVarA,(W.*g)'*g,part'*part);
+    [C,indefinite] = chol(basis'*H*basis); more = nets;
+    fit.SimulationError = struct('Median',NaN,'Largest',NaN,'LargestSE',NaN);
+    if ~indefinite % simulation error of the estimates and of the standard errors, in standard errors
+        root = basis(ok,:)/C; [~,se,response,T] = quantities(o,b,ok,root); % the covariance matrix of the estimates is root*root'
+        inSE = sqrt(max(0,sum((response*noise.covariance(ok,ok)).*response,2)));
+        change = root'*((halves(ok,ok,1)-halves(ok,ok,2))/2)*root; % error of the Hessian, from the difference between the halves of the draws
+        fit.SimulationError = struct('Median',median(inSE(isfinite(se))),'Largest',max(inSE),'LargestSE',max(abs(sum((T*change).*T,2))./(2*se.^2)));
+        if fit.SimulationError.Largest < .3 && fit.SimulationError.LargestSE < .3, break, end
+        more = moreNets(S,b,state,nets,active,limit,60+pass,ok,root);
+    end
+    if sum(more) < 1.25*sum(nets), more = 2*nets; end
+    if pass == 4 || sum(more) > limit, break, end
+    nets = more; owner = repelem((1:N)',nets);
+    if indefinite, text = 'the Hessian is not positive definite'; else, text = sprintf('other draws would move the estimates by up to %.2f SE and the SE by up to %.0f%%',fit.SimulationError.Largest,100*fit.SimulationError.LargestSE); end
+    report(s,'%s; draws per respondent: %d to %d, mean %.0f',text,min(nets)*points,max(nets)*points,mean(nets)*points);
+    [b,info,state,q,fit] = settle(S,b,info,state,owner,active,options,fit,s,60+10*pass);
+end
 fit.bhat = b; fit.LLdetailed = W.*f; fit.LL = -sum(fit.LLdetailed);
 fit.jacobian = W.*g; fit.g = sum(fit.jacobian,1)';
 fit.ESS = effective(S,b,q);
 fit.NDraws = nets(:)*points;
 fit.exitf = info.ExitFlag;
+fit.Vanishing = info.Vanishing; fit.hess = H; fit.Flat = flat; fit.Basis = basis;
 
-% A random part that has vanished is at the edge of its range (its sign means nothing) and has no standard error: it
-% stays as it is, and the Hessian is that of the other parameters.
-fit.Vanishing = info.Vanishing; curved = active; curved(diagonal(info.Vanishing(row(diagonal-o.NVarA)))) = false;
+% simulation error of the estimates and of the standard errors, for every parameter
+fit.SimulationSE = nan(P,1); fit.SimulationErrorSE = nan(P,1); fit.SimulationBias = nan(P,1); expected = 0;
+if ~indefinite
+    V = root*root';
+    fit.SimulationSE(ok) = sqrt(max(0,sum((V*noise.covariance(ok,ok)).*V,2)));
+    fit.SimulationErrorSE(ok) = abs(sum((root*change).*root,2))./(2*sqrt(diag(V)));
+    fit.SimulationBias(ok) = -V*mean(noise.halves(ok,:),2);
+    expected = trace(V*noise.covariance(ok,ok));
+end
+% the likelihood at the estimates with other draws: the maximum is higher by about the trace of
+% inverse(H)*noise, because the estimates fit the draws a little; much more means that they fit nothing else
+state = adapt(S,b,state,owner,1,100,info.Vanishing);
+f = evaluate(S,b,draws(S,b,state,owner,100),false);
+fit.LLnew = -sum(W.*f);
+fit.Settled = fit.Settled && fit.LL-fit.LLnew < 2+3*expected;
+fit.NRep = s.NRep; fit.Seed = s.Seed; fit.Backend = S.backend; fit.State = state; % State: mean and covariance matrix of the variates of every respondent, the form of the draws
+fit.EstimationSeconds = toc(started);
+end
 
-% observed Hessian: central differences of the scores over a third of the conditional standard error
-step = zeros(P,1); information = unitsOf(S,sum(W.*g.^2,1)');
+function [H,halves] = observedHessian(S,b,q,g,curved)
+% Central differences of the scores over a third of the conditional standard error; halves: from each half of the draws.
+P = numel(b); step = zeros(P,1); information = unitsOf(S,sum(S.W.*g.^2,1)');
 step(information > 0) = .3./sqrt(information(information > 0));
 H = zeros(P,P,3);
 for j = find(curved & step > 0)'
     e = zeros(P,1); e(j) = step(j);
     [~,g1,n1] = evaluate(S,b+e,q,true); [~,g2,n2] = evaluate(S,b-e,q,true);
-    H(:,j,1) = sum(W.*(g1-g2),1)'/(2*step(j));
+    H(:,j,1) = sum(S.W.*(g1-g2),1)'/(2*step(j));
     for h = 1:2, H(:,j,1+h) = (n1.halves(:,h)-n2.halves(:,h))/(2*step(j)); end
 end
 H(~curved,:,:) = 0;
-H = (H+pagetranspose(H))/2;
-fit.hess = H(:,:,1); fit.HessHalves = H(:,:,2:3);
-
-% simulation error of the estimates
-fit.SimulationSE = nan(P,1); fit.SimulationBias = nan(P,1);
-ok = curved & diag(fit.hess) > 0;
-if rcond(fit.hess(ok,ok)) > eps
-    inverse = inv(fit.hess(ok,ok));
-    fit.SimulationSE(ok) = sqrt(max(0,sum((inverse*noise.covariance(ok,ok)).*inverse,2)));
-    fit.SimulationBias(ok) = -inverse*mean(noise.halves(ok,:),2);
+H = (H+pagetranspose(H))/2; halves = H(:,:,2:3); H = H(:,:,1);
 end
-% the likelihood at the estimates with other draws: the maximum is higher by about the trace of
-% inverse(H)*noise, because the estimates fit the draws a little; much more means that they fit nothing else
-state = adapt(S,b,state,owner,1,50,info.Vanishing);
-f = evaluate(S,b,draws(S,b,state,owner,60),false);
-fit.LLnew = -sum(W.*f); expected = 0;
-if all(isfinite(fit.SimulationSE(ok))), expected = trace(inverse*noise.covariance(ok,ok)); end
-fit.Settled = fit.Settled && fit.LL-fit.LLnew < 2+3*expected;
-fit.NRep = s.NRep; fit.Seed = s.Seed; fit.Backend = S.backend; fit.State = state; % State: mean and covariance matrix of the variates of every respondent, the form of the draws
-fit.EstimationSeconds = toc(started);
+
+function [b,info,state,q,fit] = settle(S,b,info,state,owner,active,options,fit,s,label)
+% New draws and the maximum with them, until the estimates settle, at most three times.
+for k = 1:3
+    if k > 1, b = narrower(b,info); end
+    state = adapt(S,b,state,owner,2,label+k,info.Vanishing);
+    q = draws(S,b,state,owner,label+k);
+    [b,info] = maximize(S,b,q,active,options);
+    info.MedianESS = median(state.ess);
+    fit.Rounds(end+1) = info; fit.Settled = settled(info);
+    report(s,'with new draws: LL %.3f -> %.3f with the same draws, largest step %.2f SE, noise %.2f SE, %d iterations',info.StartLL,info.LL,info.Step,info.Noise,info.Iterations);
+    if fit.Settled, break, end
+end
+end
+
+function b = narrower(b,info)
+% A random part that has become as small as the last round allowed will probably be smaller still.
+b(info.AtLowest) = b(info.AtLowest)/2;
 end
 
 function yes = settled(info)
@@ -156,17 +205,18 @@ function yes = settled(info)
 yes = info.Step < max(.3,2*info.Noise) && ~info.AtLimit;
 end
 
-function nets = moreNets(S,b,state,nets,active,limit,label)
+function nets = moreNets(S,b,state,nets,active,limit,label,free,root)
 % Number of nets of every respondent: more where the scores are noisy, never fewer than now, at most limit together.
 % The noise comes from several sets of draws. The parameters count in proportion to their noise, and the
-% target is a simulation error of about a fifth of a standard error in the noisiest ones.
+% target is a simulation error of about a fifth of a standard error in the noisiest ones. The covariance matrix of the
+% estimates (root*root', for the parameters free) comes from the Hessian when it is there, else from the scores.
 N = numel(nets); variance = zeros(N,numel(b)); SETS = 5; least = 4; owner = repelem((1:N)',nets);
 units_ = sparse(owner,1:numel(owner),1,N,numel(owner));
 for k = 1:SETS
     [~,g,noise] = evaluate(S,b,draws(S,b,state,owner,10000+100*label+k),true);
-    [free,unit,C,se] = scoreInformation(S,g,active);
-    part = ((noise.deviation(:,free).*unit')/C/C').*(unit./se)'; % what every net adds to the noise of the estimates, in standard errors
-    variance(:,free) = variance(:,free)+full(units_*part.^2)/SETS;
+    if nargin < 9, [in,unit,C] = scoreInformation(S,g,active); [~,~,response] = quantities(S.d.opt,b,in,unit.*(C\eye(nnz(in)))); else, in = free; [~,~,response] = quantities(S.d.opt,b,in,root); end
+    part = noise.deviation(:,in)*response'; % what every net adds to the noise of the estimates, in standard errors
+    variance = variance+full(units_*part.^2)/SETS;
 end
 total = sum(variance,1)';
 if ~(sum(total) > 0), return, end
@@ -191,13 +241,14 @@ end
 
 function [b,info] = maximize(S,b,q,active,options)
 % Maximum with the draws q, in coordinates in which the scores have the unit covariance matrix.
-info = struct('LL',NaN,'StartLL',NaN,'Step',NaN,'Noise',NaN,'AtLimit',false,'Vanishing',[],'Iterations',0,'ExitFlag',NaN,'MedianESS',NaN);
+info = struct('LL',NaN,'StartLL',NaN,'Step',NaN,'Noise',NaN,'AtLimit',false,'AtLowest',[],'Vanishing',[],'Iterations',0,'ExitFlag',NaN,'MedianESS',NaN,'bhat',[]);
 start = b; REACH = 8; % standard errors (given the other parameters): the draws are adapted to the starting point
 % Where the value of a coefficient does not follow its level fully, its density moves. Its width is that of the random
 % part that the latent variables and the other coefficients leave (the diagonal of the factor). With a much smaller
-% width few of the values would count, so that it can only be halved or doubled before new draws are made.
+% width few of the values would count, so that it can only be halved or doubled before new draws are made: it bends
+% smoothly towards these limits (function within), and the other parameters still reach their maximum.
 o = S.d.opt; [row,column] = factorIndex(o); K = o.NVarA; diagonal = K+find(row == column);
-width = diagonal(any(q.w < 1,3) & active(diagonal)); lowest = abs(start(width))/2; highest = abs(start(width))*2;
+width = diagonal(any(q.w < 1,3) & active(diagonal) & start(diagonal) ~= 0); lowest = abs(start(width))/2; highest = abs(start(width))*2;
 for attempt = 1:4
     [f,g,noise] = evaluate(S,b,q,true);
     if any(~isfinite(f)) || any(~isfinite(g(:))), error('HMXL:ISFit','The likelihood or its gradient is not finite with new draws at the current estimates.'); end
@@ -205,12 +256,13 @@ for attempt = 1:4
     if attempt == 1
         [free,unit,C,se] = scoreInformation(S,g,active); limit = REACH*unit;
         step = inf(numel(b),1); step(free) = unit; seAll = inf(numel(b),1); seAll(free) = se;
-        spread = (C\(C'\(unit.*noise.covariance(free,free).*unit')))/C/C'; info.Noise = max(unit.*sqrt(max(0,diag(spread)))./se);
+        [level,error_,response] = quantities(o,b,free,unit.*(C\eye(nnz(free))));
+        info.Noise = sqrt(max(sum((response*noise.covariance(free,free)).*response,2)));
     else
         [same,unit,C] = scoreInformation(S,g,free);
         if ~isequal(same,free), break, end
     end
-    centre = b; best = {inf,zeros(nnz(free),1)};
+    centre = b; centre(width) = start(width).*(1+outside(b(width)./start(width)-1)); best = {inf,zeros(nnz(free),1)};
     try
         [~,~,info.ExitFlag,output] = fminunc(@objective,zeros(nnz(free),1),options);
         info.Iterations = info.Iterations+output.iterations; finished = true;
@@ -219,22 +271,23 @@ for attempt = 1:4
         info.ExitFlag = 5; finished = false;
     end
     b = point(best{2}); info.LL = -best{1};
-    info.AtLimit = any(abs(b(free)-start(free)) > .9*limit) || ...
-        any((abs(b(width)) < 1.05*lowest | abs(b(width)) > .95*highest) & abs(b(width)-start(width)) > .1*seAll(width));
+    moved = abs(b(width)-start(width)) > .1*seAll(width); info.AtLowest = width(abs(b(width)) < 1.05*lowest & moved);
+    info.AtLimit = any(abs(b(free)-start(free)) > .9*limit) || ~isempty(info.AtLowest) || any(abs(b(width)) > .95*highest & moved);
     if finished || norm(best{2},inf) < 1e-3 || info.AtLimit, break, end % else once more from there, in new coordinates
 end
-info.Step = max(abs(b(free)-start(free))./se);
+info.Step = max(abs(quantities(o,b)-level)./error_); info.bhat = b;
 info.Vanishing = false(K,1); info.Vanishing(row(diagonal-K)) = abs(b(diagonal)) < .35*step(diagonal); % the steps of the Hessian (0.3) would cross zero
-    function x = point(z)
-        x = centre; x(free) = centre(free)+unit.*(C\z);
+    function [x,slope] = point(z)
+        x = centre; x(free) = centre(free)+unit.*(C\z); slope = ones(size(x));
+        [change,slope(width)] = within(x(width)./start(width)-1); x(width) = start(width).*(1+change);
     end
     function [value,gradient] = objective(z)
-        x = point(z);
-        if any(abs(x(free)-start(free)) > limit) || any(abs(x(width)) < lowest | abs(x(width)) > highest) || any(~isfinite(x)) % too far: the optimizer tries a shorter step
+        [x,slope] = point(z);
+        if any(abs(x(free)-start(free)) > limit) || any(~isfinite(x)) % too far: the optimizer tries a shorter step
             value = NaN; gradient = zeros(size(z)); return
         end
         if nargout > 1
-            [fx,gx] = evaluate(S,x,q,true); gradient = sum(S.W.*gx,1)'; gradient = C'\(unit.*gradient(free));
+            [fx,gx] = evaluate(S,x,q,true); gradient = slope.*sum(S.W.*gx,1)'; gradient = C'\(unit.*gradient(free));
         else
             fx = evaluate(S,x,q,false);
         end
@@ -242,6 +295,16 @@ info.Vanishing = false(K,1); info.Vanishing(row(diagonal-K)) = abs(b(diagonal)) 
         if ~isfinite(value), value = NaN; end
         if value < best{1}, best = {value,z}; end
     end
+end
+
+function [change,slope] = within(change)
+% Relative changes bent smoothly into the range from -1/2 to 1; small ones stay as they are.
+top = 1-(change < 0)/2; t = tanh(change./top); slope = 1-t.^2; change = top.*t;
+end
+
+function change = outside(change)
+% The inverse of within.
+top = 1-(change < 0)/2; change = top.*atanh(min(change./top,1-1e-6));
 end
 
 function [free,unit,C,se] = scoreInformation(S,g,active)
@@ -252,6 +315,30 @@ free = active & scale > 1e-14*max(scale);
 unit = 1./sqrt(max(scale(free),realmin));
 C = unit.*curvature(free,free).*unit'; C = chol(C+diag(1-diag(C))+1e-6*eye(nnz(free)));
 se = unit.*sqrt(sum(inv(C).^2,2));
+end
+
+function [value,se,response,T] = quantities(o,b,free,root)
+% What the steps and the simulation error of the estimates are measured in: the parameters, but the elements of the
+% covariance matrix of correlated coefficients instead of those of its factor. The likelihood depends on the matrix only, and
+% where a random part is small the elements of the factor can move a long way with next to no change in it.
+%   root      the covariance matrix of the estimates of the parameters free is root*root'
+%   se        standard errors of the quantities (Inf for what cannot move)
+%   response  their changes, in standard errors, for a change of the scores of the parameters free
+%   T         T*T' is their covariance matrix
+K = o.NVarA; value = b;
+if o.FullCov == 1
+    [row,column] = factorIndex(o); place = sub2ind([K K],row,column); element = K+(1:numel(row))';
+    G = zeros(K); G(place) = b(element); M = G*G'; value(element) = M(place);
+end
+if nargout < 2, return, end
+T = eye(numel(b));
+if o.FullCov == 1
+    for j = 1:numel(row) % derivatives of G*G'
+        change = zeros(K); change(row(j),:) = G(:,column(j))'; change = change+change'; T(element,element(j)) = change(place);
+    end
+end
+T = T(:,free)*root; se = sqrt(sum(T.^2,2)); se(se == 0) = inf;
+response = T*root'./se;
 end
 
 function scale = unitsOf(S,scale)

@@ -54,7 +54,7 @@ measured performance from recommended practice.
   ordinary estimates, with draws made for each respondent; `ISNRep`, `ISNRepMax` and
   `ISSeed` are its options and `Results.IS` its results. See
   [DRAWS.md](../DRAWS.md#importance-sampling-after-hmxl). The code is
-  `hybrid_importance.m` and `hybrid_is_block.m`, the test
+  `hybrid_importance.m`, `hybrid_is_block.m` and `hybrid_flat_directions.m`, the test
   `tests/test_hmxl_importance_sampling.m`.
 
 `clear hybrid_likelihood` releases the current cache and resets GPU selection.
