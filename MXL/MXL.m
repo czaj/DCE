@@ -1297,6 +1297,7 @@ end
 LLfunE = @(B,E) LL_mxl(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,E,EstimOpt,B);
 [Results.diagnostics.Simulator,SimDiagnosticsTail] = dceSimDiagnostics(Results,EstimOpt, ...
     INPUT.W,'MXL',err_mtx,LLfunE,@() mxl_drawESS(INPUT,EstimOpt,err_mtx,Results.bhat));
+[Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'MXL'); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors, SD/sqrt(N)
 
 if EstimOpt.RobustStd == 1
     if ~isfield(Results,'jacobian')

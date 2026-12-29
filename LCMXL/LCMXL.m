@@ -806,6 +806,9 @@ end
 % assignment of the draw blocks to respondents. One gradient evaluation.
 [Results.diagnostics.Simulator,SimDiagnosticsTail] = dceSimDiagnostics(Results,EstimOpt,INPUT.W,'LCMXL', ...
     err_sliced,@(B,E) LL_lcmxl(INPUT.YY,INPUT.XXa,INPUT.XXc,INPUT.Xs,E,EstimOpt,B));
+V = INPUT.XXc*reshape([Results.bhat(end-EstimOpt.NVarC*(EstimOpt.NClass-1)+1:end);zeros(EstimOpt.NVarC,1)],[EstimOpt.NVarC,EstimOpt.NClass]);
+V = exp(V-max(V,[],2));
+[Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'LCMXL',[],mean(V./sum(V,2),1)); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors, SD/sqrt(N*class share)
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
         [~,Results.jacobian] = LL_lcmxl(INPUT.YY,INPUT.XXa,INPUT.XXc,INPUT.Xs,err_sliced,EstimOpt,Results.bhat);

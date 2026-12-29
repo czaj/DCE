@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **HMXL: importance sampling** (`EstimOpt.ImportanceSampling = 1`). After the ordinary estimation the model is estimated once more, from the
+  first estimates, with draws made for each respondent, around the posterior distribution of his or her coefficients and latent variables.
+  `Results.IS` has the estimates, standard errors, a table and a results file of their own (`HMXL_d_IS_results_...`); the ordinary results are
+  unchanged. Use it when few draws count for some respondents or when standard errors are smaller than possible (next point): in such models they
+  can be several times too small. Options `ISNRep`, `ISNRepMax` and `ISSeed`; `Dist` -1, 0 and 1, `FullCov` 0 and 1. How it works and what it reports:
+  [DRAWS.md](DRAWS.md#importance-sampling-after-hmxl). New errors and warnings: `HMXL:ISSpecification` (settings that it does not support, before
+  the estimation), `HMXL:ISFit` (the second estimation failed; the ordinary results are returned), `HMXL:ISDrawSensitivity` (more draws are needed)
+  and `HMXL:ISNotSettled` (the estimates are not final). Test: `tests/test_hmxl_importance_sampling.m`.
+- **Standard errors that are smaller than possible** (MXL, GMXL, LCMXL, HMXL, HMNL, MIMIC). The mean of a normal coefficient with standard
+  deviation SD cannot have a standard error below SD/√N with N respondents. The models now compare the standard errors with this bound (and those of
+  the structural equations of the hybrid models with a similar one): the block of diagnostics at the end of the table has the new row
+  `SE / smallest possible`, `Results.diagnostics.SEBound` has the ratio of every parameter, and the warning `dceSEBound:TooSmall` is given when one is
+  below the bound. The draws are then too few for the model: its standard errors and significance stars are not valid, and the estimates may be at a
+  false maximum. The estimates and standard errors themselves do not change. To check a stored result: `dceSEBound(R,R.EstimOpt,R.INPUT.W,'MXL')`,
+  and in the hybrid models with `R.INPUT.Xstr` as the fifth argument (Tools, with the test `tests/test_se_bound.m`). See
+  [DRAWS.md](DRAWS.md#reading-the-diagnostics).
 - **MNL with `Xm` that describe the respondent (gender, age), in WTP-space or with `NLTVariables`, has to be estimated again when it was
   estimated with a version from 5 September 2022 (e867667) to 8 July 2026 (7dd3ecd).** Most respondents had the covariates of others. This was
   corrected on 27 August 2026 (984f68e), but this file did not say so. See the first line of MNL in

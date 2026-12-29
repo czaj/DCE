@@ -1,0 +1,176 @@
+function test_hmxl_importance_sampling(outDir)
+% HMXL with EstimOpt.ImportanceSampling = 1, and the check of the smallest possible standard errors.
+%
+% 1. The likelihood with draws of one's own (hybrid_is_block.m): the same numbers as hybrid_block.m
+%    when nothing is reweighted; coefficients that follow their levels partly and latent variables that
+%    are kept give the likelihood of the same draws written out; scores equal to finite differences.
+% 2. Simulated data with a large standard deviation of the status quo (2 random coefficients, one
+%    latent variable). The likelihood is computed without simulation, on a grid. With 512 ordinary draws the
+%    standard error of the mean of the status quo is below its bound, SD/sqrt(N), and the warning
+%    dceSEBound:TooSmall is given; with importance sampling the estimates are at the maximum of the
+%    exact likelihood and the standard errors are those of its Hessian.
+% 3. The output: a results file of its own, consistent fields, the pilot unchanged.
+% 4. Every respondent with weight 2 is the same as twice the information.
+% 5. Correlated coefficients, one of them a function of the other in the data: the random part that is left
+%    for the second one is close to zero, and the estimates must not fit the draws there.
+% 6. Options that are not available stop before the estimation.
+if nargin < 1 || isempty(outDir), outDir = tempname; end
+if ~isfolder(outDir), mkdir(outDir); end
+state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
+warnings = warning; restoreWarnings = onCleanup(@() warning(warnings)); %#ok<NASGU>
+kernel();
+
+[I,E] = data(0);
+E.OutputDir = outDir;
+[~,I,R,E,O] = evalc('DataCleanDCE(I,E)');
+E.WTP_space = 1; E.Dist = [0 -1 1]; O.Display = 'off'; O.OutputFcn = [];
+R.HMXL_d.b0 = [-1;.8;1;3;0;1.5;-.8;0;0;.5;.8;-.6;log(1.3);.3;.7;log(.7);.2;.6;log(.8)];
+warning('off','all'); warning('on','dceSEBound:TooSmall'); lastwarn('');
+[~,plain] = evalc('HMXL(I,R,E,O)');
+[~,id] = lastwarn;
+assert(strcmp(id,'dceSEBound:TooSmall') && plain.diagnostics.SEBound.NBelow > 0,'No warning about standard errors that are too small with 512 ordinary draws.');
+assert(abs(plain.diagnostics.SEBound.Ratio(1)-plain.std(1)/(abs(plain.bhat(4))/sqrt(100))) < 1e-10);
+
+E.ImportanceSampling = 1; E.Display = 1; E.OutputFilePrefix = 'hmxl_is_test';
+[text,both] = evalc('HMXL(I,R,E,O)');
+is = both.IS;
+if ~is.success, error('The second stage failed: %s',is.message); end
+assert(max(abs(both.bhat-plain.bhat)) < 1e-8 && max(abs(both.std-plain.std)) < 1e-7 && isequal(isnan(both.std),isnan(plain.std)),'The second stage changed the first one: estimates by up to %.2g, standard errors by up to %.2g.', ...
+    max(abs(both.bhat-plain.bhat)),max(abs(both.std-plain.std)));
+assert(is.diagnostics.SEBound.NBelow == 0,'Standard errors below their bound with importance sampling: %s.',strjoin(compose('%s %.2f',string(is.diagnostics.SEBound.Name(:)),is.diagnostics.SEBound.Ratio(:)),', '));
+assert(contains(text,'HMXL_d IS') && contains(text,'Simulation error') && contains(text,'SE / smallest possible'));
+assert(isfile(is.OutputFile) && ~strcmp(is.OutputFile,both.OutputFile) && contains(is.OutputFile,'IS_hmxl_is_test'));
+assert(norm(sum(is.jacobian,1)'-is.g) < 1e-8*max(1,norm(is.g)) && abs(is.LL+sum(is.LLdetailed)) < 1e-8 && ~isfield(is,'INPUT'));
+free = is.EstimOpt.BActive(:) == 1;
+assert(norm(is.hess*is.ihess(free,free)-eye(nnz(free)),'inf') < 1e-6,'The covariance matrix is not the inverse of the Hessian: %.2g.',norm(is.hess*is.ihess(free,free)-eye(nnz(free)),'inf'));
+assert(all(is.NDraws >= 512) && min(is.ESS) > 5,'Draws of a respondent: at least %d, effective at least %.1f.',min(is.NDraws),min(is.ESS));
+assert(max(is.SimulationSE(free)./is.std(free)) < .3,'Simulation error of up to %.2f standard errors.',max(is.SimulationSE(free)./is.std(free)));
+sheet = readcell(is.OutputFile,'Sheet','Results');
+assert(any(cellfun(@(x) isnumeric(x) && isscalar(x) && abs(x-is.std(1)) < 1e-9,sheet(:))),'The results file does not hold the standard errors of the second stage.');
+
+% exact likelihood: a grid of values of the two random coefficients and of the disturbance of the latent variable. The values
+% stay as they are when the parameters change, so that the derivatives do not depend on where the grid cuts the choice probabilities.
+b = is.bhat; spread = [hypot(b(4),b(7)),1,hypot(b(6),b(9))];
+x = {b(1)+spread(1)*linspace(-5,5,61),0,b(3)+spread(3)*linspace(-5,5,31),linspace(-4.5,4.5,13)};
+[x{:}] = ndgrid(x{:}); nodes = cell2mat(cellfun(@(z) z(:)',x','UniformOutput',false));
+near = ((nodes(1,:)-b(1))/spread(1)).^2+((nodes(3,:)-b(3))/spread(3)).^2+nodes(4,:).^2 < 28; nodes = nodes(:,near);
+logWeight = log(spread(1)/6)+log(spread(3)/3)+log(.75)-1.5*log(2*pi);
+args = {both.INPUT.YY,both.INPUT.XXa,both.INPUT.Xm,both.INPUT.Xs,both.INPUT.Xstr,both.INPUT.Xmea,both.INPUT.Xmea_exp,evalDraws(both),both.EstimOpt,is.bhat};
+[LL,g,H] = exact(args,is.bhat,nodes,logWeight,free);
+se = sqrt(diag(inv(H(free,free))));
+assert(abs(LL-is.LL) < .5,'Log-likelihood %.3f with importance sampling, %.3f exactly.',is.LL,LL);
+distance = abs(H(free,free)\g(free))./se; noise = is.SimulationSE(free)./is.std(free);
+fprintf('distance from the exact maximum in standard errors, and the simulation error reported:\n%s\n%s\n',sprintf('%6.3f',distance),sprintf('%6.3f',noise));
+assert(all(distance < .1+4*noise),'The exact maximum is up to %.2f standard errors from the estimates with importance sampling, more than their simulation error.',max(distance));
+ratio = is.std(free)./se;
+assert(min(ratio) > .9 && max(ratio) < 1.1,'Standard errors between %.2f and %.2f of the exact ones.',min(ratio),max(ratio));
+fprintf('HMXL_IS_EXACT_PASS LL %.3f (exact %.3f), distance %.3f SE, SE ratio %.3f to %.3f; ordinary draws: SE of the first mean %.3f of the exact one\n',is.LL,LL,max(distance),min(ratio),max(ratio),plain.std(1)/se(1));
+
+E.Display = 0; Iw = I; Iw.W = 2*I.W;
+[~,double_] = evalc('HMXL(Iw,R,E,O)');
+ratio = double_.IS.std(free)*sqrt(2)./is.std(free); shift = abs(double_.IS.bhat(free)-is.bhat(free))./is.std(free);
+fprintf('weights 2: LL %.3f instead of %.3f, standard errors times %.3f to %.3f, estimates moved by up to %.2f standard errors\n',double_.IS.LL,2*is.LL,min(ratio)/sqrt(2),max(ratio)/sqrt(2),max(shift));
+assert(abs(double_.IS.LL-2*is.LL) < 1.5 && min(ratio) > .85 && max(ratio) < 1.15 && max(shift) < .5,'Weights 2 are not twice the information.');
+
+[Ic,Ec] = data(1);
+[~,Ic,Rc,Ec,Oc] = evalc('DataCleanDCE(Ic,Ec)');
+Ec.WTP_space = 1; Ec.Dist = [0 -1 1]; Ec.FullCov = 1; Ec.ImportanceSampling = 1; Oc.Display = 'off'; Oc.OutputFcn = [];
+Rc.HMXL.b0 = [-1;.8;1;3;0;-1.4;0;0;.4;-.8;0;0;.5;.8;-.6;log(1.3);.3;.7;log(.7);.2;.6;log(.8)];
+[~,c] = evalc('HMXL(Ic,Rc,Ec,Oc)');
+if ~c.IS.success, error('Correlated coefficients: %s',c.IS.message); end
+fprintf('correlated coefficients: LL %.3f, with other draws %.3f, %d rounds, last random part %.3f (SE %.3f)\n',c.IS.LL,c.IS.LLnew,numel(c.IS.Rounds),c.IS.bhat(9),c.IS.std(9));
+assert(c.IS.LL-c.IS.LLnew < 3 && c.IS.Settled && all(isfinite(c.IS.std(c.IS.EstimOpt.BActive(:) == 1))),'Correlated coefficients: the estimates fit the draws, or have no standard errors.');
+
+expect(I,R,setfield(E,'ImportanceSampling','fixed'),O); %#ok<SFLD>
+expect(I,R,setfield(E,'ISNRep',1001),O); %#ok<SFLD>
+expect(I,R,setfield(E,'HybridFitOnly',1),O); %#ok<SFLD>
+R.HMXL_e.b0 = [R.HMXL_d.b0(1:3);3;0;0;0;0;0;0;1.5;0;R.HMXL_d.b0(7:end)];
+expect(I,R,setfield(E,'FullCov',2),O); %#ok<SFLD>
+expect(I,R,setfield(E,'Dist',[2 -1 1]),O); %#ok<SFLD>
+fprintf('ALL_HMXL_IS_TESTS_PASS\n');
+end
+
+function expect(I,R,E,O)
+id = '';
+try, evalc('HMXL(I,R,E,O)'); catch ME, id = ME.identifier; end
+assert(strcmp(id,'HMXL:ISSpecification'),'Expected the error HMXL:ISSpecification, got "%s".',id);
+end
+
+function kernel
+% p0: the parameters of the draws, p1: others
+worst = [0 0 0];
+for cov = 0:1, for wtp = 0:2, for means = 0:2, for scaleLV = 0:1
+    C = hybrid_fixture('HMXL',wtp,cov,means,2,2,scaleLV,[2 2 4 8]);
+    d = hybrid_prepare('HMXL',C.Args); b0 = C.Args{end}(:); n = numel(b0); rng(100*cov+10*wtp+means); b1 = b0.*(.9+.2*rand(n,1))+.05*(rand(n,1)-.5);
+    p0 = hybrid_parameters(d,b0); p1 = hybrid_parameters(d,b1); K = 3; L = 2; N = 4; R = 8; e = d.E; eta = e(1:K,:,:); noise = e(K+1:end,:,:);
+    q = struct('R',R,'owner',(1:N)','p0',p0,'F',eta,'w',ones(K,1,N),'Z',noise,'lw',.5*sum(e.^2,1),'cL',false(L,1,N));
+    [f1,g1] = hybrid_block(d,p1,1:N,true); [f,g] = hybrid_is_block(d,p1,q,1:N,true);
+    worst(1) = max([worst(1);abs(f-f1);abs(g(:)-g1(:))]);
+    % coefficients that follow their levels partly, latent variables kept or not
+    q.w = rand(K,1,N); q.w(1,1,1) = 0; q.w(2,1,2) = 1; q.cL = rand(L,1,N) > .5;
+    z0 = (pagemtimes(p0.bstr',reshape(d.Xstr',[],1,N))+noise-p0.mean)./p0.s; q.Z = q.cL.*z0+~q.cL.*noise; q.lw = .5*sum(e.^2,1)-sum(q.cL.*log(p0.s),1);
+    % the same draws written out at the other parameters: variates, and the change of the density
+    index = pagemtimes(p1.bstr',reshape(d.Xstr',[],1,N))-p1.mean; z1 = q.cL.*z0+~q.cL.*(index+noise)./p1.s; new = zeros(K,R,N); change = sum(q.cL.*log(p1.s./p0.s),1);
+    for k = 1:K
+        m0 = p0.mu(k)+pagemtimes(p0.bl(k,:),z0)+pagemtimes(p0.V(k,1:k-1),eta(1:k-1,:,:)); m1 = p1.mu(k)+pagemtimes(p1.bl(k,:),z1)+pagemtimes(p1.V(k,1:k-1),new(1:k-1,:,:));
+        if means == 1, m0 = m0+pagemtimes(p0.bm(k,:),d.M); m1 = m1+pagemtimes(p1.bm(k,:),d.M); end
+        w = q.w(k,1,:); ratio = p1.V(k,k)/p0.V(k,k);
+        new(k,:,:) = (m0+w.*(m1-m0)+ratio.^w*p0.V(k,k).*eta(k,:,:)-m1)/p1.V(k,k); change = change-(1-w)*log(ratio);
+    end
+    same = struct('R',R,'owner',(1:N)','p0',p1,'F',new,'w',ones(K,1,N),'Z',p1.s.*z1-index,'lw',.5*sum(e.^2,1)+change,'cL',false(L,1,N));
+    [f,g] = hybrid_is_block(d,p1,q,1:N,true);
+    worst(2) = max([worst(2);abs(f-hybrid_is_block(d,p1,same,1:N,false))]);
+    numeric = zeros(N,n);
+    for j = 1:n
+        h = zeros(n,1); h(j) = 1e-5;
+        numeric(:,j) = (hybrid_is_block(d,hybrid_parameters(d,b1+h),q,1:N,false)-hybrid_is_block(d,hybrid_parameters(d,b1-h),q,1:N,false))/2e-5;
+    end
+    worst(3) = max(worst(3),max(abs(g-numeric),[],'all'));
+end, end, end, end
+assert(worst(1) < 1e-11 && worst(2) < 1e-11 && worst(3) < 1e-6,'Likelihood with draws of one''s own: %.2g, %.2g, %.2g.',worst);
+fprintf('HMXL_IS_KERNEL_PASS %.1g %.1g %.1g\n',worst);
+end
+
+function [LL,g,H] = exact(args,b,nodes,logWeight,free)
+d = hybrid_prepare('HMXL',args); d.E = zeros(4,1); N = d.opt.NP; W = ones(N,1); kept = d.opt.Dist(:) ~= -1;
+p0 = hybrid_parameters(d,b); t0 = abs(diag(p0.V)); t0(~kept) = 1; index0 = pagemtimes(p0.bstr',reshape(d.Xstr',[],1,N))-p0.mean; % the values stay (w = 0), written with their variates at b
+[f,G] = value(b); LL = -sum(W.*f); g = sum(G,1)'; H = zeros(numel(b));
+for j = find(free)'
+    e = zeros(numel(b),1); e(j) = 1e-4;
+    [~,g1] = value(b+e); [~,g2] = value(b-e); H(:,j) = sum(g1-g2,1)'/2e-4;
+end
+H = (H+H')/2;
+    function [f,g] = value(b)
+        p = hybrid_parameters(d,b); part = 4096; m = ceil(size(nodes,2)/part); fk = zeros(N,m); gk = zeros(N,numel(b),m);
+        for k = 1:m
+            x = nodes(:,(k-1)*part+1:min(k*part,end)); r = size(x,2);
+            q = struct('R',r,'owner',(1:N)','p0',p0,'F',kept.*(x(1:3,:)-p0.mu-pagemtimes(p0.bl,(index0+x(4,:))./p0.s))./t0,'w',repmat(double(~kept),1,1,N),'Z',repmat(x(4,:),1,1,N),'lw',repmat(logWeight-sum(log(t0(kept)))+log(r),1,r,N),'cL',false(1,1,N));
+            [fk(:,k),gk(:,:,k)] = hybrid_is_block(d,p,q,1:N,true);
+        end
+        low = min(fk,[],2); w = exp(low-fk); total = sum(w,2); f = low-log(total);
+        g = sum(gk.*reshape(w./total,N,1,m),3,'omitnan');
+    end
+end
+
+function err = evalDraws(r)
+% the moments with which the latent variable is normalised are those of the draws of the first stage
+E = r.EstimOpt; stream = RandStream.getGlobalStream; putBack = onCleanup(@() RandStream.setGlobalStream(stream)); %#ok<NASGU>
+rng(E.Seed1); err = norminv(dceQuasiDraws(E,E.NVarA+E.NLatent))'; err(E.Dist == -1,:) = 0;
+end
+
+function [INPUT,E] = data(dependent)
+rs = RandStream('mt19937ar','Seed',1); N = 100; T = 8; A = 3; K = 3; rows = A*T;
+Xstr = randn(rs,N,1); z = ((Xstr-mean(Xstr))/std(Xstr)*.5+randn(rs,N,1))/sqrt(1.25);
+e = randn(rs,K,N); if dependent, e(3,:) = -e(1,:); end
+B = [-1;.8;1]+[-.8;0;0]*z'+[3;0;1.5].*e; X = zeros(rows,K,N); Y = zeros(rows,N); costs = [.25 .5 1 1.5 2 3];
+for n = 1:N
+    for t = 1:T
+        r = (t-1)*A+(1:A); x = zeros(A,K); x(1,1) = 1; x(2:3,2) = randi(rs,[0 2],2,1)/2; x(2:3,3) = -costs(randi(rs,6,2,1))';
+        u = exp(B(3,n))*(x*[B(1:2,n);1])-log(-log(rand(rs,A,1))); [~,j] = max(u); Y(r(j),n) = 1; X(r,:,n) = x;
+    end
+end
+mea = [1+sum(.8*z+randn(rs,N,1) > [-.6 .7],2),.3+.7*z+.7*randn(rs,N,1),.2+.6*z+.8*randn(rs,N,1)];
+INPUT = struct('Y',Y(:),'Xa',reshape(permute(X,[1 3 2]),rows*N,K),'Xstr',repelem(Xstr,rows,1),'Xmea',repelem(mea,rows,1));
+E = struct('NP',N,'NCT',T,'NAlt',A,'NLatent',1,'MeaSpecMatrix',[2 0 0],'MeaMatrix',[1 1 1],'NRep',512,'Display',0,'SaveTxtOutput',0,...
+    'CheckSeparation',0,'GPU','cpu','ProjectName','hmxl_is','WTP_space',1,'Dist',[0 -1 1],'FullCov',0,'LVMatrix',[1;0;0]);
+end

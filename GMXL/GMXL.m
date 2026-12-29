@@ -870,6 +870,7 @@ end
 % assignment of the draw blocks to respondents. One gradient evaluation.
 [Results.diagnostics.Simulator,SimDiagnosticsTail] = dceSimDiagnostics(Results,EstimOpt,INPUT.W,'GMXL', ...
     err_sliced,@(B,E) LL_gmxl(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,INPUT.XXt,E,EstimOpt,B));
+[Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'GMXL'); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors, SD/sqrt(N)
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
         [~, Results.jacobian] = LL_gmxl(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,INPUT.XXt,err_sliced,EstimOpt,Results.bhat);

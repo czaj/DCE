@@ -196,6 +196,11 @@ correlated tastes, extreme responses and sparse indicators can require more
 draws. A converged optimizer at 128 draws can be a precise solution to an
 insufficiently accurate simulated objective.
 
+When some respondents still have few effective draws, or a standard error is smaller
+than possible (`SE / smallest possible` in the output), use
+`EstimOpt.ImportanceSampling = 1` in HMXL instead of ever more draws: see
+[DRAWS.md](../DRAWS.md#importance-sampling-after-hmxl).
+
 At each precision level, hold the scramble fixed while comparing starts. Keep
 more than one basin when their substantive implications differ. At the final
 level check at least two independent scrambles, with re-optimization. Compare

@@ -987,6 +987,7 @@ end
 [Results.diagnostics.Simulator,SimDiagnosticsTail] = dceSimDiagnostics(Results,EstimOpt,INPUT.W,'MIMIC', ...
     err_sliced,@(B,E) LL_mimic(INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,E,EstimOpt,B), ...
     @() hybrid_drawESS('MIMIC',{INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat}));
+[Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'MIMIC',INPUT.Xstr); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors of the structural equations
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
            [~,Results.jacobian] = LL_mimic(INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);

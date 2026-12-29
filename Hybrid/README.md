@@ -50,6 +50,13 @@ measured performance from recommended practice.
   standard errors then (NaN), only BHHH (`HessEstFix = 1`) does not depend on second
   differences.
 
+- `EstimOpt.ImportanceSampling = 1` (HMXL): estimate the model once more, from the
+  ordinary estimates, with draws made for each respondent; `ISNRep`, `ISNRepMax` and
+  `ISSeed` are its options and `Results.IS` its results. See
+  [DRAWS.md](../DRAWS.md#importance-sampling-after-hmxl). The code is
+  `hybrid_importance.m` and `hybrid_is_block.m`, the test
+  `tests/test_hmxl_importance_sampling.m`.
+
 `clear hybrid_likelihood` releases the current cache and resets GPU selection.
 Changed data, options, model or process pool replace the cache; changed
 parameters reuse it. A GPU device change resets its resident copy and decisions.

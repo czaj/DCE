@@ -23,6 +23,8 @@ Czajkowski and Budziński compared repeated fits across simulators, dimensions a
 4. In DCE estimators using the shared Hessian diagnostics, indefinite or numerically singular free curvature leaves the point estimates and Hessian available and suppresses model-based inference. A free coefficient without effect on the likelihood (its own second derivative is exactly zero) carries no information at the estimate. It keeps its value, is reported without an SE and still counts among the estimated parameters; the SEs of the other coefficients come from the remaining block, whatever `HessEstFix`. Coefficients fixed by the user (`BActive = 0`) stay outside the free block. The median SE(BHHH)/SE(H) compares the outer product of scores with curvature. The interval [0.8, 1.25] is descriptive. Disagreement can reflect sampling variation, misspecification, lack of convergence or integration error. Agreement in one fit can coexist with unstable parameters across seeds. For reporting model-based SEs in ordinary MXL, request `RobustStd=0` and `HessEstFix=5` (fresh central differences of the analytical gradient). The default 0 gives the same with `fminunc` and is changed to 5 or 3, with a message, where the optimizer keeps no usable Hessian.
 5. Compare full fits on independent draw sequences, including coefficients, economically relevant contrasts and SEs. For different simulators, score candidate solutions on a common, sufficiently accurate integration rule before comparing LL. Independent seeds complement multiple starts on the same objective.
 
+6. `SE / smallest possible` compares the standard error of the mean of every normal coefficient (or of the mean of the logarithm of a lognormal one) with SD/√N, where N is the number of respondents. The mean cannot be known better from the choices of N respondents than from their N coefficients themselves, so a standard error below this bound is an error of the simulation, whatever the other diagnostics say: the draws are too few, and the standard errors and significance stars are not valid (warning `dceSEBound:TooSmall`). A ratio above 1 does not prove that a standard error is right. The coefficients of the structural equations of the hybrid models have a similar bound. The check is in MXL, GMXL, LCMXL, HMXL, HMNL and MIMIC, except with BHHH standard errors (`HessEstFix` 1 and 2); `Results.diagnostics.SEBound` has the ratio of every parameter. The remedy is more draws, or importance sampling in MXL and HMXL.
+
 ## Optional importance sampling after ordinary MXL
 
 ```matlab
@@ -80,6 +82,51 @@ The example has 300 respondents, 12 tasks, four independent normal WTP parameter
 The independent reference uses 32768 fixed coefficient draws from one population proposal and gives 0.2064. Freezing just the original 1000 coefficient draws and reweighting their density already gives 0.2018. Current respondent-specific Sobol draws give ordinary-SML SEs of 0.0454 at 1024 and 0.0689 at 32768 for this constant. The small rotated step (0.23 SE) in the historical 32768-draw fit missed the curvature error.
 
 Across 50 independent datasets from this wide-scale design, nominal 95% model-based intervals covered the eight WTP parameters in 146/400 cases with ordinary SML 1000 and 376/400 with adaptive IS. Intervals within each dataset share data. At log-SD 0.5, changing to IS in the control dataset changed the ten SEs by −7% to +3%. In a 13-dimensional empirical DEFRA fit, two 4000-draw adaptive runs gave median BHHH/H ratios of 0.90 and 1.01, yet coefficients differed by a median 2.52 and a maximum 37.38 times the larger SE. Check independent refits before reporting inference. Run `tests/test_mxl_importance_sampling` to reproduce the wide-scale example. `tests/test_mxl_frozen_draws` checks the public refit in both spaces with diagonal and full covariance against independently computed panel likelihoods, scores and finite-difference Hessians.
+
+## Importance sampling after HMXL
+
+```matlab
+E.ImportanceSampling = 1;   % after the ordinary estimation the model is estimated once more
+% E.ISNRep = 1024;          % draws per respondent, a multiple of 4 (default: NRep)
+% E.ISNRepMax = 8192;       % largest mean number of draws per respondent (default: 8*ISNRep)
+% E.ISSeed = 1234;          % seed of these draws
+R.HMXL_d = HMXL(INPUT,R,E,OptimOpt);
+disp([R.HMXL_d.bhat, R.HMXL_d.std, R.HMXL_d.IS.bhat, R.HMXL_d.IS.std])
+```
+
+The ordinary draws come from the distribution of the coefficients and latent variables in the population and are used in the same way for everybody. A respondent who chooses almost without error, for example one with a large scale in WTP space, has a likelihood that differs from zero for a few of them only. The simulated likelihood is then rough: different starting points end in different local maxima, and the Hessian measures the roughness, so the standard errors are too small. More draws help slowly.
+
+With `ImportanceSampling = 1` HMXL first estimates the model as usual. Then every respondent gets draws of his or her own, around the posterior distribution of his or her coefficients and latent variables, reweighted to the model, and the estimation goes on from the first estimates. The likelihood is that of the same model; only its simulation is different.
+
+- One eighth of the draws come from the model distribution, the others from a t distribution with five degrees of freedom around the posterior mean, with 1.25 times the posterior covariance matrix. Every respondent has at least four independently randomized scrambled Sobol nets.
+- When the parameters change, the drawn values of a coefficient follow its level (mean, covariates, latent variables) as far as makes the scores of this respondent least noisy: fully, as in the ordinary simulation, where the choices say little about the coefficient, and hardly at all where they say much (the "non-centred" and the "centred" form, and what is between them).
+- Adapting the draws and maximizing the likelihood with new draws are repeated until the estimates move no more than new draws alone make them move. Then the respondents who add most to the simulation error of the estimates get up to 256 times as many draws (`ISNRepMax` limits the mean; the aim is an error of about a fifth of a standard error in the noisiest parameters), and the two steps are repeated. The Hessian is that of the last solution, with its draws.
+
+`Results.IS` has the fields of `Results` (except `INPUT`), a table and a results file of its own (`HMXL_d_IS_results_...`, `HMXL_IS_results_...`; `OutputFilePrefix` gets the prefix `IS_`). The ordinary estimates stay in the usual fields. The end of the table reports
+
+- `Importance sampling`: the draws per respondent, and `Effective draws`;
+- `Simulation error`: how much the estimates would differ with other draws of the same number (their standard deviation over sets of draws, from the differences between the nets of each respondent, in standard errors), and how much the standard errors would (from the two halves of the draws). `Results.IS.SimulationSE`, `SimulationBias` and `SimulationErrorSE` have them for every parameter. Above 0.3 standard errors or 30 percent the warning `HMXL:ISDrawSensitivity` asks for more draws;
+- `LL with other draws` (`Results.IS.LLnew`): the log-likelihood at the estimates with draws made anew. It is a little lower than the maximum; much lower means that the estimates fit the draws and not the data;
+- `Random part at zero`: coefficients whose random part (the standard deviation, or the diagonal element of the covariance factor) has vanished. Zero is the edge of its range, so it stays at its estimate without a standard error; the other standard errors are calculated given it.
+
+The warning `HMXL:ISNotSettled` says that the estimates are not final, because they were still moving in the last round or the log-likelihood with other draws is much lower: start again from them or use more draws.
+
+The option works with constant, normal and lognormal coefficients (`Dist` -1, 0, 1), independent or correlated with each other (`FullCov` 0, 1; not 2, correlated with the latent variables), with covariates of the means and of the scale, weights, missing answers and WTP space. Other settings stop with `HMXL:ISSpecification` before the estimation. It uses the CPU, an open parallel pool or the graphics card, as `EstimOpt.GPU` says. The starting point matters as in every hybrid model: importance sampling removes the false maxima that come from the draws, not those of the likelihood itself.
+
+### Checks
+
+Three simulated data sets of 120 respondents with 8 choice tasks: a status quo coefficient (WTP) with a standard deviation of 3, a lognormal scale with a standard deviation of the logarithm of 1.5, a constant attribute coefficient, and one latent variable with three indicators. In the reference the likelihood is calculated without simulation, on a grid of 101 × 51 values of the two random coefficients and 13 of the disturbance of the latent variable. The numbers for the three data sets are separated by slashes.
+
+| | SE of the mean of the status quo coefficient | SE of its interaction with the latent variable | Range of all 16 SE relative to the grid | Largest distance of an estimate from the maximum of the grid | Time, s |
+|---|---|---|---|---|---|
+| Ordinary, 1024 draws | 0.118 / 0.163 / 0.078 | 0.099 / 0.151 / 0.110 | 33–105% / 32–104% / 23–130% | 1.52 / 0.88 / 1.14 SE | 12 / 10 / 11 |
+| Ordinary, 8192 draws | 0.103 / 0.179 / 0.082 | 0.084 / 0.169 / 0.074 | 28–103% / 36–102% / 18–109% | 0.25 / 0.39 / 0.39 SE | 88 / 70 / 80 |
+| Importance sampling, 1024 draws | 0.259 / 0.401 / 0.348 | 0.297 / 0.474 / 0.430 | 99–108% / 97–102% / 95–103% | 0.17 / 0.06 / 0.41 SE | 14 / 14 / 14 |
+| Grid | 0.257 / 0.402 / 0.340 | 0.298 / 0.477 / 0.417 | | | |
+
+The 108% and the 0.41 SE are those of the constant attribute coefficient, for which the grid itself is still coarse: with 51 × 26 values it is 0.41 SE away, too. Neither the estimates nor the log-likelihood tell that the ordinary standard errors are wrong: the log-likelihoods of the four calculations differ by less than 1. The check against the smallest possible standard error does (SD/√N is 0.21, 0.32 and 0.28 here). The time of importance sampling does not include the ordinary estimation that it starts from (four threads of an Intel i7-7820X).
+
+With four different seeds the estimates of another data set (200 respondents, 8 tasks, 1300 draws per respondent on average) differ by 0.02 standard errors (median over the parameters of the standard deviation over seeds; the largest is 0.09), as the reported simulation error says (0.02 and 0.07), and the standard errors by 0.4% (at most 7%).
 
 ## Earlier simulator comparisons
 

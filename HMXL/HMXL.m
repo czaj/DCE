@@ -111,6 +111,14 @@ function Results = HMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	6 - Sobol MAO scrambled
 % o	7 - modified Latin hypercube (MLHS)
 % •	NRep = 1024; Sobol default (1000 for other rules); specify no. of draws for numerical simulation
+% •	ImportanceSampling = 0; set to 1 to estimate the model once more, from the first estimates, with draws made for each respondent
+%   (importance sampling around the posterior of his or her coefficients and latent variables). Use it when few draws count for some
+%   respondents ("Respondents <10 draws") or a standard error is smaller than possible ("SE / smallest possible" below 1). Results.IS has
+%   the fields of Results (except INPUT) and a results file of its own (HMXL_d_IS_results_...). For Dist -1, 0 and 1 and FullCov 0 and 1.
+%   See DRAWS.md. Its options:
+% o	ISNRep = NRep; draws per respondent, a multiple of 4
+% o	ISNRepMax = 8*ISNRep; largest mean number of draws per respondent (respondents with noisy scores get more of them)
+% o	ISSeed = 1234; seed of these draws
 % •	RealMin = 0; 1, 2 and 3 are safeguards against probabilities of zero, see Hybrid/README.md
 %
 %
@@ -1101,6 +1109,10 @@ if EstimOpt.HessEstFix == 5 && ~EstimOpt.HybridFitOnly && any(EstimOpt.Dist == 2
     EstimOpt.HessEstFix = 3;
     cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 5 to 3 - the likelihood with Dist = 2 has kinks. The numerical Hessian is usually not positive definite and gives no standard errors; EstimOpt.HessEstFix = 1 (BHHH) gives them \n')
 end
+useIS = isfield(EstimOpt,'ImportanceSampling') && ~isempty(EstimOpt.ImportanceSampling);
+if useIS
+    [useIS,EstimOpt] = importanceOptions(EstimOpt);
+end
 differences = 'central differences of analytical gradient'; % HessEstFix = 5
 if ~hasScores
     differences = 'central differences of the log-likelihood (hessianFromValues)';
@@ -1286,6 +1298,7 @@ if EstimOpt.HessEstFix == 0 && isequal(OptimOpt.GradObj,'on') && isequal(OptimOp
         cprintf(rgb('DarkOrange'),'WARNING: Changing EstimOpt.HessEstFix from 0 to 5 - the last line search failed and the Hessian retained from the optimization is not that of the solution \n')
     end
 end
+BActiveStart = EstimOpt.BActive;
 if EstimOpt.HessEstFix == 1
     if isequal(OptimOpt.GradObj,'on') && EstimOpt.NumGrad == 0
         [~,Results.jacobian] = LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);
@@ -1340,6 +1353,7 @@ end
 [Results.diagnostics.Simulator,SimDiagnosticsTail] = dceSimDiagnostics(Results,EstimOpt,INPUT.W,'HMXL', ...
     err_sliced,@(B,E) LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,E,EstimOpt,B), ...
     @() hybrid_drawESS('HMXL',{INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat}));
+[Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'HMXL',INPUT.Xstr); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors, SD/sqrt(N)
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
         [~,Results.jacobian] = LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);
@@ -1356,6 +1370,16 @@ Results.std = sqrt(diag(Results.ihess));
 Results.std(EstimOpt.BActive == 0) = NaN;
 Results.std(EstimOpt.BLimit == 1) = NaN;
 Results.std(imag(Results.std) ~= 0) = NaN;
+
+Results = reportHMXL(Results,Results_old,EstimOpt,OptimOpt,INPUT,err_sliced,R2,differences,DiagnosticsTail,SimDiagnosticsTail);
+if useIS
+    EstimOpt.BActive = BActiveStart;
+    Results.IS = importanceHMXL(Results,Results_old,EstimOpt,OptimOpt,INPUT,err_sliced);
+end
+end
+
+function Results = reportHMXL(Results,Results_old,EstimOpt,OptimOpt,INPUT,err_sliced,R2,differences,DiagnosticsTail,SimDiagnosticsTail)
+% Tables, fit statistics, the printed output and the results file of an estimated model.
 
 % save tmp1
 
@@ -1597,6 +1621,7 @@ if EstimOpt.FullCov == 0
 else
     Head(1,1) = {'HMXL'};
 end
+if isfield(Results,'NDraws'), Head{1,1} = [Head{1,1} ' IS']; end
 
 if EstimOpt.WTP_space > 0
     Head(1,2) = {'in WTP-space'};
@@ -1737,8 +1762,12 @@ if any(INPUT.W ~= 1)
 else
     Tail(13,2) = {'simulated maximum likelihood'};
 end
+importance = isfield(Results,'NDraws'); % the second stage, importanceHMXL
+if importance, Tail{13,2} = [Tail{13,2} ' with importance sampling']; end
 
-switch EstimOpt.Draws
+switch EstimOpt.Draws*~importance
+    case 0
+        Tail(14,2) = {sprintf('%d or more for each respondent, scrambled Sobol nets with random shifts',Results.NRep)};
     case 1
         Tail(14,2) = {[num2str(EstimOpt.NRep),' ','pseudo-random draws']};
     case 2
@@ -1835,6 +1864,106 @@ if EstimOpt.Display ~= 0
     end
 end
 
+end
+
+function [use,EstimOpt] = importanceOptions(EstimOpt)
+% Options of importance sampling, checked before the first estimation.
+mode = EstimOpt.ImportanceSampling;
+if ischar(mode) || isstring(mode)
+    if ~strcmpi(mode,'adaptive')
+        error('HMXL:ISSpecification','EstimOpt.ImportanceSampling = ''%s'' is not available in HMXL. Set it to 1 (or ''adaptive'').',char(mode))
+    end
+    use = true;
+else
+    validateattributes(mode,{'numeric','logical'},{'scalar','binary'},'HMXL','ImportanceSampling');
+    use = logical(mode);
+end
+if ~use, return, end
+if any(~ismember(EstimOpt.Dist,[-1 0 1])) || EstimOpt.FullCov == 2 || EstimOpt.HybridFitOnly || (isfield(EstimOpt,'HybridBlockSize') && isequal(EstimOpt.HybridBlockSize,0)) || ...
+        (EstimOpt.WTP_space > 0 && any(~ismember(EstimOpt.WTP_matrix,EstimOpt.NVarA-EstimOpt.WTP_space+1:EstimOpt.NVarA)))
+    error('HMXL:ISSpecification',['EstimOpt.ImportanceSampling = 1 needs constant, normal or lognormal coefficients (EstimOpt.Dist -1, 0 or 1) that are not ', ...
+        'correlated with the latent variables (EstimOpt.FullCov 0 or 1), and does not work with EstimOpt.HybridFitOnly = 1 or EstimOpt.HybridBlockSize = 0.'])
+end
+if ~isfield(EstimOpt,'ISNRep') || isempty(EstimOpt.ISNRep), EstimOpt.ISNRep = 4*ceil(EstimOpt.NRep/4); end
+validateattributes(EstimOpt.ISNRep,{'numeric'},{'real','scalar','finite','integer','>=',64},'HMXL','ISNRep');
+if mod(EstimOpt.ISNRep,4) ~= 0, error('HMXL:ISSpecification','EstimOpt.ISNRep must be a multiple of 4; it is %d.',EstimOpt.ISNRep), end
+if ~isfield(EstimOpt,'ISNRepMax') || isempty(EstimOpt.ISNRepMax), EstimOpt.ISNRepMax = 8*EstimOpt.ISNRep; end
+validateattributes(EstimOpt.ISNRepMax,{'numeric'},{'real','scalar','finite','>=',double(EstimOpt.ISNRep)},'HMXL','ISNRepMax');
+if ~isfield(EstimOpt,'ISSeed') || isempty(EstimOpt.ISSeed), EstimOpt.ISSeed = 1234; end
+validateattributes(EstimOpt.ISSeed,{'numeric'},{'real','scalar','integer','>=',0,'<=',2^32-1},'HMXL','ISSeed');
+EstimOpt.ISNRep = double(EstimOpt.ISNRep); EstimOpt.ISNRepMax = double(EstimOpt.ISNRepMax); EstimOpt.ISSeed = double(EstimOpt.ISSeed);
+end
+
+function IS = importanceHMXL(Results,Results_old,EstimOpt,OptimOpt,INPUT,err_sliced)
+% The model estimated again with importance-sampled draws (Hybrid/hybrid_importance.m), with a table and a results file of its own.
+tic
+if EstimOpt.Display ~= 0
+    disp(' '); disp('Estimating HMXL again with draws made for each respondent (importance sampling) ...');
+end
+try
+    fit = hybrid_importance({INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat},INPUT.W, ...
+        struct('NRep',EstimOpt.ISNRep,'MaxDraws',EstimOpt.ISNRepMax,'Seed',EstimOpt.ISSeed,'Display',EstimOpt.Display));
+catch ME
+    if ~strcmp(ME.identifier,'HMXL:ISFit'), rethrow(ME); end
+    IS = struct('success',false,'message',ME.message);
+    warning('HMXL:ISFit','The estimation with importance sampling failed: %s The results with ordinary draws are available.',ME.message);
+    return
+end
+IS = struct('success',true,'bhat',fit.bhat,'R',[],'R_out',{{}},'stats',[],'MIMIC0',Results.MIMIC0,'LL',fit.LL,'LLdetailed',fit.LLdetailed,'exitf',fit.exitf, ...
+    'g',fit.g,'jacobian',fit.jacobian,'hess',fit.hess,'NRep',fit.NRep,'Seed',fit.Seed,'NDraws',fit.NDraws,'ESS',fit.ESS,'Rounds',fit.Rounds,'Settled',fit.Settled,'LLnew',fit.LLnew, ...
+    'SimulationSE',fit.SimulationSE,'SimulationBias',fit.SimulationBias,'EstimationSeconds',fit.EstimationSeconds,'b0_old',Results.bhat);
+
+EstimOpt.HessEstFix = 5; EstimOpt.NumGrad = 0;
+EstimOpt.BLimit = (diag(IS.hess)' == 0 & EstimOpt.BActive == 1);
+EstimOpt.BActive(EstimOpt.BLimit == 1) = 0; % zero curvature: report without SE, invert the rest
+free = EstimOpt.BActive(:) == 1;
+IS.hess = IS.hess(free,free);
+[IS.ihess,IS.HessDiagnostics] = hessianInverse(IS.hess,'HMXL IS',true);
+IS.ihess = direcXpnd(direcXpnd(IS.ihess,EstimOpt.BActive)',EstimOpt.BActive);
+[IS.diagnostics,DiagnosticsTail] = dceHessDiagnostics(IS,EstimOpt,INPUT.W,'HMXL IS',[],EstimOpt.RobustStd == 1);
+if isfield(IS.diagnostics,'Identified') && isequal(IS.diagnostics.Identified,false)
+    IS.ihess(:) = NaN; IS.HessDiagnostics.ValidInference = false; % as in the first estimation
+end
+% error of the simulation: of the estimates, and of the standard errors (from the two halves of the draws)
+se = sqrt(diag(IS.ihess)); halves = NaN(numel(se),2); IS.SimulationErrorSE = NaN(numel(se),1); IS.SimulationErrorSE(free) = Inf;
+for h = 1:2
+    [C,flag] = chol(fit.HessHalves(free,free,h));
+    if flag == 0, halves(free,h) = sqrt(sum(inv(C).^2,2)); end
+end
+if all(isfinite(halves(free,:)),'all'), IS.SimulationErrorSE = abs(halves(:,1)-halves(:,2))/2; end % Inf: half of the draws give no positive definite Hessian
+shift = IS.SimulationSE./se; change = IS.SimulationErrorSE./se;
+IS.diagnostics.Simulator = struct('label','HMXL IS','NDraws',mean(IS.NDraws),'MedianESS',median(IS.ESS),'MinESS',min(IS.ESS), ...
+    'MaxSimulationSE',max(shift(free)),'MedianSimulationSE',median(shift(free),'omitnan'),'MaxSimulationErrorSE',max(change(free)),'MaxSimulationBias',max(abs(IS.SimulationBias(free)./se(free))));
+S = IS.diagnostics.Simulator;
+SimDiagnosticsTail = {'Importance sampling',sprintf('%d to %d draws per respondent, mean %.0f (seed %u, %d rounds)',min(IS.NDraws),max(IS.NDraws),mean(IS.NDraws),IS.Seed,numel(IS.Rounds)); ...
+    'Effective draws',sprintf('median %.0f, min %.0f',S.MedianESS,S.MinESS); ...
+    'Simulation error',sprintf('of the estimates: median %.2f SE, max %.2f SE; of the SE: max %s',S.MedianSimulationSE,S.MaxSimulationSE,percent(S.MaxSimulationErrorSE)); ...
+    'LL with other draws',sprintf('%.4f',IS.LLnew)};
+if any(fit.Vanishing), SimDiagnosticsTail(end+1,:) = {'Random part at zero',[strjoin(strtrim(cellstr(EstimOpt.NamesA(fit.Vanishing))),', '),' (kept, without a standard error)']}; end
+[IS.diagnostics.SEBound,rows] = dceSEBound(IS,EstimOpt,INPUT.W,'HMXL IS',INPUT.Xstr); SimDiagnosticsTail = [SimDiagnosticsTail;rows];
+if S.MaxSimulationSE > .3 || S.MaxSimulationErrorSE > .3
+    warning('HMXL:ISDrawSensitivity','HMXL IS: the simulation error is up to %.2f SE in the estimates and up to %s in the standard errors. Use more draws (EstimOpt.ISNRep, ISNRepMax).', ...
+        S.MaxSimulationSE,percent(S.MaxSimulationErrorSE));
+end
+if ~IS.Settled
+    field = 'HMXL'; if EstimOpt.FullCov == 0, field = 'HMXL_d'; end
+    warning('HMXL:ISNotSettled',['HMXL IS: these estimates are not final. They still moved by up to %.2f SE when new draws were made for them in the last round, ', ...
+        'and with other draws their log-likelihood is %.2f instead of %.2f. Start again from them (Results.%s.b0 = Results.%s.IS.bhat) or use more draws ', ...
+        '(EstimOpt.ISNRep, ISNRepMax).'],IS.Rounds(end).Step,IS.LLnew,IS.LL,field,field);
+end
+if EstimOpt.RobustStd == 1, IS.ihess = IS.ihess*(IS.jacobian'*IS.jacobian)*IS.ihess; end
+IS.std = sqrt(diag(IS.ihess));
+IS.std(~free | imag(IS.std) ~= 0) = NaN;
+
+R2 = R2_hybrid(INPUT.YY,INPUT.XXa,INPUT.Xstr,[],INPUT.Xm,INPUT.Xs,INPUT.MissingInd,err_sliced,EstimOpt,IS.bhat,2);
+names = {'HMXL_d_IS','HMXL_IS'}; EstimOpt.OutputModelName = names{1+(EstimOpt.FullCov > 0)};
+if isfield(EstimOpt,'OutputFilePrefix') && ~isempty(EstimOpt.OutputFilePrefix), EstimOpt.OutputFilePrefix = ['IS_',char(string(EstimOpt.OutputFilePrefix))]; end
+IS = reportHMXL(IS,Results_old,EstimOpt,OptimOpt,INPUT,err_sliced,R2,'central differences of the analytical gradient',DiagnosticsTail,SimDiagnosticsTail);
+IS = rmfield(IS,'INPUT'); % the same as Results.INPUT
+end
+
+function text = percent(x)
+if x <= 1, text = sprintf('%.0f%%',100*x); else, text = 'more than 100%'; end
 end
 
 function b = lognormalInHMXL(HMNL,EstimOpt,Xm)
