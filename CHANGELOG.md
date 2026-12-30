@@ -8,7 +8,8 @@
   unchanged. Use it when few draws count for some respondents or when standard errors are smaller than possible (next point): in such models they
   can be several times too small. Options `ISNRep`, `ISNRepMax` and `ISSeed`; `Dist` -1, 0 and 1, `FullCov` 0 and 1. With correlated coefficients
   the elements of the covariance factor that the data do not determine, because one coefficient hardly varies, are kept without standard errors (row
-  `Not determined`); the standard deviations and the other parameters have theirs. How it works and what it reports:
+  `Not determined`); the standard deviations and the other parameters have theirs. Standard deviations that the data do not tell from zero are kept
+  without standard errors as well (row `Random part at zero`). How it works and what it reports:
   [DRAWS.md](DRAWS.md#importance-sampling-after-hmxl). New errors and warnings: `HMXL:ISSpecification` (settings that it does not support, before
   the estimation), `HMXL:ISFit` (the second estimation failed; the ordinary results are returned), `HMXL:ISDrawSensitivity` (more draws are needed)
   and `HMXL:ISNotSettled` (the estimates are not final). Test: `tests/test_hmxl_importance_sampling.m`.

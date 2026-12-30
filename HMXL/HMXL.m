@@ -115,7 +115,7 @@ function Results = HMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 %   (importance sampling around the posterior of his or her coefficients and latent variables). Use it when few draws count for some
 %   respondents ("Respondents <10 draws") or a standard error is smaller than possible ("SE / smallest possible" below 1). Results.IS has
 %   the fields of Results (except INPUT) and a results file of its own (HMXL_d_IS_results_...). For Dist -1, 0 and 1 and FullCov 0 and 1.
-%   See DRAWS.md. Its options:
+%   Standard deviations that the data do not tell from zero are kept without standard errors. See DRAWS.md. Its options:
 % o	ISNRep = NRep; draws per respondent, a multiple of 4
 % o	ISNRepMax = 8*ISNRep; largest mean number of draws per respondent (respondents with noisy scores get more of them)
 % o	ISSeed = 1234; seed of these draws
@@ -1910,7 +1910,7 @@ catch ME
     return
 end
 IS = struct('success',true,'bhat',fit.bhat,'R',[],'R_out',{{}},'stats',[],'MIMIC0',Results.MIMIC0,'LL',fit.LL,'LLdetailed',fit.LLdetailed,'exitf',fit.exitf, ...
-    'g',fit.g,'jacobian',fit.jacobian,'hess',fit.hess,'Flat',fit.Flat,'NRep',fit.NRep,'Seed',fit.Seed,'NDraws',fit.NDraws,'ESS',fit.ESS,'Rounds',fit.Rounds,'Settled',fit.Settled,'LLnew',fit.LLnew, ...
+    'g',fit.g,'jacobian',fit.jacobian,'hess',fit.hess,'Flat',fit.Flat,'NRep',fit.NRep,'Seed',fit.Seed,'NDraws',fit.NDraws,'ESS',fit.ESS,'Rounds',fit.Rounds,'HessianSets',fit.HessianSets,'Settled',fit.Settled,'LLnew',fit.LLnew, ...
     'SimulationSE',fit.SimulationSE,'SimulationErrorSE',fit.SimulationErrorSE,'SimulationBias',fit.SimulationBias,'EstimationSeconds',fit.EstimationSeconds,'b0_old',Results.bhat);
 
 EstimOpt.HessEstFix = 5; EstimOpt.NumGrad = 0;
@@ -1940,14 +1940,14 @@ IS.diagnostics.Simulator = struct('label','HMXL IS','NDraws',mean(IS.NDraws),'Me
 S = IS.diagnostics.Simulator;
 text = 'not available, because the Hessian is not positive definite';
 if isfinite(S.MaxSimulationSE), text = sprintf('of the estimates: median %.2f SE, max %.2f SE; of the SE: max %s',S.MedianSimulationSE,S.MaxSimulationSE,percent(S.MaxSimulationErrorSE)); end
-SimDiagnosticsTail = {'Importance sampling',sprintf('%d to %d draws per respondent, mean %.0f (seed %u, %d rounds)',min(IS.NDraws),max(IS.NDraws),mean(IS.NDraws),IS.Seed,numel(IS.Rounds)); ...
+SimDiagnosticsTail = {'Importance sampling',sprintf('%d to %d draws per respondent, mean %.0f (seed %u, %d rounds, Hessian from %d sets of draws)',min(IS.NDraws),max(IS.NDraws),mean(IS.NDraws),IS.Seed,numel(IS.Rounds),IS.HessianSets); ...
     'Effective draws',sprintf('median %.0f, min %.0f',S.MedianESS,S.MinESS); 'Simulation error',text; 'LL with other draws',sprintf('%.4f',IS.LLnew)};
 if any(flat)
     [row,column] = find(tril(true(EstimOpt.NVarA))); pairs = [row,column]; pairs = pairs(flat(EstimOpt.NVarA+(1:numel(row))),:);
     SimDiagnosticsTail(end+1,:) = {'Not determined',['correlation of ',strjoin(strtrim(cellstr(EstimOpt.NamesA(unique(pairs(:))))),', '),' (elements ', ...
         strjoin(compose('%d,%d',pairs),' and '),' of the covariance factor are kept, without standard errors)']};
 end
-if any(fit.Vanishing), SimDiagnosticsTail(end+1,:) = {'Random part at zero',[strjoin(strtrim(cellstr(EstimOpt.NamesA(fit.Vanishing))),', '),' (kept, without a standard error)']}; end
+if any(fit.Vanishing), SimDiagnosticsTail(end+1,:) = {'Random part at zero',[strjoin(strtrim(cellstr(EstimOpt.NamesA(fit.Vanishing))),', '),' (not told from zero by the data; kept, without a standard error)']}; end
 [IS.diagnostics.SEBound,rows] = dceSEBound(IS,EstimOpt,INPUT.W,'HMXL IS',INPUT.Xstr); SimDiagnosticsTail = [SimDiagnosticsTail;rows];
 if S.MaxSimulationSE > .3 || S.MaxSimulationErrorSE > .3
     warning('HMXL:ISDrawSensitivity','HMXL IS: the simulation error is up to %.2f SE in the estimates and up to %s in the standard errors. Use more draws (EstimOpt.ISNRep, ISNRepMax).', ...
