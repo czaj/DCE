@@ -6,6 +6,8 @@ Models for Discrete Choice Experiments
 
 This is a package of Matlab scripts and functions that allow for the estimation of models for Discrete Choice Experiments (i.e., conditional multinomial logit models) by maximum likelihood and simulated maximum likelihood.
 
+**DCE is for power users:** researchers who estimate choice models regularly and want full control over the specification, the simulation draws, the optimizer and the standard errors. You write models as short scripts, nearly every step has an option, and the output tells you how far to trust the estimates. If this is your first model, start with [the minimal example](#a-minimal-example), which uses the default options.
+
 Contents: [Models](#models) | [Requirements](#requirements) | [Installation](#installation) | [A minimal example](#a-minimal-example) | [Data and options](#data-and-options) | [Rules common to all models](#rules-common-to-all-models) | [What an estimation produces](#what-an-estimation-produces) | [Checks before reporting a model](#checks-before-reporting-a-model) | [Running in batch mode and with AI agents](#running-in-batch-mode-and-with-ai-agents) | [Tests](#tests) | [More documentation](#more-documentation) | [Recent changes worth knowing](#recent-changes-worth-knowing) | [Licence and acknowledgements](#licence-and-acknowledgements) | [How to cite](#how-to-cite)
 
 **Results from earlier versions.** Several models were corrected in December 2026. Every GMXL estimated with the default (quasi-random) draws since March 2017 should be estimated again, and so should some specifications of the other models. The two tables at the top of [CHANGELOG.md](CHANGELOG.md) say which results are affected.
