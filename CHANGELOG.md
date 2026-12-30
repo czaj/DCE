@@ -12,7 +12,9 @@
   without standard errors as well (row `Random part at zero`). How it works and what it reports:
   [DRAWS.md](DRAWS.md#importance-sampling-after-hmxl). New errors and warnings: `HMXL:ISSpecification` (settings that it does not support, before
   the estimation), `HMXL:ISFit` (the second estimation failed; the ordinary results are returned), `HMXL:ISDrawSensitivity` (more draws are needed)
-  and `HMXL:ISNotSettled` (the estimates are not final). Test: `tests/test_hmxl_importance_sampling.m`.
+  and `HMXL:ISNotSettled` (the estimates are not final). In 200 simulated data sets with a large standard deviation of the scale the 95% confidence
+  intervals contain the true values in 94 to 96% of the cases, those from 1024 ordinary draws in 77 to 85%. Test:
+  `tests/test_hmxl_importance_sampling.m`; the simulated data sets: `tests/bench_hmxl_importance_sampling.m`.
 - **Standard errors that are smaller than possible** (MXL, GMXL, LCMXL, HMXL, HMNL, MIMIC). The mean of a normal coefficient with standard
   deviation SD cannot have a standard error below SD/√N with N respondents. The models now compare the standard errors with this bound (and those of
   the structural equations of the hybrid models with a similar one): the block of diagnostics at the end of the table has the new row
