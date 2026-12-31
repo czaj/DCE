@@ -1432,6 +1432,8 @@ if EstimOpt.FullCov == 0
 
                 Results.DistStats_Coef = reshape(median(bhat_new,1),[NVarA,5]);
                 Results.DistStats_Std = reshape(std(bhat_new,[],1),[NVarA,5]);
+                % by formula in every draw of the parameters: the moments of NSdSim simulated coefficients add their own variance
+                Results.DistStats_Std(log_idx,[1 3]) = lognormalMomentsSE(bhat_sim(log_idx,:),bhat_sim(EstimOpt.NVarA+log_idx,:).^2);
                 Results.DistStats_Q025 = reshape(quantile(bhat_new,0.025),[NVarA,5]);
                 Results.DistStats_Q975 = reshape(quantile(bhat_new,0.975),[NVarA,5]);
                 Results.DetailsA(log_idx,1) = exp(Results.DetailsA(log_idx,1) + Results.DetailsV(log_idx,1).^2./2); % We use analytical formula instead of simulated moment
@@ -1669,6 +1671,9 @@ elseif EstimOpt.FullCov == 1
                 
                 Results.DistStats_Coef = reshape(median(bhat_new,1),[NVarA,5]);
                 Results.DistStats_Std = reshape(std(bhat_new,[],1),[NVarA,5]);
+                % by formula in every draw of the parameters: the moments of NSdSim simulated coefficients add their own variance
+                [row,~] = find(tril(ones(EstimOpt.NVarA))); % row of each element of the Cholesky factor
+                Results.DistStats_Std(log_idx,[1 3]) = lognormalMomentsSE(bhat_sim(log_idx,:),double(log_idx(:) == row')*bhat_sim(EstimOpt.NVarA+(1:numel(row)),:).^2);
                 Results.DistStats_Q025 = reshape(quantile(bhat_new,0.025),[NVarA,5]);
                 Results.DistStats_Q975 = reshape(quantile(bhat_new,0.975),[NVarA,5]);
                 Results.DetailsA(log_idx,1) = exp(Results.DetailsA(log_idx,1) + Results.DetailsV(log_idx,1).^2./2); % We use analytical formula instead of simulated moment
@@ -2181,6 +2186,15 @@ if ~isempty(low)
     cprintf(rgb('DarkOrange'),['WARNING: MNL estimates of attribute(s) ',num2str(low'),' are not above the lower limit that their distribution (EstimOpt.Dist) needs - using arbitrary starting values (this may not solve the problem - sign of the attribute may need to be reversed) \n'])
     b0(low) = lower(low)+1.01;
 end
+end
+
+function se = lognormalMomentsSE(b,v)
+% Standard errors of the mean and of the standard deviation of lognormal coefficients (one row for each): their standard
+% deviations over draws from the asymptotic distribution of the estimates. b and v (coefficients x draws): mean and variance
+% of the logarithm. NaN where the draws do not differ, because the parameters are held (BActive).
+M = exp(b+v/2);
+se = [std(M,0,2),std(M.*sqrt(exp(v)-1),0,2)];
+se(se <= 1e-10*mean(M,2)) = NaN;
 end
 
 function [EstimOpt,NVarSpike] = spikeOptions(EstimOpt)

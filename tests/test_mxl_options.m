@@ -18,7 +18,9 @@ function test_mxl_options(parts)
 %               Before, an error after the estimation, or half the standard errors with ExpB.
 % 'moments'     EffectiveMoments = 1 with covariates of means: standard errors of their effects near
 %               the delta method. Before, without the uncertainty of the effect itself, and NaN for
-%               the lognormal coefficients with two covariates.
+%               the lognormal coefficients with two covariates. Also the standard errors of the mean and the
+%               standard deviation of a lognormal coefficient against 200000 draws of the parameters: they
+%               contained the error of the NSdSim simulated coefficients.
 % 'scale'       gradient with Xs that differ between the alternatives of a task, for Dist 4 and 9 and
 %               transformed variables. Before, it used the Xs of the first alternative.
 % 'limit'       EstimOpt.MaxAbsB: an error if a starting value exceeds it and a warning if the
@@ -141,6 +143,17 @@ for full = 0:1, for n = 1:2
     assert(all(isfinite(r.DetailsA(:,[1 3 4])),'all') && all(isfinite(r.DetailsV(:,[1 3 4])),'all'),'MXL, EffectiveMoments, FullCov %d, %d covariate(s): moments of the lognormal coefficient missing.',full,n);
     fprintf('MXL_EFFECTIVE_MOMENTS_PASS FullCov %d, %d covariate(s): SE %.2f to %.2f of the delta method\n',full,n,worst);
 end, end
+D = choices(12,400,1.5); [row,~] = find(tril(ones(3)));
+for full = 0:1
+    F = struct('Dist',[0 0 1],'FullCov',full,'EffectiveMoments',1,'NSdSim',400,'HessEstFix',5); r = estimate(D,F);
+    k = 6; if full, k = 3+find(row' == 3); end % standard deviation, or row of the Cholesky factor, of the lognormal coefficient
+    B = r.bhat'+randn(s,2e5,numel(r.bhat))*chol(r.ihess); v = sum(B(:,k).^2,2); M = exp(B(:,3)+v/2);
+    ratio = [r.DetailsA(3,3),r.DetailsV(3,3)]./[std(M),std(M.*sqrt(exp(v)-1))];
+    assert(all(abs(ratio-1) < .15),'MXL, EffectiveMoments, FullCov %d: SE of the mean and of the standard deviation of the lognormal coefficient %.2f and %.2f times the right ones.',full,ratio(1),ratio(2));
+    F.BActive = ones(1,numel(r.bhat)); F.BActive([3 k]) = 0; h = estimate(D,F,r.bhat);
+    assert(all(isnan([h.DetailsA(3,3:4),h.DetailsV(3,3:4)])),'MXL, EffectiveMoments, FullCov %d: standard errors of a lognormal coefficient that is held.',full);
+    fprintf('MXL_LOGNORMAL_MOMENTS_PASS FullCov %d: SE of the mean and of the standard deviation %.2f and %.2f times the right ones\n',full,ratio);
+end
 end
 
 function v = lognormalEffect(b,m,full)
@@ -347,9 +360,10 @@ function f = likelihood(r)
 f = @(b) LL_mxl(r.INPUT.YY,r.INPUT.XXa,r.INPUT.XXm,r.INPUT.Xs,r.err,setfield(r.EstimOpt,'NumGrad',0),b); %#ok<SFLD>
 end
 
-function D = choices(seed,N)
-% Two normal and one lognormal coefficient (of minus the cost); 6 choice tasks, 3 alternatives.
-s = RandStream('mt19937ar','Seed',seed); D.Xa = [randn(s,18*N,2),-randi(s,4,18*N,1)/2]; a = [.9 .7 -.4]+[.8 .6 .5].*randn(s,N,3); a(:,3) = exp(a(:,3));
+function D = choices(seed,N,sdlog)
+% Two normal and one lognormal coefficient (of minus the cost); 6 choice tasks, 3 alternatives. sdlog: standard deviation of its logarithm.
+if nargin < 3, sdlog = .5; end
+s = RandStream('mt19937ar','Seed',seed); D.Xa = [randn(s,18*N,2),-randi(s,4,18*N,1)/2]; a = [.9 .7 -.4]+[.8 .6 sdlog].*randn(s,N,3); a(:,3) = exp(a(:,3));
 v = reshape(sum(D.Xa.*a(repelem((1:N)',18),:),2),3,[]); [~,k] = max(v-log(-log(rand(s,3,6*N))),[],1); Y = zeros(3,6*N); Y(sub2ind(size(Y),k,1:6*N)) = 1; D.Y = Y(:);
 end
 

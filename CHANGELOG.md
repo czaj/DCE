@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **MXL with `EffectiveMoments = 1` (off by default): the standard errors of the mean and of the standard deviation of a lognormal coefficient were
+  too large**, and their p-values with them, since 15 March 2017 (e76483a); until 14 September 2017 (bf0ab0a) in every MXL with a lognormal
+  coefficient. The mean and the standard deviation themselves are right. For the cost in the demo (789 respondents, `NSdSim = 1e4`) the standard
+  error of the standard deviation was 8 to 11% too large and that of the mean about 2%; with standard errors of the parameters 2.5 times smaller, as
+  in a larger sample, 44% and 11%. With fewer draws (`NSdSim`) the error is larger. The standard errors are now the standard deviations of the two
+  formulas, `exp(b+s^2/2)` and `exp(b+s^2/2)*sqrt(exp(s^2)-1)`, over the `NSdSim` draws of the parameters. In every such draw the moments were
+  calculated from `NSdSim` simulated coefficients, whose own variance was added to that of the estimates. To recompute, call the model again with
+  `Results.<NAME>.b0` set to the saved `bhat`. Only the table and columns 1 and 3 of `Results.DistStats_Std` change: `DistStats_Coef`,
+  `DistStats_Q025`, `DistStats_Q975` and the effects of the covariates are still simulated and are the same. A lognormal coefficient that is held
+  (`BActive`) has no standard errors here either (before, they were those of the simulation). Test: the part `'moments'` of
+  `tests/test_mxl_options.m`.
+
 ## 1.2.0 (31 December 2026)
 
 Update DCE together with Tools 1.2.0.
