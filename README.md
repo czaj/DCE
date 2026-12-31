@@ -49,7 +49,7 @@ and more.
 - MATLAB R2022a or newer: the code uses `pagemtimes` (R2020b) and `anynan` (R2022a). The current version is developed and tested on R2026b.
 - Optimization Toolbox and Statistics and Machine Learning Toolbox.
 - Parallel Computing Toolbox for parallel pools and GPU computing; the tests need it.
-- The Tools library, <https://github.com/czaj/Tools>. Update **both DCE and Tools** together: a model that stops at once with `Unrecognized function or variable 'startFromBackup'` has an older Tools.
+- The Tools library, <https://github.com/czaj/Tools>. Update **both DCE and Tools** together: a model that stops at once with the error `DCE:ToolsVersion` or `Unrecognized function or variable 'startFromBackup'` has an older Tools.
 - Excel is not needed: the results file is written directly.
 
 ## Installation
@@ -300,7 +300,7 @@ run_DCE_tests('list')              % every test with its group
 run_DCE_tests('mxl')               % the tests with 'mxl' in the name
 ```
 
-or `matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"`, which ends with exit code 1 when a test fails. Each test prints `PASS` or `FAIL` with its time, and a summary follows. The fast tests (49) take 20 to 30 minutes together on three threads, depending on what else the computer is doing, the slow ones (5) from two minutes to more than a quarter of an hour each. Twelve more tests compare with earlier versions of the code, need a GPU or need saved results that are not in the repository; `run_DCE_tests('list')` names them with the reason, and their headers and the validation notes say how to run them. The tests check numerical paths and options on small synthetic data and on the demo data, not the statistical adequacy of a model.
+or `matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"`, which ends with exit code 1 when a test fails. Each test prints `PASS` or `FAIL` with its time, and a summary follows. The fast tests (50) take 20 to 30 minutes together on three threads, depending on what else the computer is doing, the slow ones (5) from two minutes to more than a quarter of an hour each. Twelve more tests compare with earlier versions of the code, need a GPU or need saved results that are not in the repository; `run_DCE_tests('list')` names them with the reason, and their headers and the validation notes say how to run them. The tests check numerical paths and options on small synthetic data and on the demo data, not the statistical adequacy of a model.
 
 ## More documentation
 

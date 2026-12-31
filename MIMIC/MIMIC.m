@@ -127,6 +127,9 @@ Results.stats = [];
 %% Check data and inputs
 
 
+if exist('dceSEBound','file') ~= 2 % needed after the estimation
+    error('DCE:ToolsVersion','MIMIC needs a newer version of the Tools library: update it together with DCE (https://github.com/czaj/Tools).')
+end
 if nargin < 3 % check no. of inputs
 	error('Too few input arguments for MIMIC(INPUT,EstimOpt,OptimOpt)')
 elseif nargin == 3 % MIMIC(INPUT,EstimOpt,OptimOpt)

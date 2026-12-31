@@ -38,6 +38,8 @@ function test_all_models_common(parts,models,complete)
 %             the models that seed their draws with Seed1 leave its state as it was.
 % 'start'     A matrix in the global B_backup (GWMNL leaves one) is not taken for starting values, and
 %             starting values that are not finite are an error with every RealMin.
+% 'tools'     A version of Tools that is too old, without a function that a model needs after the estimation (dceSEBound),
+%             stops the model before the estimation, with the error DCE:ToolsVersion.
 % 'calls'     MODEL(INPUT,EstimOpt,OptimOpt), without earlier results and so without the constants-only
 %             model, with string arrays for all names; tables and results file included.
 %
@@ -45,7 +47,7 @@ function test_all_models_common(parts,models,complete)
 % log-likelihood along C*v is v'*C*v if C is the inverse of the Hessian; checked for two v, with the
 % log-likelihood that the model returns at the point.
 known = {'MNL','MXL','GMXL','LML','GWMNL','LC','LCMXL','HLC','HMNL','HMXL','MIMIC','MDCEV','MMDCEV'};
-if nargin < 1 || isempty(parts), parts = {'default','weights','backup','retained','linesearch','noeffect','held','stream','start','calls'}; end
+if nargin < 1 || isempty(parts), parts = {'default','weights','backup','retained','linesearch','noeffect','held','stream','start','tools','calls'}; end
 if nargin < 2 || isempty(models), models = known; end
 if nargin < 3, complete = false; end
 slow = {'MXL','GMXL','LCMXL','HLC','HMNL','HMXL','MIMIC','MMDCEV'};
@@ -101,6 +103,15 @@ end
 function problems = same(problems,label,r,expected)
 if isfield(r,'error'), problems{end+1} = sprintf('%s: stopped (%s)',label,r.error); return, end
 gap = max(abs(r.std(1:numel(expected))./expected-1),[],'includenan'); if ~(gap < 1e-6), problems{end+1} = sprintf('%s: standard errors [%s], expected [%s]',label,num2str(r.std',4),num2str(expected',4)); end
+end
+
+%% A version of Tools that is too old
+function problems = part_tools(S)
+problems = {}; if ~contains(fileread(which(S.name)),'dceSEBound('), return, end
+old = path; restore = onCleanup(@() path(old)); %#ok<NASGU>
+while ~isempty(which('dceSEBound')), rmpath(fileparts(which('dceSEBound'))); end
+id = 'none'; try, evalc('feval(S.name,S.I,S.R,S.E,S.O);'); catch e, id = e.identifier; end
+if ~strcmp(id,'DCE:ToolsVersion'), problems{1} = sprintf('without dceSEBound the error is %s, DCE:ToolsVersion expected',id); end
 end
 
 %% Starting values from B_backup

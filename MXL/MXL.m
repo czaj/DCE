@@ -211,6 +211,9 @@ Results.R = [];
 Results.R_out = {};
 Results.stats = [];
 
+if exist('dceSEBound','file') ~= 2 % needed after the estimation
+    error('DCE:ToolsVersion','MXL needs a newer version of the Tools library: update it together with DCE (https://github.com/czaj/Tools).')
+end
 if nargin < 3 % check no. of inputs
     error('Too few input arguments for MXL(INPUT,EstimOpt,OptimOpt)')
 elseif nargin == 3 % MXL(INPUT,EstimOpt,OptimOpt)

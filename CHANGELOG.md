@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (31 December 2026)
+
+Update DCE together with Tools 1.2.0.
 
 - **HMXL: importance sampling** (`EstimOpt.ImportanceSampling = 1`). After the ordinary estimation the model is estimated once more, from the
   first estimates, with draws made for each respondent, around the posterior distribution of his or her coefficients and latent variables.
@@ -22,7 +24,8 @@
   below the bound. The draws are then too few for the model: its standard errors and significance stars are not valid, and the estimates may be at a
   false maximum. The estimates and standard errors themselves do not change. To check a stored result: `dceSEBound(R,R.EstimOpt,R.INPUT.W,'MXL')`,
   and in the hybrid models with `R.INPUT.Xstr` as the fifth argument (Tools, with the test `tests/test_se_bound.m`). See
-  [DRAWS.md](DRAWS.md#reading-the-diagnostics).
+  [DRAWS.md](DRAWS.md#reading-the-diagnostics). These models need the function `dceSEBound` of Tools: with an older Tools they stop at once, with the
+  error `DCE:ToolsVersion`.
 - **MNL with `Xm` that describe the respondent (gender, age), in WTP-space or with `NLTVariables`, has to be estimated again when it was
   estimated with a version from 5 September 2022 (e867667) to 8 July 2026 (7dd3ecd).** Most respondents had the covariates of others. This was
   corrected on 27 August 2026 (984f68e), but this file did not say so. See the first line of MNL in
