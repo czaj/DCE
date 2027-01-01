@@ -7,14 +7,18 @@
       "name": "Czajkowski, Mikołaj",
       "affiliation": "University of Warsaw",
       "orcid": "0000-0001-5118-2308"
-    },
+    }
+  ],
+  "contributors": [
     {
       "name": "Budziński, Wiktor",
-      "affiliation": "University of Warsaw"
+      "affiliation": "University of Warsaw",
+      "type": "Other"
     },
     {
-      "name": "Buczyński, Mateusz",
-      "affiliation": "University of Warsaw"
+      "name": "Zawadzki, Wojciech",
+      "affiliation": "University of Warsaw",
+      "type": "Other"
     }
   ],
   "license": "cc-by-4.0",

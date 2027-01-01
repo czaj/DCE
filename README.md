@@ -345,7 +345,9 @@ We gratefully acknowledge the help of (in alphabetical order and in addition to 
 
 ## How to cite
 
-Mikołaj Czajkowski, Wiktor Budziński, Mateusz Buczyński, DCE contributors. *DCE: models for discrete choice experiments in MATLAB*. Zenodo, [doi:10.5281/zenodo.25133496](https://doi.org/10.5281/zenodo.25133496). Source code: [czaj/DCE](https://github.com/czaj/DCE). This DOI covers all versions and resolves to the latest one; the DOI of each release is listed on its Zenodo page. Cite the release you used, or give the commit permalink if you used code between releases.
+Czajkowski, M., et al. (2027). *DCE: models for discrete choice experiments in MATLAB* (Version v1.3.0) [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.25133496](https://doi.org/10.5281/zenodo.25133496)
+
+Give the version you used and the year of its release. The DOI above covers all versions and resolves to the latest one; the DOI of each release is listed on its Zenodo page. If you used code between releases, give the commit permalink. Source code: [czaj/DCE](https://github.com/czaj/DCE).
 
 - **Simulated maximum likelihood: assessing draw sequences and simulation error.** Czajkowski & Budziński (2019). [Simulation error in maximum likelihood estimation of discrete choice models](https://doi.org/10.1016/j.jocm.2019.04.003).
 
