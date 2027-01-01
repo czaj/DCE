@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- **MXL: `EstimOpt.ImportanceSampling = 1` is now the importance sampling of HMXL.** The model is estimated once more, from the first estimates, with
+  draws made for each respondent. It works with constant, normal and lognormal coefficients, independent or correlated, with covariates
+  of the means and of the scale, weights, missing answers, parameters held by `BActive` and in WTP space; before, 1 was for independent random
+  coefficients only, without covariates, constant or held parameters and partly missing choice sets. `Results.IS` has the fields of `Results` and a
+  results file of its own. `ISNRep` has to be a multiple of 4, and `ISNRepMax` limits the mean number of draws of a set. A parameter whose variance comes
+  by more than a tenth from directions that the data do not determine has no standard error, nor have the moments of a lognormal coefficient that depend on
+  it (`EffectiveMoments = 1`). How it works, when to use it, what it reports: [DRAWS.md](DRAWS.md#importance-sampling-after-mxl). Tests:
+  `tests/test_mxl_is_respondent.m`, `tests/bench_mxl_importance_sampling.m`.
+- **The method that 1 (`'adaptive'`) was until now is called `'diagonal'`. It and `'fixed'` can give wrong results when a standard deviation is close to
+  zero.** Within a round the coefficient values are fixed; when the distribution of a coefficient gets narrow, only a few of them count, the likelihood can
+  gain from the noise, the standard deviation shrinks further, and its standard error and that of the mean of the same coefficient come out too small,
+  sometimes by a factor of a hundred or more. In 40 simulated data sets with six coefficients, two of them with a standard deviation of zero, `'diagonal'`
+  gave no estimates in 7, and in the other 33 the 95% intervals of the means of these two contained the true value in 14 of 66 cases (the new method: 77 of
+  80). `'fixed'` was not in this study; in two other data sets its standard errors go down to 4% and 14% of the reference. Look at the standard
+  deviations in `Results.IS`: where one of them is a small part of that in the ordinary results, estimate the model again with `ImportanceSampling = 1`.
+- **HMXL with `ImportanceSampling = 1`:** respondents of whose draws fewer than a tenth count get their proposals from Markov chains
+  (`Hybrid/hybrid_is_chains.m`); before, they could stay with draws that miss their posterior, with a likelihood that is too low. With correlated
+  coefficients the estimation begins with steps of the EM algorithm. Directions in the covariance matrix whose curvature is not told from its simulation error
+  no longer leave the whole model without standard errors: only the parameters that depend on them have none (row `Weakly determined`, `Results.IS.Weak`,
+  instead of `Not determined` and `Results.IS.Flat`). Where many more draws are needed, the last steps are Newton steps with up to 128 sets of draws. A model
+  counts as settled only when the last maximization has converged. Standard deviations held by the user are no longer listed under `Random part at zero`. The
+  progress lines show the time.
+- **MXL: the draws of every respondent are aligned with his or her choices** (`EstimOpt.AlignDraws = 1`, the default with `Draws = 6`,
+  `SobolLayout = 'respondent'` and 7 or more random coefficients). The first Sobol dimensions are turned towards the directions on which the choices of the
+  respondent depend most. The model stays the same and the simulation error of the estimates gets smaller, on average by 7 to 11% with 7 to 10 random
+  coefficients and by 17% with 20 (one Newton step from the true parameters in simulated data; worse in 17 of 90 data sets). It takes about a second for
+  2000 respondents and 20 coefficients. Results of such models with the default settings therefore differ a little from those of 1.2.0, as with another
+  seed: `AlignDraws = 0` gives the earlier ones. [DRAWS.md](DRAWS.md#aligned-draws-in-mxl), `MXL/mxl_align_draws.m`, test
+  `tests/test_mxl_align_draws.m`. Needs the Tools of the same date, which know the name of the option.
 - **MXL with `EffectiveMoments = 1` (off by default): the standard errors of the mean and of the standard deviation of a lognormal coefficient were
   too large**, and their p-values with them, since 15 March 2017 (e76483a); until 14 September 2017 (bf0ab0a) in every MXL with a lognormal
   coefficient. The mean and the standard deviation themselves are right. For the cost in the demo (789 respondents, `NSdSim = 1e4`) the standard

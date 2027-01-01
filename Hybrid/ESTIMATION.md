@@ -198,7 +198,7 @@ insufficiently accurate simulated objective.
 
 When some respondents still have few effective draws, or a standard error is smaller
 than possible (`SE / smallest possible` in the output), use
-`EstimOpt.ImportanceSampling = 1` in HMXL instead of ever more draws: see
+`EstimOpt.ImportanceSampling = 1` (HMXL and MXL) instead of ever more draws: see
 [DRAWS.md](../DRAWS.md#importance-sampling-after-hmxl).
 
 At each precision level, hold the scramble fixed while comparing starts. Keep

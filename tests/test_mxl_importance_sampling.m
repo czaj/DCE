@@ -1,5 +1,5 @@
 function test_mxl_importance_sampling(outDir)
-% Wiktor Budzinski's wide-scale WTP example, with the original SML start and draws.
+% Wiktor Budzinski's wide-scale WTP example, with the original SML start and draws, for the methods 'diagonal' and 'fixed'.
 if nargin < 1, outDir = tempname; end
 if ~isfolder(outDir), mkdir(outDir); end
 rng(20261117);
@@ -30,7 +30,7 @@ old.MXL_d.b0 = [-1.96797904;2.06329773;-1.79898506;.97510629;-.84921456; ...
     1.89221266;1.59785858;.98006346;.51424786;2.28389752];
 base = MXL(I,old,E,O);
 assert(~isfield(base,'IS') && abs(base.std(1)-.0404183)<1e-5)
-E.ImportanceSampling = 1; E.Display = 1; E.OutputFilePrefix = 'wide';
+E.ImportanceSampling = 'diagonal'; E.Display = 1; E.OutputFilePrefix = 'wide';
 both = MXL(I,old,E,O);
 is = both.IS;
 expected = [.201624;.169214;.147747;.067652;.151368;.181569;.161647;.161032;.089861;.209876];
@@ -49,7 +49,7 @@ E.Display = 0; E.ImportanceSampling = 'fixed';
 frozen = MXL(I,old,E,O);
 assert(frozen.IS.success && abs(frozen.IS.StartLL-base.LL)<1e-7 && abs(frozen.IS.std(1)-.2018)<2e-4)
 fprintf('WIKTOR_FROZEN_PASS pilot %.7f, frozen SE %.7f, LL %.7f\n',base.std(1),frozen.IS.std(1),frozen.IS.LL);
-E.ImportanceSampling = 1;
+E.ImportanceSampling = 'diagonal';
 E.ISSeed = uint32(4321); E.ISNRep = uint32(1001); E.Display = 0;
 other = MXL(I,old,E,O);
 assert(other.IS.success && other.IS.NRep==1001 && other.IS.Seed==4321)

@@ -159,6 +159,7 @@ Options are fields of `EstimOpt`; `help MXL` (or another model) lists those of a
 | `NClass` | 2 | number of classes (LC, LCMXL, HLC) |
 | `NLatent` | 1 | number of latent variables (hybrid models) |
 | `NRep` | 1024 for Sobol draws, 1000 otherwise | number of draws per respondent |
+| `AlignDraws` | 1 in MXL with `Draws = 6`, `SobolLayout = 'respondent'` and 7 or more random coefficients, otherwise 0 | 1 = the draws of every respondent are [turned towards the directions](DRAWS.md#aligned-draws-in-mxl) on which his or her choices depend most; 0 = the draws of versions up to 1.2.0 |
 | `Draws` | 6 | 1 pseudo-random, 2 Latin hypercube, 3 Halton, 4 Halton with reverse-radix scrambling, 5 Sobol, 6 scrambled Sobol, 7 modified Latin hypercube (MLHS) |
 | `Seed1` | 179424673 | seed of the draws (`Seed2`: of the errors in the demand functions of MDCEV and MMDCEV) |
 | `NumGrad` | 0 | 1 = numerical instead of analytical gradient |
@@ -300,7 +301,7 @@ run_DCE_tests('list')              % every test with its group
 run_DCE_tests('mxl')               % the tests with 'mxl' in the name
 ```
 
-or `matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"`, which ends with exit code 1 when a test fails. Each test prints `PASS` or `FAIL` with its time, and a summary follows. The fast tests (50) take 20 to 30 minutes together on three threads, depending on what else the computer is doing, the slow ones (5) from two minutes to more than a quarter of an hour each. Twelve more tests compare with earlier versions of the code, need a GPU or need saved results that are not in the repository; `run_DCE_tests('list')` names them with the reason, and their headers and the validation notes say how to run them. The tests check numerical paths and options on small synthetic data and on the demo data, not the statistical adequacy of a model.
+or `matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"`, which ends with exit code 1 when a test fails. Each test prints `PASS` or `FAIL` with its time, and a summary follows. The fast tests (52) take 35 minutes or more together on three threads, depending on what else the computer is doing, the slow ones (5) from two minutes to more than a quarter of an hour each. Twelve more tests compare with earlier versions of the code, need a GPU or need saved results that are not in the repository; `run_DCE_tests('list')` names them with the reason, and their headers and the validation notes say how to run them. The tests check numerical paths and options on small synthetic data and on the demo data, not the statistical adequacy of a model.
 
 ## More documentation
 
@@ -317,8 +318,7 @@ or `matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"`, which ends 
 Scrambled Sobol defaults use skip 0, 1024 draws and respondent-specific nested
 randomizations. Explicit draw counts remain unchanged. Update DCE and Tools
 together; see [draw settings and historical replication](DRAWS.md).
-MXL supports an [optional frozen-draw refit with diagonal or full covariance and an adaptive diagonal refit](DRAWS.md#optional-importance-sampling-after-ordinary-mxl) with its own observed-Hessian standard errors.
-HMXL can be estimated once more [with draws made for each respondent](DRAWS.md#importance-sampling-after-hmxl) (`EstimOpt.ImportanceSampling = 1`): use it when few draws count for some respondents or the output says that standard errors are smaller than possible.
+MXL and HMXL can be estimated once more [with draws made for each respondent](DRAWS.md#importance-sampling-after-mxl) (`EstimOpt.ImportanceSampling = 1`): use it for the models that you report, above all with correlated coefficients, when few draws count for some respondents, and when the output says that standard errors are smaller than possible. [How many draws](DRAWS.md#choosing-a-draw-budget) says what to do in other models.
 `EstimOpt.Spike` adds a separately estimated probability mass at zero, or at another given point, to chosen normal and lognormal coefficients of MXL; see the options in `MXL/MXL.m`.
 
 Hybrid likelihoods (HMXL, HMNL, MIMIC and HLC) now use bounded respondent

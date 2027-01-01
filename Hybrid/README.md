@@ -54,8 +54,12 @@ measured performance from recommended practice.
   ordinary estimates, with draws made for each respondent; `ISNRep`, `ISNRepMax` and
   `ISSeed` are its options and `Results.IS` its results. See
   [DRAWS.md](../DRAWS.md#importance-sampling-after-hmxl). The code is
-  `hybrid_importance.m`, `hybrid_is_block.m` and `hybrid_flat_directions.m`, the test
-  `tests/test_hmxl_importance_sampling.m`.
+  `hybrid_importance.m`, `hybrid_is_block.m`, `hybrid_is_chains.m`, `hybrid_flat_directions.m`,
+  `hybrid_weak_directions.m` and `hybrid_relative_factor.m`; `importance_draws.m`, `importance_results.m` and
+  `importance_weak.m` check the options and prepare the output. MXL uses the same code, as a model without latent
+  variables (`MXL/mxl_importance.m`); `MXL/mxl_choice_curvature.m` has the second derivatives of the choice
+  probabilities for the Hessian with correlated coefficients. Tests: `tests/test_hmxl_importance_sampling.m` and
+  `tests/test_mxl_is_respondent.m`.
 
 `clear hybrid_likelihood` releases the current cache and resets GPU selection.
 Changed data, options, model or process pool replace the cache; changed

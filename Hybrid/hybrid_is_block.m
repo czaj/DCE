@@ -24,6 +24,7 @@ function [f,g,post] = hybrid_is_block(d,p,q,u,need)
 %             the change of an interaction with them
 %         first   1 x points x units, or no such field: how far a draw belongs to the first of
 %             the two t distributions of the proposal (only for post)
+%         each    when there is such a field: f is the log-likelihood of every draw (1 x points x units), without weights
 % u     the units of this block
 %
 % With w = 0 ("centred" form) the value of the coefficient stays as it is and its density
@@ -113,6 +114,7 @@ else
     panel = mxl_choice_pages(d.X(:,:,who),none,M,d.Xs(:,:,who),d.Y(:,:,who),d.A(:,:,who),...
         o,0,bm,zeros(K,0,'like',F),p.bs,base,scale);
 end
+if isfield(q,'each'), f = log(panel)+log(measurement); g = []; post = []; return, end
 w = log(panel)+log(measurement)+lw-(sum(eta.^2,1)+sum(eps_.^2,1))/2-density+sum(cL.*log(p.s),1);
 top = max(w,[],2);
 w = exp(w-top); total = sum(w,2);

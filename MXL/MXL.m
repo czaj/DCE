@@ -4,10 +4,13 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % Syntax:   MXL(INPUT,EstimOpt,OptimOpt)
 %           MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 %
-% Optional post-estimation: EstimOpt.ImportanceSampling = 1 fits a second,
-% adaptive model. Use 'fixed' for a single frozen population proposal, including
-% full covariance. Both return Results.IS and export separately. See DRAWS.md.
-% ISNRep defaults to NRep; ISSeed defaults to Seed1 (fixed) or 1234 (adaptive).
+% Importance sampling: with EstimOpt.ImportanceSampling = 1 the model is estimated once more, from the first estimates, with
+% draws made for each respondent. Results.IS has the estimates, standard errors, a table and a results file of their own.
+% Options: ISNRep = NRep, draws per respondent, a multiple of 4; ISNRepMax = 8*ISNRep, largest mean number of draws per
+% respondent (respondents with noisy scores get more of them); ISSeed = 1234, seed of these draws. Dist -1, 0 and 1 only,
+% FullCov 0 and 1, no NLTVariables, ExpB or Spike. See DRAWS.md.
+% 'diagonal' (what 1 was before 2027) and 'fixed' are two other methods, with more restrictions. They keep the coefficient
+% values that they have drawn, and can give wrong results when a standard deviation is close to zero.
 %
 % Inputs:
 %    INPUT - clean, updated INPUT data from DataCleanDCE
@@ -174,6 +177,8 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % o	5 - Sobol, 
 % o	6 - Sobol MAO scrambled
 % o	7 - modified Latin hypercube (MLHS, Hess, Train and Polak 2006; as in Biogeme)
+% •	AlignDraws; 1 = the draws of every respondent are turned so that the first Sobol dimensions lie where his or her choices depend on the coefficients
+%     most (mxl_align_draws.m, DRAWS.md), the default with Draws = 6, SobolLayout = 'respondent' and 7 or more random coefficients; 0 = the draws of versions up to 1.2.0
 % •	NRep = 1024; Sobol default (1000 for other rules); specify no. of draws for numerical simulation
 % •	RealMin = 0; 1 raises a probability below realmin to realmin (2 and 3 replace points without a likelihood by a penalty)
 % •	MaxAbsB = 1000; a trial point with a parameter above it in absolute value is rejected, starting values above it are an error: rescale the attribute or increase it
@@ -777,30 +782,39 @@ end
 %% Generate pseudo-random draws
 
 EstimOpt = dceSimulationDefaults(EstimOpt);
+if ~isfield(EstimOpt,'AlignDraws') || isempty(EstimOpt.AlignDraws), EstimOpt.AlignDraws = double(EstimOpt.Draws == 6 && strcmp(EstimOpt.SobolLayout,'respondent') && nnz(EstimOpt.Dist ~= -1) >= 7); end
+validateattributes(EstimOpt.AlignDraws,{'numeric','logical'},{'scalar','binary'},'MXL','AlignDraws');
 useIS = isfield(EstimOpt,'ImportanceSampling') && ~isempty(EstimOpt.ImportanceSampling);
 if useIS
     mode = EstimOpt.ImportanceSampling;
     if ischar(mode) || isstring(mode)
-        EstimOpt.ISMethod = validatestring(mode,{'fixed','adaptive'},'MXL','ImportanceSampling');
+        EstimOpt.ISMethod = validatestring(mode,{'adaptive','fixed','diagonal'},'MXL','ImportanceSampling');
     else
         validateattributes(mode,{'numeric','logical'},{'scalar','binary'},'MXL','ImportanceSampling');
         useIS = logical(mode);
-        EstimOpt.ISMethod = 'adaptive';  % published numeric option
+        EstimOpt.ISMethod = 'adaptive';
     end
 end
 if useIS && NVarSpike > 0
     error('MXL:ISSpecification','IS does not support estimated probability masses (EstimOpt.Spike).');
 end
-if useIS
+if useIS && strcmp(EstimOpt.ISMethod,'adaptive') % the engine of HMXL
+    if any(~ismember(EstimOpt.Dist,[-1 0 1])) || EstimOpt.NVarNLT || ~isempty(EstimOpt.ExpB) || ...
+            (EstimOpt.WTP_space > 0 && any(~ismember(EstimOpt.WTP_matrix,EstimOpt.NVarA-EstimOpt.WTP_space+1:EstimOpt.NVarA)))
+        error('MXL:ISSpecification',['EstimOpt.ImportanceSampling = 1 needs constant, normal or lognormal coefficients (EstimOpt.Dist -1, 0 or 1) ', ...
+            'and does not work with transformed variables (NLTVariables) or parameters in logs (ExpB).']);
+    end
+    EstimOpt = importance_draws(EstimOpt,'MXL');
+elseif useIS
     kept = repelem(~EstimOpt.MissingCT(:),EstimOpt.NAlt);
-    if (EstimOpt.FullCov && strcmp(EstimOpt.ISMethod,'adaptive')) || any(~ismember(EstimOpt.Dist,[0 1])) || EstimOpt.WTP_space > 1 || ...
+    if (EstimOpt.FullCov && strcmp(EstimOpt.ISMethod,'diagonal')) || any(~ismember(EstimOpt.Dist,[0 1])) || EstimOpt.WTP_space > 1 || ...
             EstimOpt.NVarM || EstimOpt.NVarS || EstimOpt.NVarNLT || ~isempty(EstimOpt.ExpB) || ...
             any(~EstimOpt.BActive) || any(EstimOpt.NCTMiss==0) || any(INPUT.MissingInd(kept)) || ...
             any(~isfinite(INPUT.Xa(kept,:)),'all') || any(~ismember(INPUT.Y(kept),[0 1])) || ...
             any(sum(reshape(INPUT.Y(kept),EstimOpt.NAlt,[]),1)~=1)
-        error('MXL:ISSpecification',['IS requires complete observed choice sets and normal/lognormal mixing (adaptive mode requires diagonal covariance), ', ...
+        error('MXL:ISSpecification',['This importance sampling requires complete observed choice sets and normal/lognormal mixing (''diagonal'' requires uncorrelated coefficients), ', ...
             'with free means and SDs, no covariates of means or scale, no utility transformations, ', ...
-            'and at most one WTP cost coefficient.']);
+            'and at most one WTP cost coefficient. EstimOpt.ImportanceSampling = 1 has fewer restrictions.']);
     end
     if ~isfield(EstimOpt,'ISNRep') || isempty(EstimOpt.ISNRep), EstimOpt.ISNRep = EstimOpt.NRep; end
     if ~isfield(EstimOpt,'ISSeed') || isempty(EstimOpt.ISSeed)
@@ -1071,6 +1085,7 @@ err_mtx = err_mtx';
 % change err_mtx from NRep*NP x NVarA to NP*NRep x NVarA (incrasing the no. of draws only adds new draws for each respondent, does not change all draws per individual)
 % err_mtx = reshape(permute(reshape(err_mtx,EstimOpt.NP,EstimOpt.NRep,NVarA),[2,1,3]),EstimOpt.NP*EstimOpt.NRep,NVarA)';
 % problem - look at the first NRep draws for NVarA=1... all are positive...
+if EstimOpt.AlignDraws, err_mtx = mxl_align_draws(err_mtx,INPUT.YY,INPUT.XXa,EstimOpt); end
 if isfield(EstimOpt,'Drawskeep') && ~isempty(EstimOpt.Drawskeep) && EstimOpt.Drawskeep == 1
     Results.err = err_mtx;
 end
@@ -1130,7 +1145,7 @@ MXL_OPT_STATE = struct(); % counters of this estimation only: LL_mxl_MATlike pri
 
 LLfun = @(B) LL_mxl_MATlike(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,err_mtx,INPUT.W,EstimOpt,OptimOpt,B);
 
-Best = struct('LL',Inf);
+Best = struct('LL',Inf,'Starts',[]);
 for s = 1:size(b0Starts,2) % several starts only for probability masses
     b0 = b0Starts(:,s);
     held = EstimOpt.BActive(:) == 0;
@@ -1275,6 +1290,7 @@ Results.LLdetailed = Results.LLdetailed.*INPUT.W;
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
     Results.hess = bhhhHessian(Results.jacobian,INPUT.W);
 end
+BActiveStart = EstimOpt.BActive;
 EstimOpt.BLimit = (full(diag(Results.hess))' == 0 & EstimOpt.BActive == 1); % the rest of its row is rounding noise with HessEstFix = 3, and NaN from fminunc if another parameter is held at 0
 if NVarSpike > 0
     EstimOpt.BLimit = EstimOpt.BLimit | massLimit(Results.bhat,EstimOpt,NVar); % a mass that vanished
@@ -1297,9 +1313,12 @@ end
 % Simulator diagnostics: how many of its draws each respondent's likelihood
 % actually uses, and whether the reported optimum survives an equally valid
 % assignment of the draw blocks to respondents. One gradient evaluation.
-LLfunE = @(B,E) LL_mxl(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,E,EstimOpt,B);
+LLfunE = @(B,E) LL_mxl(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,E,EstimOpt,B); plain = err_mtx;
+if EstimOpt.AlignDraws % the draws of another respondent have to be aligned with the choices of this one
+    plain = mxl_align_draws(err_mtx,INPUT.YY,INPUT.XXa,EstimOpt,true); LLfunE = @(B,E) LL_mxl(INPUT.YY,INPUT.XXa,INPUT.XXm,INPUT.Xs,mxl_align_draws(E,INPUT.YY,INPUT.XXa,EstimOpt),EstimOpt,B);
+end
 [Results.diagnostics.Simulator,SimDiagnosticsTail] = dceSimDiagnostics(Results,EstimOpt, ...
-    INPUT.W,'MXL',err_mtx,LLfunE,@() mxl_drawESS(INPUT,EstimOpt,err_mtx,Results.bhat));
+    INPUT.W,'MXL',plain,LLfunE,@() mxl_drawESS(INPUT,EstimOpt,err_mtx,Results.bhat)); clear plain LLfunE
 [Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'MXL'); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors, SD/sqrt(N)
 
 if EstimOpt.RobustStd == 1
@@ -1347,6 +1366,21 @@ end
 
 % save out_MXL1
 % return
+
+[Results,Table] = reportMXL(Results,Results_old,EstimOpt,OptimOpt,INPUT,R2,differences,DiagnosticsTail,SimDiagnosticsTail,NVar,NVarSpike,Best.Starts);
+if useIS
+    if strcmp(EstimOpt.ISMethod,'adaptive')
+        EstimOpt.BActive = BActiveStart;
+        Results.IS = importanceMXL(Results,Results_old,EstimOpt,OptimOpt,INPUT,err_mtx,NVar);
+    else
+        Results.IS = refitMXL(Results,Table,err_mtx);
+    end
+end
+end
+
+function [Results,Table] = reportMXL(Results,Results_old,EstimOpt,OptimOpt,INPUT,R2,differences,DiagnosticsTail,SimDiagnosticsTail,NVar,NVarSpike,Starts)
+% Tables, fit statistics, the printed output and the results file of an estimated model. Table: what refitMXL needs to print a table of the same form.
+NVarA = EstimOpt.NVarA; NSdSim = EstimOpt.NSdSim;
 
 % The tables show the parameters of the model: exp(b) for those estimated in logs (EstimOpt.ExpB),
 % with delta-method standard errors, as for Dist 3, 4 and 9-17. bhat, std and ihess keep the logs.
@@ -1455,6 +1489,7 @@ if EstimOpt.FullCov == 0
                 Results.DetailsA(log_idx,[1,3:4]) = NaN;
                 Results.DetailsV(log_idx,[1,3:4]) = NaN;
             end
+            if isfield(Results,'Weak'), Results = withoutSE(Results,EstimOpt,log_idx); end % importance sampling
         end
     end
     
@@ -1615,6 +1650,7 @@ elseif EstimOpt.FullCov == 1
     Results.DetailsA(1:NVarA,1) = Results.bhat(1:NVarA);
     Results.DetailsA(1:NVarA,3:4) = [Results.std(1:NVarA),pv(Results.bhat(1:NVarA),Results.std(1:NVarA))];
     [Results.DetailsV,Results.LatentCorrelations] = sdtri(Results.bhat(NVarA+1:NVarA*(NVarA+3)/2),Results.ihess(NVarA+1:NVarA*(NVarA+3)/2,NVarA+1:NVarA*(NVarA+3)/2),EstimOpt);
+    [Results.DetailsV,Results.LatentCorrelations] = importance_weak(Results.DetailsV,Results.LatentCorrelations,Results,EstimOpt);
     Results.DetailsV = [Results.DetailsV(:,1),zeros(NVarA,1),Results.DetailsV(:,2:3)];
     
     if EstimOpt.NVarM > 0
@@ -1695,6 +1731,7 @@ elseif EstimOpt.FullCov == 1
                 Results.DetailsA(log_idx,[1,3:4]) = NaN;
                 Results.DetailsV(log_idx,[1,3:4]) = NaN;
             end
+            if isfield(Results,'Weak'), Results = withoutSE(Results,EstimOpt,log_idx); end % importance sampling
         end
     end
     if sum(EstimOpt.Dist == 3) > 0
@@ -1898,10 +1935,10 @@ if ~isempty(EstimOpt.ExpB)
 end
 
 if NVarSpike > 0
-    [Results,SpikeTail] = spikeResults(Results,Results_old,EstimOpt,INPUT,NVar,Best.Starts);
+    [Results,SpikeTail] = spikeResults(Results,Results_old,EstimOpt,INPUT,NVar,Starts);
 end
 
-EstimOpt.params = length(b0) - sum(EstimOpt.BActive == 0) + sum(EstimOpt.BLimit == 1);
+EstimOpt.params = numel(Results.bhat) - sum(EstimOpt.BActive == 0) + sum(EstimOpt.BLimit == 1);
 if isfield(Results_old,'MNL0') && isfield(Results_old.MNL0,'LL')
     LL0 = Results_old.MNL0.LL;
 else
@@ -2007,6 +2044,7 @@ if NVarSpike > 0
     Head{1,1} = [Head{1,1}(1:end-1),', probability masses)'];
     EstimOpt.OutputModelName = [EstimOpt.OutputModelName,'_spike'];
 end
+if isfield(Results,'NDraws'), EstimOpt.OutputModelName = [EstimOpt.OutputModelName,'_IS']; end
 
 if EstimOpt.WTP_space > 0
     Head(1,2) = {'in WTP-space'};
@@ -2032,7 +2070,12 @@ else
     Tail(13,2) = {'simulated maximum likelihood'};
 end
 
-switch EstimOpt.Draws
+importance = isfield(Results,'NDraws'); % the second estimation, importanceMXL
+if importance, Tail{13,2} = [Tail{13,2} ' with importance sampling']; Head{1,1} = [Head{1,1},', importance sampling']; end
+
+switch EstimOpt.Draws*~importance
+    case 0
+        Tail(14,2) = {sprintf('%d or more for each respondent, scrambled Sobol nets with random shifts',Results.NRep)};
     case 1
         Tail(14,2) = {[num2str(EstimOpt.NRep),' ','pseudo-random draws']};
     case 2
@@ -2050,6 +2093,7 @@ switch EstimOpt.Draws
     case 7
         Tail(14,2) = {[num2str(EstimOpt.NRep),' ','modified Latin hypercube (MLHS) draws']};
 end
+if EstimOpt.AlignDraws && ~importance, Tail{14,2} = [Tail{14,2} '; aligned (AlignDraws = 1)']; end
 
 Tail(15,2) = {OptimOpt.Algorithm;};
 
@@ -2105,6 +2149,7 @@ else
     end
 end
 Tail(17,2) = {outHessian};
+if importance, Tail{15,2} = Results.Optimizer; Tail{16,2} = 'analytical'; Tail{17,2} = Results.HessianMethod; end
 
 % Hessian quality diagnostics printed next to the 'Hessian' row and saved in
 % the .xlsx output; the same numbers are in Results.diagnostics
@@ -2129,37 +2174,59 @@ if EstimOpt.Display~=0
         Results.R_out = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);
     end
 end
-if useIS
-    try
-        [fit,isDiagnostics] = mxl_is_refit(Results,EstimOpt,err_mtx);
-    catch ME
-        if ~strcmp(ME.identifier,'MXL:ISFit'), rethrow(ME); end
-        Results.IS = struct('success',false,'message',ME.message);
-        warning('MXL:ISFit','IS refit failed: %s The ordinary SML result is available.',ME.message);
-        return
-    end
-    if EstimOpt.Display ~= 0
-        isTail = Tail(1:17,:);
-        isTail(3:11,2) = num2cell(fit.stats);
-        isTail(13:17,2) = {[fit.Method ' importance-sampled MXL']; ...
-            sprintf('%d round(s) of %d draws per respondent, seed %u',numel(fit.Rounds),fit.NRep,fit.Seed); ...
-            'quasi-newton, fixed proposal within each round';'analytical mixing-density score'; ...
-            'observed final Hessian, model-based SE'};
-        Head{1} = 'MXL IS (underlying means and SDs)';
-        EstimOpt.OutputModelName = [EstimOpt.OutputModelName,'_IS'];
-        if isfield(EstimOpt,'OutputFilePrefix') && ~isempty(EstimOpt.OutputFilePrefix)
-            EstimOpt.OutputFilePrefix = ['IS_' char(EstimOpt.OutputFilePrefix)];
-        end
-        if nargout('genOutput') >= 3 % Tools of 2026-12-24 or later: also the path of the log
-            [fit.R_out,fit.OutputFile,fit.OutputLog] = genOutput(EstimOpt,fit,Head,[isTail;isDiagnostics],Names,Template1,Template2,Heads,ST);
-        else % older Tools
-            [fit.R_out,fit.OutputFile] = genOutput(EstimOpt,fit,Head,[isTail;isDiagnostics],Names,Template1,Template2,Heads,ST);
-        end
-    end
-    Results.IS = fit;
+Table = struct('EstimOpt',EstimOpt,'Head',{Head},'Tail',{Tail},'Names',{Names},'Template1',{Template1},'Template2',{Template2},'Heads',{Heads},'ST',{ST});
 end
 
+function IS = importanceMXL(Results,Results_old,EstimOpt,OptimOpt,INPUT,err_mtx,NVar)
+% The model estimated again with importance-sampled draws (Hybrid/hybrid_importance.m), with a table and a results file of its own.
+tic
+if EstimOpt.Display ~= 0
+    disp(' '); disp('Estimating MXL again with draws made for each respondent (importance sampling) ...');
+end
+try
+    fit = mxl_importance(INPUT,EstimOpt,Results.bhat,err_mtx,struct('NRep',EstimOpt.ISNRep,'MaxDraws',EstimOpt.ISNRepMax,'Seed',EstimOpt.ISSeed,'Display',EstimOpt.Display));
+catch ME
+    if ~strcmp(ME.identifier,'HMXL:ISFit'), rethrow(ME); end
+    IS = struct('success',false,'message',ME.message);
+    warning('MXL:ISFit','The estimation with importance sampling failed: %s The results with ordinary draws are available.',ME.message);
+    return
+end
+[IS,EstimOpt,DiagnosticsTail,SimDiagnosticsTail] = importance_results(fit,EstimOpt,INPUT.W,'MXL',[],Results.bhat);
+R2 = mean(exp(-IS.LLdetailed./EstimOpt.NCTMiss(:)),1);
+if isfield(EstimOpt,'OutputFilePrefix') && ~isempty(EstimOpt.OutputFilePrefix), EstimOpt.OutputFilePrefix = ['IS_',char(string(EstimOpt.OutputFilePrefix))]; end
+IS = reportMXL(IS,Results_old,EstimOpt,OptimOpt,INPUT,R2,IS.HessianMethod,DiagnosticsTail,SimDiagnosticsTail,NVar,0,[]);
+IS = rmfield(IS,'INPUT'); % the same as Results.INPUT
+end
 
+function fit = refitMXL(Results,Table,err_mtx)
+% The refits of mxl_is_refit.m, with frozen coefficient values ('fixed' and 'diagonal'), and their table
+EstimOpt = Table.EstimOpt;
+try
+    [fit,isDiagnostics] = mxl_is_refit(Results,EstimOpt,err_mtx);
+catch ME
+    if ~strcmp(ME.identifier,'MXL:ISFit'), rethrow(ME); end
+    fit = struct('success',false,'message',ME.message);
+    warning('MXL:ISFit','IS refit failed: %s The ordinary SML result is available.',ME.message);
+    return
+end
+if EstimOpt.Display ~= 0
+    isTail = Table.Tail(1:17,:); Head = Table.Head; Names = Table.Names; Template1 = Table.Template1; Template2 = Table.Template2; Heads = Table.Heads; ST = Table.ST;
+    isTail(3:11,2) = num2cell(fit.stats);
+    isTail(13:17,2) = {[fit.Method ' importance-sampled MXL']; ...
+        sprintf('%d round(s) of %d draws per respondent, seed %u',numel(fit.Rounds),fit.NRep,fit.Seed); ...
+        'quasi-newton, fixed proposal within each round';'analytical mixing-density score'; ...
+        'observed final Hessian, model-based SE'};
+    Head{1} = 'MXL IS (underlying means and SDs)';
+    EstimOpt.OutputModelName = [EstimOpt.OutputModelName,'_IS'];
+    if isfield(EstimOpt,'OutputFilePrefix') && ~isempty(EstimOpt.OutputFilePrefix)
+        EstimOpt.OutputFilePrefix = ['IS_' char(EstimOpt.OutputFilePrefix)];
+    end
+    if nargout('genOutput') >= 3 % Tools of 2026-12-24 or later: also the path of the log
+        [fit.R_out,fit.OutputFile,fit.OutputLog] = genOutput(EstimOpt,fit,Head,[isTail;isDiagnostics],Names,Template1,Template2,Heads,ST);
+    else % older Tools
+        [fit.R_out,fit.OutputFile] = genOutput(EstimOpt,fit,Head,[isTail;isDiagnostics],Names,Template1,Template2,Heads,ST);
+    end
+end
 end
 
 function label = optimHessianApproximation(OptimOpt)
@@ -2185,6 +2252,19 @@ low = find((D == 3 | D == 4 | (D >= 9 & D <= 17)) & b0(1:numel(D)) <= lower);
 if ~isempty(low)
     cprintf(rgb('DarkOrange'),['WARNING: MNL estimates of attribute(s) ',num2str(low'),' are not above the lower limit that their distribution (EstimOpt.Dist) needs - using arbitrary starting values (this may not solve the problem - sign of the attribute may need to be reversed) \n'])
     b0(low) = lower(low)+1.01;
+end
+end
+
+function Results = withoutSE(Results,EstimOpt,log_idx)
+% Results with importance sampling: the moments of a lognormal coefficient have no standard errors where the mean or the standard deviation of its
+% logarithm has none. A standard deviation that is not told from zero (Results.Vanishing) is held, and that of the mean is calculated given it.
+none = isnan([Results.DetailsA_underlying(log_idx,3),Results.DetailsV_underlying(log_idx,3)]); held = reshape(Results.Vanishing(log_idx),[],1);
+mean_ = log_idx(none(:,1) | (none(:,2) & ~held)); any_ = log_idx(any(none,2));
+Results.DetailsA(mean_,3:4) = NaN; Results.DetailsV(any_,3:4) = NaN;
+for f = {'DistStats_Std','DistStats_Q025','DistStats_Q975'}, if isfield(Results,f{1}), Results.(f{1})(any_,2:5) = NaN; Results.(f{1})(mean_,1) = NaN; end, end
+if EstimOpt.NVarM > 0
+    for m = 1:EstimOpt.NVarM, k = log_idx(isnan(Results.DetailsM_underlying(log_idx,4*m-1))); k = union(k,mean_); Results.DetailsM(k,4*m-1:4*m) = NaN; end
+    for f = {'DistStatsM_Std','DistStatsM_Q025','DistStatsM_Q975'}, if isfield(Results,f{1}), Results.(f{1})(any_,2:5,:) = NaN; Results.(f{1})(mean_,1,:) = NaN; end, end
 end
 end
 
@@ -2366,7 +2446,7 @@ if ~isempty(mxl_spike_setup(old.EstimOpt))
     return
 end
 name = differentSetting(old.EstimOpt,EstimOpt,{'FullCov','Dist','WTP_space','WTP_matrix','NVarM','NVarS','ExpB', ...
-    'NP','NObs','NRep','Draws','Seed1','HaltonSkip','HaltonLeap','HaltonShift','SobolLayout','RealMin'});
+    'NP','NObs','NRep','Draws','Seed1','HaltonSkip','HaltonLeap','HaltonShift','SobolLayout','AlignDraws','RealMin'});
 if ~isempty(name)
     note = ['the model without masses has a different EstimOpt.',name];
     return

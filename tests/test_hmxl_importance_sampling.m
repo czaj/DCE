@@ -13,10 +13,12 @@ function test_hmxl_importance_sampling(outDir)
 % 3. The output: a results file of its own, consistent fields, the pilot unchanged.
 % 4. Every respondent with weight 2 is the same as twice the information.
 % 5. Correlated coefficients, one of them a function of the other in the data: the random part that is left
-%    for the second one is close to zero, and the estimates must not fit the draws there.
-% 6. Correlated coefficients of which one has next to no random part of its own: the elements of the covariance factor that
-%    the data do not determine are found, and the other standard errors do not depend on them. In data in which one
-%    coefficient is the same for everybody they are kept without standard errors, and the standard deviations have theirs.
+%    for the second one is close to zero, and the estimates must not fit the draws there. With the parameters of the
+%    latent variable held, the standard errors are those that follow from the Hessian of the whole model.
+% 6. Correlated coefficients of which one has next to no random part of its own: the directions in the covariance matrix that
+%    the data do not determine are found, and the other standard errors do not depend on them, also when an element of the
+%    covariance factor is held. In data in which one coefficient is the same for everybody the estimates settle, and the
+%    other parameters have standard errors.
 % 7. Standard deviations that are zero in the data: the estimation settles, they are kept without standard errors, and
 %    the other estimates and standard errors are those of the model with constant coefficients in their place.
 % 8. Options that are not available stop before the estimation.
@@ -25,7 +27,7 @@ if ~isfolder(outDir), mkdir(outDir); end
 state = rng; restoreRng = onCleanup(@() rng(state)); %#ok<NASGU>
 warnings = warning; restoreWarnings = onCleanup(@() warning(warnings)); %#ok<NASGU>
 kernel();
-flatDirections();
+weakDirections(); flatDirections();
 
 [I,E] = data(0);
 E.OutputDir = outDir;
@@ -89,6 +91,10 @@ Rc.HMXL.b0 = [-1;.8;1;3;0;-1.4;0;0;.4;-.8;0;0;.5;.8;-.6;log(1.3);.3;.7;log(.7);.
 if ~c.IS.success, error('Correlated coefficients: %s',c.IS.message); end
 fprintf('correlated coefficients: LL %.3f, with other draws %.3f, %d rounds, last random part %.3f (SE %.3f)\n',c.IS.LL,c.IS.LLnew,numel(c.IS.Rounds),c.IS.bhat(9),c.IS.std(9));
 assert(c.IS.LL-c.IS.LLnew < 3 && c.IS.Settled && all(isfinite(c.IS.std(c.IS.EstimOpt.BActive(:) == 1))),'Correlated coefficients: the estimates fit the draws, or have no standard errors.');
+mine = [1 3 4 6 9]; Ec.BActive = double(ismember(1:numel(c.IS.bhat),mine)); Rc.HMXL.b0 = c.IS.bhat; [~,e] = evalc('HMXL(Ic,Rc,Ec,Oc)'); if ~e.IS.success, error('Held latent part: %s',e.IS.message); end
+[~,at] = ismember(mine,find(c.IS.EstimOpt.BActive(:) == 1)); se = sqrt(diag(inv(c.IS.hess(at,at)))); ratio = e.IS.std(mine)./se; moved = abs(e.IS.bhat(mine)-c.IS.bhat(mine))./se;
+fprintf('the same with everything held but the means and the covariance matrix: moved by up to %.2f SE, standard errors %.3f to %.3f of those from the Hessian of the whole model\n',max(moved),min(ratio),max(ratio));
+assert(contains(e.IS.HessianMethod,'differences') && max(moved) < .3 && all(abs(ratio-1) < .1),'With a held latent part the Hessian is not that of the model.');
 
 [If,Ef] = data(0,5);
 [~,If,Rf,Ef,Of] = evalc('DataCleanDCE(If,Ef)');
@@ -97,9 +103,10 @@ Rf.HMXL.b0 = [-1;.8;1;3;0;0;.1;0;1.5;-.8;0;0;.5;.8;-.6;log(1.3);.3;.7;log(.7);.2
 [text,c] = evalc('HMXL(If,Rf,Ef,Of)');
 if ~c.IS.success, error('A coefficient that does not vary: %s',c.IS.message); end
 fprintf('a coefficient that does not vary: factor%s, standard errors%s\n   standard deviations%s, standard errors%s\n',sprintf(' %.3f',c.IS.bhat(4:9)),sprintf(' %.3f',c.IS.std(4:9)),sprintf(' %.3f',c.IS.DetailsV(:,1)),sprintf(' %.3f',c.IS.DetailsV(:,3)));
-held = false(numel(c.IS.bhat),1); held([7 8 9]) = true; % its own random part, and the two elements that go with it
-assert(c.IS.Settled && contains(text,'Not determined') && all(isnan(c.IS.std([8 9]))) && all(isfinite(c.IS.std(~held & c.IS.EstimOpt.BActive(:) == 1))) && all(isfinite(c.IS.DetailsV([1 3],3))), ...
-    'A coefficient that does not vary: the elements that the data do not determine have standard errors, or others have none.');
+fprintf('   %d weak directions: curvatures%s, Settled %d; estimates%s, standard errors%s\n',numel(c.IS.Weak.Curvature),sprintf(' %.2g',c.IS.Weak.Curvature),c.IS.Settled,sprintf(' %.2f',c.IS.bhat),sprintf(' %.2f',c.IS.std));
+others = c.IS.EstimOpt.BActive(:) == 1; others(5:9) = false; % without the elements of the second and third coefficient
+assert(c.IS.Settled && c.IS.DetailsV(2,1) < .3 && contains(text,'Weakly determined') == ~isempty(c.IS.Weak.Curvature) && all(isfinite(c.IS.DetailsV([1 3],3))) && all(isfinite(c.IS.std(others))), ...
+    'A coefficient that does not vary: the estimates do not settle, or other parameters have no standard errors.');
 
 [Iz,Ez] = data(0,3,2);
 [~,Iz,Rz,Ez,Oz] = evalc('DataCleanDCE(Iz,Ez)');
@@ -186,27 +193,49 @@ assert(worst(1) < 1e-11 && worst(2) < 1e-11 && worst(3) < 1e-6,'Likelihood with 
 fprintf('HMXL_IS_KERNEL_PASS %.1g %.1g %.1g\n',worst);
 end
 
-function flatDirections
+function weakDirections
 % Information on the means, on the covariance matrix and on two other parameters; the factor follows from the covariance matrix.
 rng(3); K = 3; A = randn(200,K+6+2); W = A'*A; b = [-1;.8;1;2;-.3;.8;0;.9;1.1;.4;-.2]; free = true(11,1);
 for small = [0 .001 .4]
-    b(7) = small; J = numericJacobian(@(x) moments(x,K),b); H = J'*W*J; none = zeros(11); [flat,basis] = hybrid_flat_directions(b,H,free,K,H,none);
-    if small > .1 % the factor is determined
-        assert(isempty(flat) && isequal(basis,eye(11)),'A direction with curvature was taken for a flat one.'); continue
-    end
-    turn = zeros(11,1); turn([8 9]) = [-b(9);b(8)]; % turns columns 2 and 3
-    assert(size(flat,2) == 1 && abs(flat'*turn) > .999*norm(flat)*norm(turn),'The flat direction was not found.');
-    C = basis*((basis'*H*basis)\basis'); keep = [1:7 9:11]; D = zeros(11); D(keep,keep) = inv(H(keep,keep)); % the same with one of the two elements held
+    b(7) = small; J = numericJacobian(@(x) moments(x,K),b); H = J'*W*J; [raised,weak] = hybrid_weak_directions(b,H,free,true(K,1));
+    if small > .1, assert(isempty(weak.Curvature) && isequal(raised,H),'A direction that the data determine was taken for a weak one.'); continue, end
+    turn = zeros(11,1); turn([8 9]) = [-b(9);b(8)]; % the second coefficient is a multiple of the first: the columns 2 and 3 can be turned
+    inside = weak.Directions*(weak.Directions\turn); assert(numel(weak.Curvature) <= 2 && norm(inside-turn) < .02*norm(turn),'The weak direction was not found.');
+    C = inv(raised); keep = [1:7 9:11]; D = zeros(11); D(keep,keep) = inv(H(keep,keep)); % the same with one of the elements held
     S = numericJacobian(@(x) [x(1:3);sqrt(sum(factor(x,K).^2,2));x(10:11)],b); ratio = sqrt(diag(S*C*S')./diag(S*D*S'));
-    assert(max(abs(ratio-1)) < .01,'Standard errors that depend on elements that are not determined: ratio %.4f to %.4f.',min(ratio),max(ratio));
-    noise = 5*(turn*turn')/norm(turn)^4; % the simulation seems to determine the angle
-    [flat,basis] = hybrid_flat_directions(b,H+noise,free,K,H+noise,noise); C = basis*((basis'*(H+noise)*basis)\basis'); ratio = sqrt(diag(S*C*S')./diag(S*D*S'));
-    assert(size(flat,2) == 1 && max(abs(ratio-1)) < .01,'Curvature that comes from the simulation was taken for information.');
+    assert(max(abs(ratio-1)) < .1,'Standard errors that depend on elements that are not determined: ratio %.4f to %.4f.',min(ratio),max(ratio));
 end
 J(10,[10 11]) = [1 1]; J(11,[10 11]) = [1e-3 -1e-3]; H = J'*W*J; % two other parameters of which the data give little more than the sum
-[flat,basis] = hybrid_flat_directions(b,H,free,K,H,none); scaled = H./sqrt(diag(H)*diag(H)'); assert(min(eig((scaled+scaled')/2)) < .01);
-assert(isempty(flat) && isequal(basis,eye(11)),'A flat direction outside the covariance factor must be left to the check of the Hessian.');
-assert(isempty(hybrid_flat_directions(b,H,free,0,H,none)));
+[raised,weak] = hybrid_weak_directions(b,H,free,true(K,1)); scaled = H./sqrt(diag(H)*diag(H)'); assert(min(eig((scaled+scaled')/2)) < .01);
+assert(isempty(weak.Curvature) && isequal(raised,H),'A weak direction outside the covariance matrix must be left to the check of the Hessian.');
+H(8,8) = H(8,8)-500; [raised,weak] = hybrid_weak_directions(b,H,free,true(K,1)); assert(isempty(weak.Curvature) && isequal(raised,H),'A point that is no maximum was taken for a weak direction.');
+held = free; held(7) = false; b(7) = .001; J = numericJacobian(@(x) moments(x,K),b); H = J'*W*J; H(7,:) = 0; H(:,7) = 0; [raised,weak] = hybrid_weak_directions(b,H,held,true(K,1)); [~,bad] = chol(raised(held,held));
+assert(bad == 0 && ~any(raised(7,:)) && ~any(weak.Directions(7,:)),'A held element of the factor must play no part.');
+b = [0;0;1;0;1]; H = diag([20 10 5 -.1 3]); [raised,weak] = hybrid_weak_directions(b,H,true(5,1),true(2,1)); % next to no curvature in the covariance: the other elements stay as they are
+assert(isscalar(weak.Curvature) && abs(weak.Curvature+.055) < 1e-9 && norm(raised([1:3 5],:)-H([1:3 5],:)) < 1e-12 && norm(weak.Directions([1:3 5])) < 1e-12,'A direction with next to no curvature: the other parameters must not change.');
+H(4,4) = -.4; [raised,weak] = hybrid_weak_directions(b,H,true(5,1),true(2,1)); assert(isempty(weak.Curvature) && isequal(raised,H),'A curvature below zero that the simulation error does not explain was raised.');
+fprintf('HMXL_IS_WEAK_PASS\n');
+end
+
+function flatDirections
+% The same for a Hessian from differences of the scores: turns of the covariance factor that leave the matrix as it is are found and taken apart.
+rng(3); K = 3; A = randn(200,K+6+2); W = A'*A; b = [-1;.8;1;2;-.3;.8;0;.9;1.1;.4;-.2]; all_ = true(11,1); random = true(K,1); none = zeros(11);
+for small = [0 .001 .4]
+    b(7) = small; J = numericJacobian(@(x) moments(x,K),b); H = J'*W*J;
+    if small > .1, [apart,weak] = hybrid_flat_directions(b,H,all_,random,{},H,none); assert(isempty(weak.Curvature) && isequal(apart,H),'A direction with curvature was taken for a flat one.'); continue, end
+    turn = zeros(11,1); turn([8 9]) = [-b(9);b(8)]; S = numericJacobian(@(x) [x(1:3);sqrt(sum(factor(x,K).^2,2));x(10:11)],b); % turns columns 2 and 3
+    for held = [0 7] % the small random part itself may be held
+        free = all_; free(held(held > 0)) = false; keep = setdiff(1:11,[held 8]); D = zeros(11); D(keep,keep) = inv(H(keep,keep)); % the same with one of the two elements held
+        in = 3+find(free(4:9)); T = hybrid_relative_factor([b(4) 0 0;b(5) b(7) 0;b(6) b(8) b(9)],free(4:9)); x = T\turn(in); angle = zeros(11,1); angle(in) = T'\x/(x'*x); % how the angle depends on the elements
+        for noise = {none,5*(angle*angle')} % in the second case the simulation seems to determine the angle
+            X = H+noise{1}; X(~free,:) = 0; X(:,~free) = 0; [apart,weak,errors] = hybrid_flat_directions(b,X,free,random,noise,X,noise{1}); C = zeros(11); C(free,free) = inv(apart(free,free)); ratio = sqrt(diag(S*C*S')./diag(S*D*S'));
+            assert(isscalar(weak.Curvature) && abs(weak.Directions'*turn) > .999*norm(weak.Directions)*norm(turn) && ~any(apart(~free,:),'all'),'The flat direction was not found.');
+            assert(norm(errors{1}) <= .05*norm(noise{1}),'The simulation error of the angle must not count: %.3g of %.3g is left.',norm(errors{1}),norm(noise{1}));
+            assert(max(abs(ratio-1)) < .01,'Standard errors that depend on elements that are not determined: ratio %.4f to %.4f.',min(ratio),max(ratio));
+        end
+    end
+end
+[~,weak] = hybrid_flat_directions(b,H,all_,false(K,1),{},H,none); assert(isempty(weak.Curvature));
 fprintf('HMXL_IS_FLAT_PASS\n');
 end
 
