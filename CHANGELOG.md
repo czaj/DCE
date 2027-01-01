@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 (1 January 2027)
+
+Update DCE together with Tools 1.3.0.
 
 - **MXL: `EstimOpt.ImportanceSampling = 1` is now the importance sampling of HMXL.** The model is estimated once more, from the first estimates, with
   draws made for each respondent. It works with constant, normal and lognormal coefficients, independent or correlated, with covariates
@@ -30,7 +32,8 @@
   coefficients and by 17% with 20 (one Newton step from the true parameters in simulated data; worse in 17 of 90 data sets). It takes about a second for
   2000 respondents and 20 coefficients. Results of such models with the default settings therefore differ a little from those of 1.2.0, as with another
   seed: `AlignDraws = 0` gives the earlier ones. [DRAWS.md](DRAWS.md#aligned-draws-in-mxl), `MXL/mxl_align_draws.m`, test
-  `tests/test_mxl_align_draws.m`. Needs the Tools of the same date, which know the name of the option.
+  `tests/test_mxl_align_draws.m`. Tools 1.3.0 know the name of the option
+  (`startFromBackup` treats it like `Draws`); the results with Tools 1.2.0 are the same.
 - **MXL with `EffectiveMoments = 1` (off by default): the standard errors of the mean and of the standard deviation of a lognormal coefficient were
   too large**, and their p-values with them, since 15 March 2017 (e76483a); until 14 September 2017 (bf0ab0a) in every MXL with a lognormal
   coefficient. The mean and the standard deviation themselves are right. For the cost in the demo (789 respondents, `NSdSim = 1e4`) the standard

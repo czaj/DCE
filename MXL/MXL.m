@@ -9,7 +9,7 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % Options: ISNRep = NRep, draws per respondent, a multiple of 4; ISNRepMax = 8*ISNRep, largest mean number of draws per
 % respondent (respondents with noisy scores get more of them); ISSeed = 1234, seed of these draws. Dist -1, 0 and 1 only,
 % FullCov 0 and 1, no NLTVariables, ExpB or Spike. See DRAWS.md.
-% 'diagonal' (what 1 was before 2027) and 'fixed' are two other methods, with more restrictions. They keep the coefficient
+% 'diagonal' (what 1 was up to 1.2.0) and 'fixed' are two other methods, with more restrictions. They keep the coefficient
 % values that they have drawn, and can give wrong results when a standard deviation is close to zero.
 %
 % Inputs:

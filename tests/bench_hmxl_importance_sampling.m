@@ -42,11 +42,11 @@ for k = 1:numel(sets)
 end
 result.true = [true_(1:K);deviations;true_(rest)];
 inside = double(abs(result.b-result.true) < norminv(.975)*result.se); inside(isnan(result.se)) = NaN;
-use = ~any(isnan(result.se(:,:,2)),2); % a standard deviation that the data do not tell from zero has no standard error
+use = mean(isnan(result.se(:,:,2)),2) < .5; % not the standard deviations that have no standard error in most of the data sets, because the data do not tell them from zero
 name = {'ordinary draws','importance sampling'}; coefficients = use & (1:numel(use))' <= 2*K;
 for m = 1:2
     x = inside(:,:,m); fprintf('%-20s intervals with the true value: mean of the status quo coefficient %.1f%%, means and standard deviations %.1f%%, all parameters %.1f%%; standard errors smaller than possible in %d of %d data sets\n', ...
-        name{m},100*mean(x(1,:)),100*mean(x(coefficients,:),'all'),100*mean(x(use,:),'all'),nnz(result.below(:,m)),numel(sets));
+        name{m},100*mean(x(1,:),'omitnan'),100*mean(x(coefficients,:),'all','omitnan'),100*mean(x(use,:),'all','omitnan'),nnz(result.below(:,m)),numel(sets));
 end
 end
 
