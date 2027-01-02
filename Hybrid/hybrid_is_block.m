@@ -195,7 +195,7 @@ end
 
 function c = choose(first,a,b)
 % a where first is true, b elsewhere (each has one element, or as many as the others, in every dimension)
-if all(first(:))
+if all(first(:)) || (isempty(a) && isempty(b)) % empty: no variables that explain the latent variables
     c = a;
 elseif ~any(first(:))
     c = b;

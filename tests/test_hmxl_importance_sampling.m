@@ -140,10 +140,11 @@ end
 function kernel
 % p0: the parameters of the draws, p1: others
 worst = [0 0 0];
-for cov = 0:1, for wtp = 0:2, for means = 0:2, for scaleLV = 0:1
-    C = hybrid_fixture('HMXL',wtp,cov,means,2,2,scaleLV,[2 2 4 8]);
+for form = 1:3, for cov = 0:1, for wtp = 0:2, for means = 0:2, for scaleLV = 0:1
+    L = 1+(form < 3); D = 2*(form == 1); % latent variables, and variables that explain them: also none (and no covariates of the scale)
+    C = hybrid_fixture('HMXL',wtp,cov,means,2*(form == 1),2,scaleLV,[L 2 4 8 D]);
     d = hybrid_prepare('HMXL',C.Args); b0 = C.Args{end}(:); n = numel(b0); rng(100*cov+10*wtp+means); b1 = b0.*(.9+.2*rand(n,1))+.05*(rand(n,1)-.5);
-    p0 = hybrid_parameters(d,b0); p1 = hybrid_parameters(d,b1); K = 3; L = 2; N = 4; R = 8; e = d.E; eta = e(1:K,:,:); noise = e(K+1:end,:,:);
+    p0 = hybrid_parameters(d,b0); p1 = hybrid_parameters(d,b1); K = 3; N = 4; R = 8; e = d.E; eta = e(1:K,:,:); noise = e(K+1:end,:,:);
     q = struct('R',R,'owner',(1:N)','p0',p0,'F',eta,'w',ones(K,1,N),'Z',noise,'lw',.5*sum(e.^2,1),'cL',false(L,1,N));
     [f1,g1] = hybrid_block(d,p1,1:N,true); [f,g] = hybrid_is_block(d,p1,q,1:N,true);
     worst(1) = max([worst(1);abs(f-f1);abs(g(:)-g1(:))]);
@@ -188,7 +189,7 @@ for cov = 0:1, for wtp = 0:2, for means = 0:2, for scaleLV = 0:1
         numeric(:,j) = (hybrid_is_block(d,hybrid_parameters(d,b1+h),q,1:N,false)-hybrid_is_block(d,hybrid_parameters(d,b1-h),q,1:N,false))/2e-5;
     end
     worst(3) = max(worst(3),max(abs(g(:,~held)-numeric(:,~held)),[],'all'));
-end, end, end, end
+end, end, end, end, end
 assert(worst(1) < 1e-11 && worst(2) < 1e-11 && worst(3) < 1e-6,'Likelihood with draws of one''s own: %.2g, %.2g, %.2g.',worst);
 fprintf('HMXL_IS_KERNEL_PASS %.1g %.1g %.1g\n',worst);
 end

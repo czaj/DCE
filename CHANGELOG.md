@@ -18,6 +18,8 @@ Update DCE together with Tools.
   nearly flat in one direction of the covariance matrix and its curvature there is a little below zero. Until now nothing had a standard error then. Now the likelihood is
   calculated along this direction. If it rises by 0.5 or more, the estimation goes on from the higher point. If not, the data do not determine the direction, and only the parameters
   that depend on it have no standard error (row `Weakly determined`). Other results do not change.
+- HMXL with `ImportanceSampling = 1` and without `INPUT.Xstr` (no variables that explain the latent variables) could stop with the error `Replication factors must be a row
+  vector of integers or integer scalars`, in 1.2.0 and 1.3.0. Estimates from models that did not stop are not affected.
 - HMXL with `FullCov = 1` starts from the standard deviations in the results of `HMXL_d`; before, from their squares. The likelihood was right, but the
   optimizer had further to go, and it can now end in another local maximum.
 

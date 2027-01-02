@@ -1,5 +1,7 @@
 function C = hybrid_fixture(model,wtp,fullCov,meanMode,scaleMode,missingMode,scaleLV,counts)
+% counts: latent variables, classes, respondents, draws, and variables that explain the latent variables (2 when left out)
 if nargin < 8, counts = [1 2 4 7]; end
+if numel(counts) < 5, counts(5) = 2; end
 K = 3;
 A = 3;
 T = 3;
@@ -7,6 +9,7 @@ LCount = counts(1);
 CCount = counts(2);
 NP = counts(3);
 R = counts(4);
+DCount = counts(5);
 rows = A*T;
 X = zeros(rows,K,NP);
 Y = zeros(rows,NP);
@@ -77,7 +80,7 @@ count(opt.MissingCT) = A;
 opt.NAltMissInd = count;
 opt.NAltMissIndExp = repelem(count,A,1);
 opt.NLatent = LCount;
-opt.NVarStr = 2;
+opt.NVarStr = DCount;
 opt.NVarMeaExp = 0;
 opt.MeaMatrix = ones(LCount,1);
 opt.MeaSpecMatrix = 0;
@@ -100,6 +103,7 @@ elseif strcmp(model,'HMXL')
     opt.NVarS = NVarS+LCount*scaleLV;
     structuralX = [-.4;-.1;.3;.8];
     Xstr = [ones(NP,1),structuralX(1:NP)];
+    Xstr = Xstr(:,1:DCount);
     measurementY = [-.2;.4;.7;-.1];
     Xmea = measurementY(1:NP);
     if missingMode == 2
@@ -111,7 +115,7 @@ elseif strcmp(model,'HMXL')
     structuralB = [.15 -.1;.6 .45];
     measurementB = [.4;-.25];
     bl = latentInteraction(:,1:LCount);
-    bstr = structuralB(:,1:LCount);
+    bstr = structuralB(1:DCount,1:LCount);
     latentScale = (.07-.02*(0:LCount-1)')*scaleLV;
     if ~scaleLV, latentScale = zeros(0,1); end
     B = [mu;covariance;bm;bl(:);bs;latentScale;bstr(:);...
