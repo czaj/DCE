@@ -188,7 +188,8 @@ in the model (`hybrid_identification.m`: the rank of the matrix of derivatives o
   | 1 and 1 | -0.35 and 0.35 | -0.39 and 0.32 | -0.36 and 0.35 | 78 |
   | 1.5 and 0.6 | 0 and 0.35 | -0.18 and 0.03 | 0.02 and 0.35 | 74 |
 
-  The loading in HMNL was 0.44 and 0.13 instead of 1. Use HMXL when preferences may also differ for other reasons.
+  The loading in HMNL was 0.44 and 0.13 instead of 1. Three indicators did not help: the mean loadings were 0.53 and 0.16, and the interactions in the second case -1.41 and 0.26 instead of 0 and 0.5.
+  Use HMXL when preferences may also differ for other reasons, and HMNL for its starting values.
 - Other parameters that no data can tell, for example those of a latent variable with two indicators in MIMIC without `Xstr`, get the warning `<MODEL>:NotIdentified`; nothing is held.
 
 A large share of error cannot go with a strong relation: when the coefficient goes with the answer more closely than `sqrt(r)`, its own standard deviation is estimated at zero and the
