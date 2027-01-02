@@ -158,7 +158,8 @@ indicator, 1024 draws, right values: loading 1, interaction -1, and -0.71 for on
 | 1 | -2626.1 | 1.12 (0.47) | -0.89 (0.12) | -0.66 |
 | 3 | -2626.3 | 6.71 (5.77) | -0.68 (0.09) | -0.67 |
 
-Importance sampling only makes the standard errors larger (a loading of 1.94 with 3.13), because there is nothing to find. DCE therefore counts before the estimation of MIMIC, HMNL, HMXL and HLC what data can determine
+Importance sampling does not show it either. In the demo (HMXL with correlated coefficients) it gives a loading of 0.38 with a standard error of 0.06, although the log-likelihood is the same with other loadings: -7933.4, and -7933.1 and -7932.9 with
+the loading held at 0.71 and 0.89. DCE therefore counts before the estimation of MIMIC, HMNL, HMXL and HLC what data can determine
 in the model (`hybrid_identification.m`: the rank of the matrix of derivatives of the means, variances and covariances of coefficients and answers).
 
 - **A loading that no data can tell is held**, with the warning `<MODEL>:OneIndicator` and the row `One indicator` in the results file. The value follows from
