@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 (2 January 2027)
 
-Update DCE together with Tools.
+Update DCE together with Tools 1.4.0.
 
 - **MXL and HMXL with `FullCov = 1`: a check before the estimation whether the data are enough for the correlations** (`EstimOpt.CorrelationCheck = 1`,
   the default). It makes a rough estimate of the covariance matrix of the coefficients from the choices (`MXL/mxl_fast_estimate.m`, a few seconds) and counts the
