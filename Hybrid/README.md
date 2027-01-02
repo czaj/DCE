@@ -180,6 +180,15 @@ in the model (`hybrid_identification.m`: the rank of the matrix of derivatives o
   this for the effect of the latent variable, and the loading and the interactions come out wrong, with small standard errors. In 40 simulated data sets with a correlation of -0.6 between two coefficients the median loading was
   0.43 instead of 1 and the mean interactions were -0.91 and 0.92 instead of -0.5 and 0.5; their 95% intervals held the right values in 5% and 8% of the sets. Allow these correlations (`FullCov = 1`, or `Correlated` for some of
   them); the loading is then held. The effects of one standard deviation of the answer were right also without them (-0.36 and 0.37 instead of -0.35 and 0.35).
+- **HMNL gives all the differences between respondents to the latent variables**, also those that have nothing to do with the answers. A latent variable then stands for the largest difference in
+  preferences, and its loading, its interactions and the table of effects can all be wrong, with small standard errors. Means of 20 simulated data sets with 500 respondents, 8 choices and one ordered indicator:
+
+  | Other variation of the two coefficients (SD) | Effects of one SD of the answer, right | HMNL | HMXL with `FullCov = 1` | Log-likelihood, HMXL - HMNL |
+  |---|---|---|---|---|
+  | 1 and 1 | -0.35 and 0.35 | -0.39 and 0.32 | -0.36 and 0.35 | 78 |
+  | 1.5 and 0.6 | 0 and 0.35 | -0.18 and 0.03 | 0.02 and 0.35 | 74 |
+
+  The loading in HMNL was 0.44 and 0.13 instead of 1. Use HMXL when preferences may also differ for other reasons.
 - Other parameters that no data can tell, for example those of a latent variable with two indicators in MIMIC without `Xstr`, get the warning `<MODEL>:NotIdentified`; nothing is held.
 
 A large share of error cannot go with a strong relation: when the coefficient goes with the answer more closely than `sqrt(r)`, its own standard deviation is estimated at zero and the
