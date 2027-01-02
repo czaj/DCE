@@ -902,7 +902,7 @@ end
 [Results.diagnostics.Simulator,SimDiagnosticsTail] = dceSimDiagnostics(Results,EstimOpt,INPUT.W,'HLC', ...
     err_sliced,@(B,E) LL_hlc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,E,EstimOpt,B), ...
     @() hybrid_drawESS('HLC',{INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat}));
-if ~isempty(Results.Identification), SimDiagnosticsTail = [SimDiagnosticsTail;Results.Identification.Rows]; end % latent variables with one indicator
+[~,rows] = hybrid_answer_effects('HLC',Results,EstimOpt,INPUT); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % latent variables with one indicator
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
         [~,Results.jacobian] = LL_hlc(INPUT.YY,INPUT.Xa,INPUT.XXc,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);

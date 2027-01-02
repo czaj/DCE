@@ -7,9 +7,13 @@ Update DCE together with Tools.
 - **MIMIC, HMNL, HMXL and HLC with a latent variable that has one indicator: a loading that no data can tell is held**, with the warning `<MODEL>:OneIndicator` (`EstimOpt.IndicatorReliability`,
   by default 0.5, which is a loading of 1 for an ordered indicator). Until now it was estimated, and because the noise of the draws looks like information the output showed a loading and interactions with
   small standard errors that depended on the starting values and the draws. **Check earlier HMXL results with such a latent variable** and no covariates in `Xstr`, when it enters one coefficient or the coefficients
-  are correlated (`FullCov = 1`): the log-likelihood and the signs of the interactions are right; of the sizes only the products `g*l/sqrt(1+l^2)` can be used, the effects of one standard deviation of the answer.
+  are correlated (`FullCov = 1`): the log-likelihood and the signs of the interactions are right; of the sizes only the products `g*l/sqrt(1+l^2)` can be used, the effects of one standard deviation of the answer
+  (`l/sqrt(l^2+sigma^2)` for an OLS indicator).
   `IndicatorReliability = 0` estimates as before. Parameters that no data can tell for other reasons get the warning `<MODEL>:NotIdentified`. Why, and what to report:
   [Hybrid/README.md](Hybrid/README.md#how-many-indicators). `Results.Identification` has the details. Test: `tests/test_hybrid_identification.m`.
+- **New table `Effects of one SD of the answer` in the output of HMNL and HMXL**, also with importance sampling, for every latent variable with one indicator: by how much a coefficient is higher among
+  respondents whose answer is one standard deviation higher, with standard errors (`Results.AnswerEffects`). It does not depend on the assumed reliability. The row `One indicator` has the factor between
+  the interactions and these effects, calculated from the estimates; in HLC it turns the effects on the classes into those of one standard deviation of the answer.
 
 ## 1.4.0 (2 January 2027)
 

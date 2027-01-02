@@ -994,7 +994,7 @@ end
     err_sliced,@(B,E) LL_mimic(INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,E,EstimOpt,B), ...
     @() hybrid_drawESS('MIMIC',{INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat}));
 [Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'MIMIC',INPUT.Xstr); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors of the structural equations
-if ~isempty(Results.Identification), SimDiagnosticsTail = [SimDiagnosticsTail;Results.Identification.Rows]; end % latent variables with one indicator
+[~,rows] = hybrid_answer_effects('MIMIC',Results,EstimOpt,INPUT); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % latent variables with one indicator
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
            [~,Results.jacobian] = LL_mimic(INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);

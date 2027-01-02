@@ -167,8 +167,12 @@ in the model (`hybrid_identification.m`: the rank of the matrix of derivatives o
   indicator. The log-likelihood, the signs and the z statistics of the interactions do not depend on this value, apart from the noise of the draws. Their sizes do: they are proportional to `1/sqrt(r)`.
   HLC is an exception: the class probabilities are not linear in the latent variable, and their shape says a little about the loading. In the demo the log-likelihood is -8635.7 when the loading is estimated (0.30 with a
   standard error of 0.32), -8638.0 with a reliability of 0.5 and -8644.9 with 0.8.
-- **What to report.** The interactions multiplied by `sqrt(r)` (0.71 by default) are the effects of one standard deviation of the answer, whatever the reliability. Or state the
-  reliability that you assume. The usual way in structural equation modelling is to fix it at a value from elsewhere, for example how well answers to the same question agree when it is asked again
+- **What to report.** The table `Effects of one SD of the answer` in the output of HMNL and HMXL (`Results.AnswerEffects`): by how much a coefficient is higher among respondents whose answer is one
+  standard deviation higher, with standard errors. It does not depend on the reliability that is assumed. The effects are the interactions multiplied by the factor in the row `One indicator`,
+  `l/sqrt(l^2+v)` with the estimated loading `l` and variance of the error `v` (1 in an ordered probit, `pi^2/3` in a logit, sigma squared in an OLS equation). For an ordered indicator
+  the factor is `sqrt(r)`, 0.71 by default, and the standard deviation is that of the normal variable behind the categories. With covariates in `Xstr` or `Xmea_exp` the table compares respondents with the same covariates.
+  For a lognormal coefficient the effect is on its logarithm, as in the table of interactions; with `ScaleLV = 1` the last row is the effect on scale. HLC has the factor only, for the effects on the classes.
+- **If you report the interactions, state the reliability that you assume.** The usual way in structural equation modelling is to fix it at a value from elsewhere, for example how well answers to the same question agree when it is asked again
   ([Hayduk and Littvay 2012](https://doi.org/10.1186/1471-2288-12-159); in a choice model [Temme, Paulssen and Dannewald 2008](https://doi.org/10.1007/BF03343535), who assume 0.8). `EstimOpt.IndicatorReliability = 0.7` holds the loadings of all latent variables with one indicator at such a value.
   The standard deviations of the coefficients are what the latent variables leave, so they depend on `r`, too; `g^2 + sd^2` does not.
 - **Some models determine the loading of a single indicator by assumption**: covariates in `Xstr` that do not change the coefficients directly (`Xm`); coefficients that vary with the latent
@@ -179,7 +183,7 @@ in the model (`hybrid_identification.m`: the rank of the matrix of derivatives o
 - Other parameters that no data can tell, for example those of a latent variable with two indicators in MIMIC without `Xstr`, get the warning `<MODEL>:NotIdentified`; nothing is held.
 
 A large share of error cannot go with a strong relation: when the coefficient goes with the answer more closely than `sqrt(r)`, its own standard deviation is estimated at zero and the
-fit gets worse. Use a larger `r` then. `Results.Identification` has the details.
+fit gets worse. Use a larger `r` then. `Results.Identification` has the details, `hybrid_answer_effects.m` the formulas of the table.
 
 ## Memory and normalization
 

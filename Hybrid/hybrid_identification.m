@@ -33,30 +33,7 @@ type = E.MeaSpecMatrix(:)'; if isscalar(type), type = repmat(type,1,J); end
 full = 0; if strcmp(model,'HMXL'), full = E.FullCov; end
 
 % numbers of the parameters (the order is in Hybrid/README.md)
-at = struct('V',zeros(0,1),'Bm',[],'G',[],'bs',zeros(L,0),'A',[],'load',zeros(L,J),'exp',zeros(W,J),'sigma',zeros(1,J)); pos = 0; place = zeros(0,1);
-if classes
-    K = E.NClass-1; pos = E.NVarA*E.NClass; q = reshape(pos+(1:(M+L)*K),M+L,K); at.Bm = q(1:M,:)'; at.G = q(M+1:end,:)'; pos = pos+(M+L)*K;
-elseif ~strcmp(model,'MIMIC')
-    K = E.NVarA; pos = K;
-    if strcmp(model,'HMXL')
-        if full == 0, place = (1:K+1:K*K)'; elseif full == 1, place = find(tril(true(K))); else, q = tril(true(K+L)); q(K+1:end,K+1:end) = q(K+1:end,K+1:end) & ~eye(L); place = find(q); end
-        at.V = pos+(1:numel(place))'; pos = pos+numel(place);
-    end
-    at.Bm = reshape(pos+(1:K*M),K,M); pos = pos+K*M; at.G = reshape(pos+(1:K*L),K,L); pos = pos+K*L;
-end
-if any(strcmp(model,{'HMNL','HMXL'})), byLatent = isfield(E,'ScaleLV') && E.ScaleLV == 1; pos = pos+E.NVarS-byLatent*L; if byLatent, at.bs = pos+(1:L)'; pos = pos+L; end, end
-at.A = reshape(pos+(1:D*L),D,L); pos = pos+D*L;
-for j = 1:J
-    mine = E.MeaMatrix(:,j) == 1; n = nnz(mine); w = W*(E.MeaExpMatrix(j) ~= 0); values = unique(Xmea(~isnan(Xmea(:,j)),j)); start = pos; repeat = 1;
-    switch type(j)
-        case 0, start = pos+1; pos = pos+2+n+w; at.sigma(j) = pos;
-        case 1, start = pos+1; repeat = numel(values)-1; pos = pos+(1+n+w)*repeat; % the loadings of the second category stand for all
-        case 2, pos = pos+n+w+numel(values)-1;
-        case {3,4}, start = pos+1; pos = pos+1+n+w+(type(j) == 4);
-        otherwise, start = pos+1+n+w+1; pos = pos+2*(1+n+w)+(type(j) == 6);
-    end
-    at.load(mine,j) = start+(1:n); if w > 0, at.exp(:,j) = start+n+(1:W); end
-end
+at = hybrid_places(model,E,M,D,W,Xmea); place = at.Place; pos = at.P; if classes, K = E.NClass-1; elseif ~strcmp(model,'MIMIC'), K = E.NVarA; end
 if isempty(b), b = zeros(pos,1); end
 active = true(pos,1); if isfield(E,'BActive') && ~isempty(E.BActive), active = E.BActive(:) ~= 0; end
 if numel(b) ~= pos || numel(active) ~= pos, error('DCE:Hybrid:Identification','%d starting values and %d elements of BActive, %d parameters expected.',numel(b),numel(active),pos); end
@@ -67,7 +44,6 @@ if isempty(Z), R = zeros(0,M+D+W); end
 Sx = R(:,M+(1:D)); Sx = Sx'*Sx;
 dist = zeros(1,K); if K > 0 && ~classes && isfield(E,'Dist') && ~isempty(E.Dist), dist = E.Dist(:)'; if isscalar(dist), dist = repmat(dist,1,K); end, end
 inLogs = false(K,1); alone = true; if ~isempty(at.bs) && ~classes, money = false(K,1); money(K-E.WTP_space+1:K) = true; if E.WTP_space > 0, inLogs = money & dist(:) == 1; alone = ~all(dist(money) == 1); else, inLogs = dist(:) == 1; alone = ~all(inLogs); end, end
-panel = ~classes && any(E.NCT > 1); if isfield(E,'NCTMiss') && ~isempty(E.NCTMiss), panel = panel && any(E.NCTMiss > 1); end % how coefficients vary together shows in repeated choices only
 own = type == 0 | type == 3 | type == 5; % the unit of the answer is known
 
 if ~isempty(place) && any(dist == -1), q = false(K+L); q(dist == -1,:) = true; q(:,dist == -1) = true; if full < 2, q = q(1:K,1:K); end, b(at.V(q(place))) = 0; active(at.V(q(place))) = false; end % a constant coefficient has no random part
@@ -114,7 +90,7 @@ end
         unit = ones(J,1); free = sum(N.^2,2)+noise; unit(~own) = 1./sqrt(free(~own)); d = zeros(W,J); d(at.exp > 0) = x(at.exp(at.exp > 0));
         if classes, B = B./sqrt(sum(C.^2,2)+1); t = 1./sqrt(sum(C.^2,2)+1); C = C.*t; G1 = G1.*t; end % the unit of the utility of a class is not known, as with an ordered indicator
         bySlope = [B,G1*(scale.'.*a.'),zeros(size(G1,1),W)]*R.'; answers = unit.*[zeros(J,M),H*(scale.'.*a.'),d.']*R.'; N = unit.*N;
-        V = C*C.'; V = V(tril(true(size(V,1)))); if ~panel, V = V([]); end
+        V = C*C.'; V = V(tril(true(size(V,1)))); if classes, V = V([]); end % how the classes vary together is not seen: a respondent is in one of them
         Q = N*N.'; Q = Q(tril(true(J),-1)); T = C*N.'; level = free(own);
         m = [bySlope(:);answers(:);V(:);T(:);Q(:);level(:)];
     end

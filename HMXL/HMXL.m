@@ -1370,7 +1370,7 @@ end
     @() hybrid_drawESS('HMXL',{INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat}));
 [Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'HMXL',INPUT.Xstr); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors, SD/sqrt(N)
 rows = mxl_correlated_rows(Results,EstimOpt); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % which coefficients are correlated, and the check before the estimation
-if ~isempty(Results.Identification), SimDiagnosticsTail = [SimDiagnosticsTail;Results.Identification.Rows]; end % latent variables with one indicator
+[~,rows] = hybrid_answer_effects('HMXL',Results,EstimOpt,INPUT); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % latent variables with one indicator
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
         [~,Results.jacobian] = LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);
@@ -1763,6 +1763,16 @@ for i = 1:size(INPUT.Xmea,2)
     k = k + EstimOpt.CutMatrix(i);
 end
 
+Results.AnswerEffects = hybrid_answer_effects('HMXL',Results,EstimOpt,INPUT);
+if ~isempty(Results.AnswerEffects) % latent variables with one indicator: what the data tell about them
+    Results.DetailsAnswer = Results.AnswerEffects.Details;
+    Template1(end+1,1) = {'DetailsAnswer'};
+    Template2(end+1,1) = {'DetailsAnswer'};
+    Names.DetailsAnswer = Results.AnswerEffects.Names;
+    Heads.DetailsAnswer(:,2) = [Results.AnswerEffects.Heads;{'lb'}];
+    Heads.DetailsAnswer(1:2,1) = {'Effects of one SD of the answer';'lc'};
+    ST = [ST,{'DetailsAnswer'}];
+end
 
 %% Tworzenie stopki
 
@@ -1923,8 +1933,7 @@ catch ME
 end
 [IS,EstimOpt,DiagnosticsTail,SimDiagnosticsTail] = importance_results(fit,EstimOpt,INPUT.W,'HMXL',INPUT.Xstr,Results.bhat);
 rows = mxl_correlated_rows(Results,EstimOpt); SimDiagnosticsTail = [SimDiagnosticsTail;rows];
-if ~isempty(Results.Identification), SimDiagnosticsTail = [SimDiagnosticsTail;Results.Identification.Rows]; end
-IS.MIMIC0 = Results.MIMIC0;
+IS.MIMIC0 = Results.MIMIC0; IS.Identification = Results.Identification; [~,rows] = hybrid_answer_effects('HMXL',IS,EstimOpt,INPUT); SimDiagnosticsTail = [SimDiagnosticsTail;rows];
 
 R2 = R2_hybrid(INPUT.YY,INPUT.XXa,INPUT.Xstr,[],INPUT.Xm,INPUT.Xs,INPUT.MissingInd,err_sliced,EstimOpt,IS.bhat,2);
 names = {'HMXL_d_IS','HMXL_IS'}; EstimOpt.OutputModelName = names{1+(EstimOpt.FullCov > 0)};

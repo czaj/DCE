@@ -1365,7 +1365,7 @@ end
     err_sliced,@(B,E) LL_hmnl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,E,EstimOpt,B), ...
     @() hybrid_drawESS('HMNL',{INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat}));
 [Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'HMNL',INPUT.Xstr); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors of the structural equations
-if ~isempty(Results.Identification), SimDiagnosticsTail = [SimDiagnosticsTail;Results.Identification.Rows]; end % latent variables with one indicator
+[~,rows] = hybrid_answer_effects('HMNL',Results,EstimOpt,INPUT); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % latent variables with one indicator
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
         [~,Results.jacobian] = LL_hmnl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);
@@ -1543,6 +1543,17 @@ for i = 1:size(INPUT.Xmea,2)
         ST = [ST, {strcat('Xmea',num2str(i))}]; %#ok<AGROW>
     end
     k = k + EstimOpt.CutMatrix(i);
+end
+
+Results.AnswerEffects = hybrid_answer_effects('HMNL',Results,EstimOpt,INPUT);
+if ~isempty(Results.AnswerEffects) % latent variables with one indicator: what the data tell about them
+    Results.DetailsAnswer = Results.AnswerEffects.Details;
+    Template1(end+1,1) = {'DetailsAnswer'};
+    Template2(end+1,1) = {'DetailsAnswer'};
+    Names.DetailsAnswer = Results.AnswerEffects.Names;
+    Heads.DetailsAnswer(:,2) = [Results.AnswerEffects.Heads;{'lb'}];
+    Heads.DetailsAnswer(1:2,1) = {'Effects of one SD of the answer';'lc'};
+    ST = [ST,{'DetailsAnswer'}];
 end
 
 %% Header

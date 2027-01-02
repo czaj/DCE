@@ -12,7 +12,8 @@ function [E,b0,check] = hybrid_loadings(model,INPUT,E,b0)
 %   b0      starting values, one set in every column: the loading gets its value and keeps its sign; the interactions with the latent variable are
 %           changed so that what the data tell, the effect of one standard deviation of the answer, stays the same. BActive holds the loading
 %   check   the result of hybrid_identification.m and: Held, one row for every loading that is held (latent variable, indicator, loading, reliability, 1 if the data could not
-%           determine it); Assumed, latent variables with one indicator whose loading is estimated; Rows for the results file
+%           determine it); Assumed, latent variables with one indicator whose loading is estimated, and Why, the assumption that determines it; Open, the number of directions
+%           that stay undetermined. The rows for the results file and the effects that the data tell come after the estimation from hybrid_answer_effects.m
 %
 % The fit does not depend on the value of the reliability where the data cannot determine the loading, as long as the coefficients keep a random part of their own (in HLC
 % it does a little, because the class probabilities are not linear in the latent variables). The sizes of the interactions do: they are proportional to 1/sqrt(r), while their signs, their z statistics and the product of interaction and sqrt(r) stay the same.
@@ -32,8 +33,8 @@ try, check = hybrid_identification(model,E,b0(:,1),Xm,Xstr,Xexp,INPUT.Xmea); cat
 end
 type = E.MeaSpecMatrix(:)'; if isscalar(type), type = repmat(type,1,J); end, n = size(check.Single,1); needed = false(n,1); needed(check.Hold) = true;
 names = compose("LV %d",(1:L)'); if ~strcmp(model,'HLC') && isfield(E,'NamesLV') && numel(E.NamesLV) == L, names = strtrim(string(E.NamesLV(:))); end % HLC keeps other names there
-asked = string((1:J)'); if isfield(E,'NamesMea') && numel(E.NamesMea) == J, asked = strtrim(string(E.NamesMea(:))); end
-check.Held = zeros(0,5); check.Assumed = zeros(0,1); check.Rows = cell(0,2); open = 0;
+asked = string((1:J)'); if isfield(E,'NamesMea') && numel(E.NamesMea) == J, asked = strtrim(string(E.NamesMea(:))); end, plain = asked == string((1:J)'); asked(plain) = "indicator "+asked(plain);
+check.Held = zeros(0,5); check.Assumed = zeros(0,1); check.Why = ''; open = 0;
 for i = 1:n
     at = check.Single(i,1); l = check.Single(i,2); j = check.Single(i,3);
     if r(l) == 0 || ~(given || needed(i)), if needed(i), open = open+1; check.LeftLatent = union(check.LeftLatent,l); else, check.Assumed(end+1,1) = l; end, continue, end
@@ -45,37 +46,31 @@ for i = 1:n
         w = E.NVarMeaExp*(E.MeaExpMatrix(j) ~= 0); cuts = numel(unique(INPUT.Xmea(~isnan(INPUT.Xmea(:,j)),j)))-1; unit = sqrt((1+value^2)./(1+old.^2));
         b0(at+(1:w+1),:) = b0(at+(1:w+1),:).*unit; b0(at+w+(2:cuts),:) = b0(at+w+(2:cuts),:)+log(unit);
     end
-    side = sign(old); side(side == 0) = 1; b0(at,:) = side*value; E.BActive(at) = 0; check.Held(end+1,:) = [l,j,value,r(l),needed(i)];
+    side = sign(old); side(side == 0) = 1; b0(at,:) = side*value; E.BActive(at) = 0; check.Held(end+1,:) = [l,j,side(1)*value,r(l),needed(i)];
     rows = links(model,E,l); b0(rows,:) = b0(rows,:).*max(abs(old)./sqrt(old.^2+noise.^2),.1)/sqrt(r(l)); % what the data tell stays as it was
 end
 
-what = 'Interactions'; if strcmp(model,'MIMIC'), what = 'Loadings'; elseif strcmp(model,'HLC'), what = 'Effects on the classes'; end
+what = 'interactions'; word = 'do not'; where = 'The table "Effects of one SD of the answer" has what the data tell. ';
+if strcmp(model,'MIMIC'), what = 'structural coefficients'; where = ''; elseif strcmp(model,'HLC'), what = 'effects on the classes'; word = 'hardly'; where = 'The row "One indicator" of the results has the factor that turns them into what the data tell, the effects of one standard deviation of the answer. '; end % the class probabilities are not linear in the latent variable
 for need = [1 0]
     h = check.Held(check.Held(:,5) == need,:); if isempty(h), continue, end
-    list = strjoin(names(h(:,1))+" ("+asked(h(:,2))+")",', '); value = strjoin(unique(compose("%.3g",h(:,3)),'stable'),', '); share = strjoin(unique(compose("%g",h(:,4)),'stable'),', '); factor = strjoin(unique(compose("%.2f",sqrt(h(:,4))),'stable'),', ');
-    text = ''; if need, text = ', which no data can tell,'; end, effect = ''; if ~strcmp(model,'MIMIC'), effect = sprintf('. %s x %s = effects of one SD of the answer',what,factor); end
-    check.Rows(end+1,:) = {'One indicator',sprintf('%s: loading%s held at %s (assumed reliability of the answer %s)%s',list,text,value,share,effect)};
+    list = strjoin(names(h(:,1))+" ("+asked(h(:,2))+")",', '); value = strjoin(unique(compose("%.3g",h(:,3)),'stable'),', '); share = strjoin(unique(compose("%g",h(:,4)),'stable'),', ');
     if need
-        text = ''; if ~strcmp(model,'MIMIC'), text = sprintf('Multiplied by %s they are the effects of one standard deviation of the answer, which the data tell. ',factor); end
-        if strcmp(model,'MIMIC'), what = 'structural coefficients'; else, what(1) = lower(what(1)); end, word = 'do not'; if strcmp(model,'HLC'), word = 'hardly'; end % the class probabilities are not linear in the latent variable
-        same = sprintf('The fit, the signs and the significance of the %s %s depend on this value, their sizes do. ',what,word);
-        if strcmp(model,'MIMIC') && size(Xstr,2) == 0, same = 'The fit does not depend on this value. '; end
+        same = sprintf('The fit, the signs and the significance of the %s %s depend on this value, their sizes do. ',what,word); if strcmp(model,'MIMIC') && size(Xstr,2) == 0, same = 'The fit does not depend on this value. '; end
         warning([model ':OneIndicator'],['%s: latent variables with one indicator whose loading cannot be estimated: %s. Nothing in the model tells how much of the answer is the latent variable and how much is measurement error. ', ...
             'The loading is held at %s, which means that a share of %s of the variance of the answer is the latent variable (EstimOpt.IndicatorReliability). %s%s', ...
-            'See "How many indicators" in Hybrid/README.md.'],model,list,value,share,same,text)
-    elseif E.Display ~= 0, fprintf('%s.\n',check.Rows{end,2})
+            'See "How many indicators" in Hybrid/README.md.'],model,list,value,share,same,where)
+    elseif E.Display ~= 0, fprintf('%s: loading held at %s (assumed reliability of the answer %s).\n',list,value,share)
     end
 end
-if check.Left+open > 0
-    about = names(check.LeftLatent); if isempty(about), about = names; end, about = strjoin(about,', ');
-    check.Rows(end+1,:) = {'Not identified',sprintf('%d combination(s) of the parameters of %s, which no data can tell',check.Left+open,about)};
+check.Open = check.Left+open; if check.Open > 0 && isempty(check.LeftLatent), check.LeftLatent = (1:L)'; end
+if check.Open > 0
     warning([model ':NotIdentified'],['%s: no data can tell %d combination(s) of the parameters of %s (loadings, interactions, structural coefficients, covariance factor). The estimates of these parameters depend on starting values and draws, and their ', ...
-        'standard errors mean nothing. Hold some of them (EstimOpt.BActive and starting values) or use more indicators. See "How many indicators" in Hybrid/README.md.'],model,check.Left+open,about)
+        'standard errors mean nothing. Hold some of them (EstimOpt.BActive and starting values) or use more indicators. See "How many indicators" in Hybrid/README.md.'],model,check.Open,strjoin(names(check.LeftLatent),', '))
 end
 if ~isempty(check.Assumed)
-    why = 'the coefficients vary with the latent variables only'; if size(Xstr,2) > 0, why = 'the covariates in Xstr change the coefficients through the latent variable only'; elseif strcmp(model,'HMXL') && E.FullCov == 0, why = 'the coefficients have no other correlation (FullCov = 1 would allow it)'; end
-    text = sprintf('%s: one indicator; the loading is estimated from the assumption that %s',strjoin(names(check.Assumed),', '),why);
-    check.Rows(end+1,:) = {'One indicator',text}; if E.Display ~= 0, fprintf('%s. See "How many indicators" in Hybrid/README.md.\n',text), end
+    check.Why = 'the coefficients vary with the latent variables only'; if size(Xstr,2) > 0, check.Why = 'the covariates in Xstr change the coefficients through the latent variable only'; elseif strcmp(model,'HMXL') && E.FullCov == 0, check.Why = 'the coefficients have no other correlation (FullCov = 1 would allow it)'; elseif strcmp(model,'HMNL'), check.Why = [check.Why,' (HMXL would allow other variation)']; end
+    if E.Display ~= 0, fprintf('%s: one indicator; the loading is estimated from the assumption that %s. See "How many indicators" in Hybrid/README.md.\n',strjoin(names(check.Assumed),', '),check.Why), end
 end
 end
 
