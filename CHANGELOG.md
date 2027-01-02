@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Update DCE together with Tools.
+
+- **MIMIC, HMNL, HMXL and HLC with a latent variable that has one indicator: a loading that no data can tell is held**, with the warning `<MODEL>:OneIndicator` (`EstimOpt.IndicatorReliability`,
+  by default 0.5, which is a loading of 1 for an ordered indicator). Until now it was estimated, and because the noise of the draws looks like information the output showed a loading and interactions with
+  small standard errors that depended on the starting values and the draws. **Check earlier HMXL results with such a latent variable** and no covariates in `Xstr`, when it enters one coefficient or the coefficients
+  are correlated (`FullCov = 1`): the log-likelihood and the signs of the interactions are right; of the sizes only the products `g*l/sqrt(1+l^2)` can be used, the effects of one standard deviation of the answer.
+  `IndicatorReliability = 0` estimates as before. Parameters that no data can tell for other reasons get the warning `<MODEL>:NotIdentified`. Why, and what to report:
+  [Hybrid/README.md](Hybrid/README.md#how-many-indicators). `Results.Identification` has the details. Test: `tests/test_hybrid_identification.m`.
+
 ## 1.4.0 (2 January 2027)
 
 Update DCE together with Tools 1.4.0.

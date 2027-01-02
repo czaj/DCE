@@ -90,6 +90,7 @@ Fields of `EstimOpt`, all optional. MIMIC ignores those that concern choices.
 | `StrNorm`, `MeaExpNorm` | 1 | one element per column of `Xstr` / `Xmea_exp` (or one for all): 1 standardises the column (mean 0, standard deviation 1), so that its coefficient is the effect of one standard deviation; 0 leaves it as it is |
 | `StrMatrix` | - | `NLatent` x columns of `Xstr`, or one column for all covariates: 0 leaves the covariate out of the structural equation |
 | `LVMatrix` | - | `NVarA` x `NLatent`: 0 leaves out the interaction of the attribute with the latent variable |
+| `IndicatorReliability` | [] | for latent variables with one indicator: the share of the variance of the answer that is the latent variable and not error. It sets the loading. []: 0.5, a loading of 1 for an ordered indicator, where the data cannot tell the loading; a number above 0 (or one for each latent variable) holds the loadings of all latent variables with one indicator; 0 holds none ([How many indicators](#how-many-indicators)) |
 | `ScaleLV` | 0 | 1: the latent variables enter the scale of utility as well, as `exp(b*LV)` |
 | `Dist` | 0; HMXL in WTP-space: 1 for the monetary attributes | HMXL: -1 constant, 0 normal, 1 lognormal, 2 normal censored at zero; HMNL transforms the coefficient, which varies with the latent variables only: 0 and -1 as it is, 1 its exponent, 2 `max(b,0)`. Other values are an error |
 | `CountCut` | 80 | larger counts are set to it (types 3-6) |
@@ -135,6 +136,47 @@ MIMIC has parts 6 and 7 only.
   sigma or theta equals 1, which is rarely of interest.
 - `Cutoff 1`, `Cutoff 2`, ... are the thresholds themselves, with standard errors by the
   delta method, not the increments of `bhat`.
+
+### How many indicators
+
+Three indicators or more for each latent variable are safe, two are usually enough. With one, the size of its effects on preferences
+cannot be estimated. Behind an ordered answer there is `y = l*LV + e`, where `LV` and `e` have the variance 1, and a random coefficient is
+`b = m + g*LV + u`. All that data can tell about the two together is how strongly `b` goes with the answer:
+
+    g * l/sqrt(1+l^2),     the effect on b that goes with one standard deviation of the answer.
+
+A small loading `l` with a large `g` gives the same likelihood as a large one with a small `g`, because nobody can see in a single answer how much of it
+is the attitude and how much is measurement error. This is well known in factor analysis and structural equation modelling
+([Bollen 1989](https://doi.org/10.1002/9781118619179), [Vij and Walker 2014](https://doi.org/10.4337/9781781003152.00031) for hybrid choice models).
+
+**The output of a simulated model does not show it.** The curvature that the noise of the draws has looks like information. 400 simulated respondents with one ordered
+indicator, 1024 draws, right values: loading 1, interaction -1, and -0.71 for one standard deviation of the answer:
+
+| Starting value of the loading | Log-likelihood | Loading (SE) | Interaction (SE) | Interaction x l/sqrt(1+l^2) |
+|---|---|---|---|---|
+| 0.5 | -2625.9 | 0.71 (0.16) | -1.12 (0.10) | -0.65 |
+| 1 | -2626.1 | 1.12 (0.47) | -0.89 (0.12) | -0.66 |
+| 3 | -2626.3 | 6.71 (5.77) | -0.68 (0.09) | -0.67 |
+
+Importance sampling only makes the standard errors larger (a loading of 1.94 with 3.13), because there is nothing to find. DCE therefore counts before the estimation of MIMIC, HMNL, HMXL and HLC what data can determine
+in the model (`hybrid_identification.m`: the rank of the matrix of derivatives of the means, variances and covariances of coefficients and answers).
+
+- **A loading that no data can tell is held**, with the warning `<MODEL>:OneIndicator` and the row `One indicator` in the results file. The value follows from
+  `EstimOpt.IndicatorReliability`, the share of the variance of the answer that is the latent variable: 0.5 unless you set it, which is a loading of 1 for an ordered
+  indicator. The log-likelihood, the signs and the z statistics of the interactions do not depend on this value. Their sizes do: they are proportional to `1/sqrt(r)`.
+- **What to report.** The interactions multiplied by `sqrt(r)` (0.71 by default) are the effects of one standard deviation of the answer, whatever the reliability. Or state the
+  reliability that you assume. The usual way in structural equation modelling is to fix it at a value from elsewhere, for example how well answers to the same question agree when it is asked again
+  ([Hayduk and Littvay 2012](https://doi.org/10.1186/1471-2288-12-159); in a choice model [Temme, Paulssen and Dannewald 2008](https://doi.org/10.1007/BF03343535), who assume 0.8). `EstimOpt.IndicatorReliability = 0.7` holds the loadings of all latent variables with one indicator at such a value.
+  The standard deviations of the coefficients are what the latent variables leave, so they depend on `r`, too; `g^2 + sd^2` does not.
+- **Some models determine the loading of a single indicator by assumption**: covariates in `Xstr` that do not change the coefficients directly (`Xm`); coefficients that vary with the latent
+  variable only (constant ones, all in HMNL); two or more coefficients that have no other correlation (`FullCov = 0`). The output says so. If the coefficients are correlated for other reasons as well, the model takes
+  this for the effect of the latent variable, and the loading and the interactions come out wrong, with small standard errors. In 40 simulated data sets with a correlation of -0.6 between two coefficients the median loading was
+  0.43 instead of 1 and the mean interactions were -0.91 and 0.92 instead of -0.5 and 0.5; their 95% intervals held the right values in 5% and 8% of the sets. Allow these correlations (`FullCov = 1`, or `Correlated` for some of
+  them); the loading is then held. The effects of one standard deviation of the answer were right also without them (-0.36 and 0.37 instead of -0.35 and 0.35).
+- Other parameters that no data can tell, for example those of a latent variable with two indicators in MIMIC without `Xstr`, get the warning `<MODEL>:NotIdentified`; nothing is held.
+
+A large share of error cannot go with a strong relation: when the coefficient goes with the answer more closely than `sqrt(r)`, its own standard deviation is estimated at zero and the
+fit gets worse. Use a larger `r` then. `Results.Identification` has the details.
 
 ## Memory and normalization
 

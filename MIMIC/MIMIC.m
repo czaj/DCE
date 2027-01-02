@@ -23,6 +23,8 @@ function Results = MIMIC(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	MeaMatrix – matrix of measurement equations, by default model is assuming that every latent variable is in every measurement equation
 % •	MeaSpecMatrix = 0; type of each indicator: 0 - OLS, 1 - MNL, 2 - ordered probit, 3 - Poisson, 4 - negative binomial, 5 - ZIP, 6 - ZINB
 % •	NLatent = 1; number of latent variables
+% •	IndicatorReliability = []; latent variables with one indicator: the assumed share of the variance of the answer that is the latent variable, which sets the loading.
+%     []: 0.5 (a loading of 1 for an ordered indicator), only where no data can tell the loading; 0 = the loading is estimated all the same ("How many indicators" in Hybrid/README.md)
 % Further options (StrMatrix, StrNorm, MeaExpNorm, MeaExpMatrix, CountCut, names ...), the order of the
 % parameters in bhat, b0 and BActive, and how to read the tables (Sigma and Theta are logarithms): Hybrid/README.md
 %
@@ -707,6 +709,7 @@ if isfield(EstimOpt,'StrMatrix') && ~isempty(EstimOpt.StrMatrix) % as in HMNL an
     end
 end
 b0 = hybrid_excluded_start('MIMIC',EstimOpt,b0,b0User);
+[EstimOpt,b0,Results.Identification] = hybrid_loadings('MIMIC',INPUT,EstimOpt,b0); % latent variables with one indicator
 
 if EstimOpt.ConstVarActive == 1
     if ~isfield(EstimOpt,'BActive') || isempty(EstimOpt.BActive) || sum(EstimOpt.BActive == 0) == 0
@@ -991,6 +994,7 @@ end
     err_sliced,@(B,E) LL_mimic(INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,E,EstimOpt,B), ...
     @() hybrid_drawESS('MIMIC',{INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat}));
 [Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'MIMIC',INPUT.Xstr); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors of the structural equations
+if ~isempty(Results.Identification), SimDiagnosticsTail = [SimDiagnosticsTail;Results.Identification.Rows]; end % latent variables with one indicator
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
            [~,Results.jacobian] = LL_mimic(INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);

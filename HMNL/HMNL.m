@@ -24,6 +24,8 @@ function Results = HMNL(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	MeaMatrix – matrix of measurement equations, by default model is assuming that every latent variable is in every measurement equation
 % •	MeaSpecMatrix = 0; type of each indicator: 0 - OLS, 1 - MNL, 2 - ordered probit, 3 - Poisson, 4 - negative binomial, 5 - ZIP, 6 - ZINB
 % •	NLatent = 1; number of latent variables
+% •	IndicatorReliability = []; latent variables with one indicator: the assumed share of the variance of the answer that is the latent variable, which sets the loading.
+%     []: 0.5 (a loading of 1 for an ordered indicator), only where no data can tell the loading; 0 = the loading is estimated all the same ("How many indicators" in Hybrid/README.md)
 % Further options (StrMatrix, LVMatrix, ScaleLV, StrNorm, MeaExpNorm, MeaExpMatrix, CountCut, MaxAbsB, names ...), the order of the
 % parameters in bhat, b0 and BActive, and how to read the tables (Sigma and Theta are logarithms): Hybrid/README.md
 %
@@ -991,6 +993,7 @@ else
     EstimOpt.mCT = 0;
     INPUT.Xm = zeros(EstimOpt.NP,0);
 end
+[EstimOpt,b0,Results.Identification] = hybrid_loadings('HMNL',INPUT,EstimOpt,b0); % latent variables with one indicator
 
 
 %% Optimization Options
@@ -1362,6 +1365,7 @@ end
     err_sliced,@(B,E) LL_hmnl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,E,EstimOpt,B), ...
     @() hybrid_drawESS('HMNL',{INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat}));
 [Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'HMNL',INPUT.Xstr); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors of the structural equations
+if ~isempty(Results.Identification), SimDiagnosticsTail = [SimDiagnosticsTail;Results.Identification.Rows]; end % latent variables with one indicator
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
         [~,Results.jacobian] = LL_hmnl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);

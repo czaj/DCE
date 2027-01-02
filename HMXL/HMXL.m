@@ -24,6 +24,8 @@ function Results = HMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % •	MeaMatrix – matrix of measurement equations, by default model is assuming that every latent variable is in every measurement equation
 % •	MeaSpecMatrix = 0; type of each indicator: 0 - OLS, 1 - MNL, 2 - ordered probit, 3 - Poisson, 4 - negative binomial, 5 - ZIP, 6 - ZINB
 % •	NLatent = 1; number of latent variables
+% •	IndicatorReliability = []; latent variables with one indicator: the assumed share of the variance of the answer that is the latent variable, which sets the loading.
+%     []: 0.5 (a loading of 1 for an ordered indicator), only where no data can tell the loading; 0 = the loading is estimated all the same ("How many indicators" in Hybrid/README.md)
 % Further options (StrMatrix, LVMatrix, ScaleLV, StrNorm, MeaExpNorm, MeaExpMatrix, CountCut, MaxAbsB, names ...), the order of the
 % parameters in bhat, b0 and BActive, and how to read the tables (Sigma and Theta are logarithms): Hybrid/README.md
 % •	FullCov = 0; 1 - correlated coefficients; 2 - coefficients and latent variables correlated (start from the results of 1)
@@ -986,6 +988,7 @@ b0 = hybrid_excluded_start('HMXL',EstimOpt,b0,b0User);
 if EstimOpt.FullCov == 1 % which coefficients are correlated, and can the data determine that
     [EstimOpt,b0,Results.CorrelationCheck] = mxl_correlated(INPUT,Results_old,EstimOpt,b0,'HMXL');
 end
+[EstimOpt,b0,Results.Identification] = hybrid_loadings('HMXL',INPUT,EstimOpt,b0); % latent variables with one indicator
 
 if EstimOpt.ConstVarActive == 1
     if ~isfield(EstimOpt,'BActive') || isempty(EstimOpt.BActive) || sum(EstimOpt.BActive == 0) == 0
@@ -1367,6 +1370,7 @@ end
     @() hybrid_drawESS('HMXL',{INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat}));
 [Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'HMXL',INPUT.Xstr); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors, SD/sqrt(N)
 rows = mxl_correlated_rows(Results,EstimOpt); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % which coefficients are correlated, and the check before the estimation
+if ~isempty(Results.Identification), SimDiagnosticsTail = [SimDiagnosticsTail;Results.Identification.Rows]; end % latent variables with one indicator
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
         [~,Results.jacobian] = LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);
@@ -1919,6 +1923,7 @@ catch ME
 end
 [IS,EstimOpt,DiagnosticsTail,SimDiagnosticsTail] = importance_results(fit,EstimOpt,INPUT.W,'HMXL',INPUT.Xstr,Results.bhat);
 rows = mxl_correlated_rows(Results,EstimOpt); SimDiagnosticsTail = [SimDiagnosticsTail;rows];
+if ~isempty(Results.Identification), SimDiagnosticsTail = [SimDiagnosticsTail;Results.Identification.Rows]; end
 IS.MIMIC0 = Results.MIMIC0;
 
 R2 = R2_hybrid(INPUT.YY,INPUT.XXa,INPUT.Xstr,[],INPUT.Xm,INPUT.Xs,INPUT.MissingInd,err_sliced,EstimOpt,IS.bhat,2);
