@@ -7,6 +7,8 @@ authors:
 - family-names: Czajkowski
   given-names: Mikołaj
   orcid: https://orcid.org/0000-0001-5118-2308
+- family-names: Budziński
+  given-names: Wiktor
 doi: 10.5281/zenodo.25133496
 repository-code: https://github.com/czaj/DCE
 url: https://github.com/czaj/DCE
