@@ -163,7 +163,9 @@ in the model (`hybrid_identification.m`: the rank of the matrix of derivatives o
 
 - **A loading that no data can tell is held**, with the warning `<MODEL>:OneIndicator` and the row `One indicator` in the results file. The value follows from
   `EstimOpt.IndicatorReliability`, the share of the variance of the answer that is the latent variable: 0.5 unless you set it, which is a loading of 1 for an ordered
-  indicator. The log-likelihood, the signs and the z statistics of the interactions do not depend on this value. Their sizes do: they are proportional to `1/sqrt(r)`.
+  indicator. The log-likelihood, the signs and the z statistics of the interactions do not depend on this value, apart from the noise of the draws. Their sizes do: they are proportional to `1/sqrt(r)`.
+  HLC is an exception: the class probabilities are not linear in the latent variable, and their shape says a little about the loading. In the demo the log-likelihood is -8635.7 when the loading is estimated (0.30 with a
+  standard error of 0.32), -8638.0 with a reliability of 0.5 and -8644.9 with 0.8.
 - **What to report.** The interactions multiplied by `sqrt(r)` (0.71 by default) are the effects of one standard deviation of the answer, whatever the reliability. Or state the
   reliability that you assume. The usual way in structural equation modelling is to fix it at a value from elsewhere, for example how well answers to the same question agree when it is asked again
   ([Hayduk and Littvay 2012](https://doi.org/10.1186/1471-2288-12-159); in a choice model [Temme, Paulssen and Dannewald 2008](https://doi.org/10.1007/BF03343535), who assume 0.8). `EstimOpt.IndicatorReliability = 0.7` holds the loadings of all latent variables with one indicator at such a value.

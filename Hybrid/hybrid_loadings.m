@@ -14,8 +14,8 @@ function [E,b0,check] = hybrid_loadings(model,INPUT,E,b0)
 %   check   the result of hybrid_identification.m and: Held, one row for every loading that is held (latent variable, indicator, loading, reliability, 1 if the data could not
 %           determine it); Assumed, latent variables with one indicator whose loading is estimated; Rows for the results file
 %
-% The fit does not depend on the value of the reliability where the data cannot determine the loading, as long as the coefficients keep a random part of their own. The
-% sizes of the interactions do: they are proportional to 1/sqrt(r), while their signs, their z statistics and the product of interaction and sqrt(r) stay the same.
+% The fit does not depend on the value of the reliability where the data cannot determine the loading, as long as the coefficients keep a random part of their own (in HLC
+% it does a little, because the class probabilities are not linear in the latent variables). The sizes of the interactions do: they are proportional to 1/sqrt(r), while their signs, their z statistics and the product of interaction and sqrt(r) stay the same.
 check = []; L = E.NLatent; J = size(INPUT.Xmea,2); if L == 0 || J == 0, return, end
 r = []; if isfield(E,'IndicatorReliability'), r = E.IndicatorReliability; end, given = ~isempty(r); if ~given, r = .5; end
 if ~isnumeric(r) || ~any(numel(r) == [1 L]) || any(~(r >= 0 & r < 1)), error([model ':IndicatorReliability'],'EstimOpt.IndicatorReliability must be one number, or one for each latent variable, from 0 to less than 1; it is %s.',mat2str(r)), end
@@ -57,7 +57,8 @@ for need = [1 0]
     check.Rows(end+1,:) = {'One indicator',sprintf('%s: loading%s held at %s (assumed reliability of the answer %s)%s',list,text,value,share,effect)};
     if need
         text = ''; if ~strcmp(model,'MIMIC'), text = sprintf('Multiplied by %s they are the effects of one standard deviation of the answer, which the data tell. ',factor); end
-        if strcmp(model,'MIMIC'), what = 'structural coefficients'; else, what(1) = lower(what(1)); end, same = sprintf('The fit, the signs and the significance of the %s do not depend on this value, their sizes do. ',what);
+        if strcmp(model,'MIMIC'), what = 'structural coefficients'; else, what(1) = lower(what(1)); end, word = 'do not'; if strcmp(model,'HLC'), word = 'hardly'; end % the class probabilities are not linear in the latent variable
+        same = sprintf('The fit, the signs and the significance of the %s %s depend on this value, their sizes do. ',what,word);
         if strcmp(model,'MIMIC') && size(Xstr,2) == 0, same = 'The fit does not depend on this value. '; end
         warning([model ':OneIndicator'],['%s: latent variables with one indicator whose loading cannot be estimated: %s. Nothing in the model tells how much of the answer is the latent variable and how much is measurement error. ', ...
             'The loading is held at %s, which means that a share of %s of the variance of the answer is the latent variable (EstimOpt.IndicatorReliability). %s%s', ...

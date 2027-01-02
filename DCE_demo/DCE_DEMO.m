@@ -53,7 +53,7 @@ EstimOpt.NamesA = {'Status quo';'Passive protection of all commercial forests';'
 % DATA.Xc = []; 
 % EstimOpt.NamesC = {''}; 
 
-DATA.Xmea = [DATA.TIME]; % 
+DATA.Xmea = [DATA.TIME]; % indicators of the latent variable (hybrid models). Only one here: no data can tell its loading, DCE holds it and says so. Ask three questions or more ("How many indicators" in Hybrid/README.md)
 EstimOpt.NamesMea = {'DCE time (normalized)'};
 
 % DATA.Xmea_exp = [];
