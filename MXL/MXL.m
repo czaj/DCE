@@ -89,6 +89,9 @@ function Results = MXL(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 %
 % •	FullCov = 0; set to 1 for correlated random parameters, 0 if not
+% •	Correlated = []; with FullCov = 1: numbers of the random parameters that are correlated with each other, the others are independent ([]: all are correlated)
+% •	CorrelationCheck = 1; with FullCov = 1: before the estimation a warning when the data are probably not enough for these correlations (mxl_correlation_check.m,
+%     DRAWS.md). 2 = the model is then estimated without the correlations that they cannot determine, 0 = no check
 % •	EffectiveMoments = 0; set to 1 to calculate effective moments, with Xm also the effects of the covariates (DistStatsM_*: NVarA x 5 x NVarM)
 % •	Scores = 0; set to 1 for Results.Scores (NP x NVarA), the posterior means of the coefficients of each respondent given their choices
 %   They are means of the coefficient itself for every Dist (after exp() for 1), in WTP-space of the WTP. The mean may not exist for Dist = 15
@@ -748,6 +751,9 @@ if sum(EstimOpt.Dist == -1) > 0
             'Fixed random parameters must have zero Cholesky loadings.')
     end
 end
+if EstimOpt.FullCov == 1 % which coefficients are correlated, and can the data determine that
+    [EstimOpt,b0Starts,Results.CorrelationCheck] = mxl_correlated(INPUT,Results_old,EstimOpt,b0Starts,'MXL'); b0 = b0Starts(:,1);
+end
 
 if ~isempty(EstimOpt.ExpB) && EstimOpt.NumGrad == 0
     EstimOpt.NumGrad = 1;
@@ -1320,6 +1326,7 @@ end
 [Results.diagnostics.Simulator,SimDiagnosticsTail] = dceSimDiagnostics(Results,EstimOpt, ...
     INPUT.W,'MXL',plain,LLfunE,@() mxl_drawESS(INPUT,EstimOpt,err_mtx,Results.bhat)); clear plain LLfunE
 [Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'MXL'); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors, SD/sqrt(N)
+rows = mxl_correlated_rows(Results,EstimOpt); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % which coefficients are correlated, and the check before the estimation
 
 if EstimOpt.RobustStd == 1
     if ~isfield(Results,'jacobian')
@@ -2037,7 +2044,7 @@ if EstimOpt.FullCov == 0
     Head(1,1) = {'MXL (no correlations)'};
     EstimOpt.OutputModelName = 'MXL_d'; % in the name of the results file, as GMXL_d, LCMXL_d, HMXL_d
 else
-    Head(1,1) = {'MXL (with correlations)'};
+    Head(1,1) = {'MXL (with correlations)'}; if isfield(EstimOpt,'Correlated') && ~isempty(EstimOpt.Correlated), Head{1,1} = sprintf('MXL (with correlations of %d of %d coefficients)',nnz(EstimOpt.Correlated),nnz(EstimOpt.Dist ~= -1)); end
     EstimOpt.OutputModelName = 'MXL';
 end
 if NVarSpike > 0
@@ -2192,6 +2199,7 @@ catch ME
     return
 end
 [IS,EstimOpt,DiagnosticsTail,SimDiagnosticsTail] = importance_results(fit,EstimOpt,INPUT.W,'MXL',[],Results.bhat);
+rows = mxl_correlated_rows(Results,EstimOpt); SimDiagnosticsTail = [SimDiagnosticsTail;rows];
 R2 = mean(exp(-IS.LLdetailed./EstimOpt.NCTMiss(:)),1);
 if isfield(EstimOpt,'OutputFilePrefix') && ~isempty(EstimOpt.OutputFilePrefix), EstimOpt.OutputFilePrefix = ['IS_',char(string(EstimOpt.OutputFilePrefix))]; end
 IS = reportMXL(IS,Results_old,EstimOpt,OptimOpt,INPUT,R2,IS.HessianMethod,DiagnosticsTail,SimDiagnosticsTail,NVar,0,[]);

@@ -214,6 +214,7 @@ assert(bad == 0 && ~any(raised(7,:)) && ~any(weak.Directions(7,:)),'A held eleme
 b = [0;0;1;0;1]; H = diag([20 10 5 -.1 3]); [raised,weak] = hybrid_weak_directions(b,H,true(5,1),true(2,1)); % next to no curvature in the covariance: the other elements stay as they are
 assert(isscalar(weak.Curvature) && abs(weak.Curvature+.055) < 1e-9 && norm(raised([1:3 5],:)-H([1:3 5],:)) < 1e-12 && norm(weak.Directions([1:3 5])) < 1e-12,'A direction with next to no curvature: the other parameters must not change.');
 H(4,4) = -.4; [raised,weak] = hybrid_weak_directions(b,H,true(5,1),true(2,1)); assert(isempty(weak.Curvature) && isequal(raised,H),'A curvature below zero that the simulation error does not explain was raised.');
+[raised,weak] = hybrid_weak_directions(b,H,true(5,1),true(2,1),{},[],true); [~,bad] = chol(raised); assert(isscalar(weak.Curvature) && weak.Curvature < 0 && ~bad && isequal(raised(1:2,1:2),H(1:2,1:2)),'A direction in which the likelihood hardly changes does not count as undetermined when its curvature is below zero.');
 fprintf('HMXL_IS_WEAK_PASS\n');
 end
 

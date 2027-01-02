@@ -27,6 +27,9 @@ function Results = HMXL(INPUT,Results_old,EstimOpt,OptimOpt)
 % Further options (StrMatrix, LVMatrix, ScaleLV, StrNorm, MeaExpNorm, MeaExpMatrix, CountCut, MaxAbsB, names ...), the order of the
 % parameters in bhat, b0 and BActive, and how to read the tables (Sigma and Theta are logarithms): Hybrid/README.md
 % •	FullCov = 0; 1 - correlated coefficients; 2 - coefficients and latent variables correlated (start from the results of 1)
+% •	Correlated = []; with FullCov = 1: numbers of the random coefficients that are correlated with each other, the others are independent ([]: all are correlated)
+% •	CorrelationCheck = 1; with FullCov = 1: before the estimation a warning when the data are probably not enough for these correlations, as in MXL (DRAWS.md);
+%     2 = the model is then estimated without the correlations that they cannot determine, 0 = no check
 % •	Scores = 0; set to 1 for Results.Scores, posterior means for each respondent: in preference space of the ratio of each coefficient to the last one,
 %   and of the last one; the indicators are not used for them. Not with Xm that vary between choice tasks
 %
@@ -198,6 +201,9 @@ end
 
 if isfield(EstimOpt,'FullCov') == 0
     EstimOpt.FullCov = 0;
+end
+if EstimOpt.FullCov == 2 && isfield(EstimOpt,'Correlated') && ~isempty(EstimOpt.Correlated)
+    error('HMXL:Correlated','Correlations of some of the coefficients only (EstimOpt.Correlated) are possible in MXL and HMXL with EstimOpt.FullCov = 1.')
 end
 if isfield(EstimOpt, 'WTP_space') == 0
     EstimOpt.WTP_space = 0;
@@ -863,7 +869,7 @@ elseif EstimOpt.FullCov == 1
         if isfield(Results_old,'HMXL_d') && isfield(Results_old.HMXL_d,'bhat')
             disp('Using HMXL_d results as starting values')
             Results_old.HMXL_d.bhat = Results_old.HMXL_d.bhat(:);
-            vc_tmp = diag(Results_old.HMXL_d.bhat(EstimOpt.NVarA+1:EstimOpt.NVarA*2)).^2;
+            vc_tmp = abs(diag(Results_old.HMXL_d.bhat(EstimOpt.NVarA+1:EstimOpt.NVarA*2))); % the diagonal of the Cholesky factor holds the standard deviations
             b0 = [Results_old.HMXL_d.bhat(1:EstimOpt.NVarA);vc_tmp(tril(ones(size(vc_tmp))) == 1);Results_old.HMXL_d.bhat(EstimOpt.NVarA*2+1:end)];
         elseif isfield(Results_old,'HMNL') && isfield(Results_old.HMNL,'bhat')
             disp('Using HMNL results as starting values')
@@ -977,6 +983,9 @@ if isfield(EstimOpt,'LVMatrix') && ~isempty(EstimOpt.LVMatrix)
     EstimOpt.BActive(links(EstimOpt.LVMatrix(:) == 0)) = 0; % zeros of EstimOpt.BActive stay zeros, as with StrMatrix
 end
 b0 = hybrid_excluded_start('HMXL',EstimOpt,b0,b0User);
+if EstimOpt.FullCov == 1 % which coefficients are correlated, and can the data determine that
+    [EstimOpt,b0,Results.CorrelationCheck] = mxl_correlated(INPUT,Results_old,EstimOpt,b0,'HMXL');
+end
 
 if EstimOpt.ConstVarActive == 1
     if ~isfield(EstimOpt,'BActive') || isempty(EstimOpt.BActive) || sum(EstimOpt.BActive == 0) == 0
@@ -1357,6 +1366,7 @@ end
     err_sliced,@(B,E) LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,E,EstimOpt,B), ...
     @() hybrid_drawESS('HMXL',{INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat}));
 [Results.diagnostics.SEBound,rows] = dceSEBound(Results,EstimOpt,INPUT.W,'HMXL',INPUT.Xstr); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % smallest possible standard errors, SD/sqrt(N)
+rows = mxl_correlated_rows(Results,EstimOpt); SimDiagnosticsTail = [SimDiagnosticsTail;rows]; % which coefficients are correlated, and the check before the estimation
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
         [~,Results.jacobian] = LL_hmxl(INPUT.YY,INPUT.XXa,INPUT.Xm,INPUT.Xs,INPUT.Xstr,INPUT.Xmea,INPUT.Xmea_exp,err_sliced,EstimOpt,Results.bhat);
@@ -1908,6 +1918,7 @@ catch ME
     return
 end
 [IS,EstimOpt,DiagnosticsTail,SimDiagnosticsTail] = importance_results(fit,EstimOpt,INPUT.W,'HMXL',INPUT.Xstr,Results.bhat);
+rows = mxl_correlated_rows(Results,EstimOpt); SimDiagnosticsTail = [SimDiagnosticsTail;rows];
 IS.MIMIC0 = Results.MIMIC0;
 
 R2 = R2_hybrid(INPUT.YY,INPUT.XXa,INPUT.Xstr,[],INPUT.Xm,INPUT.Xs,INPUT.MissingInd,err_sliced,EstimOpt,IS.bhat,2);

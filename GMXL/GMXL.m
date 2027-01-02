@@ -182,6 +182,9 @@ end
 if isfield(EstimOpt,'FullCov') == 0
     EstimOpt.FullCov = 0;
 end
+if EstimOpt.FullCov ~= 0 && isfield(EstimOpt,'Correlated') && ~isempty(EstimOpt.Correlated)
+    error('GMXL:Correlated','Correlations of some of the coefficients only (EstimOpt.Correlated) are possible in MXL and HMXL with EstimOpt.FullCov = 1.')
+end
 if isfield(EstimOpt,'WTP_space') == 0
     EstimOpt.WTP_space = 0;
     EstimOpt.WTP_matrix = [];

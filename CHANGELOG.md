@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+Update DCE together with Tools.
+
+- **MXL and HMXL with `FullCov = 1`: a check before the estimation whether the data are enough for the correlations** (`EstimOpt.CorrelationCheck = 1`,
+  the default). It makes a rough estimate of the covariance matrix of the coefficients from the choices (`MXL/mxl_fast_estimate.m`, a few seconds) and counts the
+  directions in it that the choices leave undetermined. When there are too many, a warning says so before the estimation begins, and names the coefficients whose
+  correlations the data can probably determine. The model is estimated as specified all the same; with `CorrelationCheck = 2` the other correlations are left
+  out, 0 turns the check off. The result is in `Results.CorrelationCheck` and in the row `Correlation check` of the results file. `mxl_correlation_check` can also be called
+  directly when a survey is planned, with the attributes and assumed means and standard deviations. How it works, and how often it was right in simulated data:
+  [DRAWS.md](DRAWS.md#before-correlated-coefficients). Test: `tests/test_mxl_correlation_check.m`.
+- **New option `EstimOpt.Correlated`: correlations among some of the random coefficients only** (MXL and HMXL with `FullCov = 1`). `EstimOpt.Correlated = [1 2 5]`
+  correlates these three with each other; the other random coefficients are independent. It works with ordinary draws and with importance sampling. Until
+  now this needed starting values and `BActive` for the elements of the Cholesky factor.
+- **MXL with `ImportanceSampling = 1` and correlated coefficients: fewer models without any standard error.** The estimation can end at a point where the likelihood is
+  nearly flat in one direction of the covariance matrix and its curvature there is a little below zero. Until now nothing had a standard error then. Now the likelihood is
+  calculated along this direction. If it rises by 0.5 or more, the estimation goes on from the higher point. If not, the data do not determine the direction, and only the parameters
+  that depend on it have no standard error (row `Weakly determined`). Other results do not change.
+- HMXL with `FullCov = 1` starts from the standard deviations in the results of `HMXL_d`; before, from their squares. The likelihood was right, but the
+  optimizer had further to go, and it can now end in another local maximum.
+
 ## 1.3.0 (1 January 2027)
 
 Update DCE together with Tools 1.3.0.

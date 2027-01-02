@@ -80,7 +80,7 @@ active = true(P,1);
 if isfield(o,'BActive') && ~isempty(o.BActive), active = o.BActive(:) ~= 0; end
 NETS = 4;                          % randomized nets per respondent: their spread is the simulation error
 points = s.NRep/NETS;              % points of a net
-S = struct('d',d,'W',W,'points',points,'seed',s.Seed,'random',o.Dist(:) ~= -1,'near',2^(1/4),'parameters',P,'whole',false,'backend','','block',[],'workers',[]); % whole: correlated coefficients and no other parameters
+S = struct('d',d,'W',W,'points',points,'seed',s.Seed,'random',o.Dist(:) ~= -1,'near',2^(1/4),'parameters',P,'active',active,'whole',false,'backend','','block',[],'workers',[]); % whole: correlated coefficients and no other parameters
 S = chooseBackend(S,b);
 
 % proposals at the starting values: from the model distribution towards the posterior
@@ -142,7 +142,7 @@ end
 sets = 0; many = []; turn = 0; M = 1; MOST = 128; % M: sets of draws behind the estimates
 if whole % nothing but the means and the covariance matrix of the coefficients: the estimates are the mean of many EM steps, each with draws of its own
     M = together; owner = repelem((1:N)',nets); report(s,'%d EM steps, the estimates are the mean of the last %d',steps,M);
-    for turn = 1:4, last = atSolution(S,b,state,owner,M,turn,info,s); if ~last.better || turn == 4, break, end, b = last.there; state = last.state; end % as long as the likelihood is higher where a step of Newton's method leads
+    for turn = 1:12, last = atSolution(S,b,state,owner,M,turn,info,s); if ~last.better || turn == 12 || (turn >= 4 && ~last.indefinite), break, end, b = last.there; state = last.state; end % as long as the likelihood is higher where a step of Newton's method leads, or one along the lowest curvature when that is negative
     rawH = last.rawH; f = last.f; g = last.g; halves_ = last.bias; moving = last.moving; H = last.H; root = last.root; errors = last.errors; indefinite = last.indefinite; ok = last.ok; sets = last.sets; weights = ones(1,sets); info.ExitFlag = arrived;
     fit.Weak = last.weak; fit.SimulationError = last.error_; fit.HessianSets = 2*sets;
 end
@@ -277,7 +277,9 @@ for k = 1:8 % until other draws would change the standard errors by less than a 
     r.rawH = r.H; errors = cellfun(@(x) (x-r.H)*sqrt(r.sets/(r.sets-1)),changes,'UniformOutput',false); [r.H,r.weak,r.errors,r.root,r.error_,~,text] = inverted(S,b,r.H,ok,r.g,r.moving,M,errors,ones(1,r.sets)/r.sets);
     report(s,'%s (Hessian from %d sets of draws)',text,2*r.sets); if r.error_.LargestSE < .1 && ~r.error_.Missing, break, end
 end
-r.indefinite = isempty(r.root); if r.indefinite, r.root = inverseRoot(replacement(r.H(ok,ok),(S.W.*r.g(:,ok))'*r.g(:,ok))); end
+r.indefinite = isempty(r.root); if r.indefinite, r.root = inverseRoot(replacement(r.H(ok,ok),(S.W.*r.g(:,ok))'*r.g(:,ok))); [r,found] = alongLowest(S,b,state,owner,M,turn,info,s,r); if found, return, end
+    [r.H,r.weak,r.errors,root,r.error_,~,text] = inverted(S,b,r.rawH,ok,r.g,r.moving,M,errors,ones(1,r.sets)/r.sets,[],true); if ~isempty(root), r.root = root; r.indefinite = false; report(s,'%s: the likelihood hardly changes along it, it counts as undetermined',text); end
+end
 part = r.root*r.root'-r.weak.Directions(ok,:)*r.weak.Directions(ok,:)'; slope = -sum(S.W.*r.g(:,ok),1)'; step = zeros(P,1); step(ok) = part*slope;
 [row,column] = factorIndex(o); place = sub2ind([K K],row,column); element = K+(1:numel(row)); random = find(S.random); n = numel(random); G = zeros(K); G(place) = b(element); g = G(random,random); F = zeros(K); F(place) = step(element); F = tril(g\F(random,random)); X = F+F';
 t = min(1,.9/max(1e-6,max(abs(eig(X))))); r.gain = max(0,slope'*part*slope-sum(part.*r.moving(ok,ok),'all')/M)*(t-t^2/2); r.better = false;
@@ -287,6 +289,29 @@ if r.gain < 1 && r.step < .3, return, end
 r.gain = S.W'*(pool(S,b,state,owner,M,10*turn+2,b,false)-pool(S,r.there,state,owner,M,10*turn+2,b,false)); r.better = r.gain > .05; r.gain = max(0,r.gain); if ~r.better, return, end
 D = ones(1,numel(S.W)); means = (1:K)'; if o.NVarM > 0 && ~o.mCT, D = [D;reshape(gather(S.d.M),o.NVarM,[])]; means = [means,reshape(element(end)+(1:K*o.NVarM),K,o.NVarM)]; end
 r.state = adapt(S,r.there,turned(state,change\eye(n),(g\reshape(t*step(means(random,:)),n,[]))*D,random,size(state.mean,1)),owner,2,1200+turn,info); report(s,'a step of Newton''s method adds %.2f to the log-likelihood',r.gain);
+end
+
+function [r,found] = alongLowest(S,b,state,owner,M,turn,info,s,r)
+% The steps of the EM algorithm can end at a point that is a minimum of the likelihood in one direction: where the variance of a combination of the coefficients has become small, for example, and the likelihood
+% is higher on both sides, when it gets larger and when it vanishes. When it is higher by less than 0.5, for changes up to one and a half times the covariance matrix, the data do not determine this direction. A change of the covariance matrix in the direction of the lowest curvature (with the best values of the means), as far as the likelihood is highest with the same draws.
+%   found   r.there, r.state and r.better are those of this step
+found = false; o = S.d.opt; K = o.NVarA; [row,column] = factorIndex(o); place = sub2ind([K K],row,column); element = K+(1:numel(row))'; random = find(S.random); n = numel(random); G = zeros(K); G(place) = b(element); g = G(random,random);
+mine = S.random(row) & S.random(column); T = hybrid_relative_factor(g,S.active(element(mine))); e = element(mine); e = e(S.active(e)); other = r.ok(:); other(element) = false;
+A = T'*r.rawH(e,e)*T; B = r.rawH(other,e)*T; L = r.rawH(other,other)\B; A = A-B'*L; [Q,curvature] = eig(symmetric(A),'vector'); sets = min(M,16); from = pool(S,b,state,owner,sets,10*turn+3,b,false); best = struct('gain',0);
+for k = 1:min(4,nnz(curvature < -.05)) % every direction with a negative curvature
+    step = zeros(numel(b),1); step(e) = T*Q(:,k); step(other) = -L*Q(:,k); F = zeros(K); F(place) = step(element); F = tril(g\F(random,random)); X = F+F'; x = eig(symmetric(X));
+    for side = [1 -1]
+        highest = 0;
+        for t = side*min(1.5,.95/max(1e-6,max(-side*x)))*[.1 .25 .5 .8 1]
+            change = chol(symmetric(eye(n)+t*X),'lower'); there = b+t*step; G(random,random) = g*change; there(element) = G(place); gain = S.W'*(from-pool(S,there,state,owner,sets,10*turn+3,b,false));
+            if gain > best.gain, best = struct('gain',gain,'move',t*step,'there',there,'change',change); end, highest = max(highest,gain); if gain < highest-1, break, end
+        end
+    end
+    report(s,'the curvature is %.2f in one direction: a change along it adds %.2f to the log-likelihood',curvature(k),best.gain); if best.gain >= .5, break, end
+end
+if best.gain < .5, return, end
+D = ones(1,numel(S.W)); means = (1:K)'; if o.NVarM > 0 && ~o.mCT, D = [D;reshape(gather(S.d.M),o.NVarM,[])]; means = [means,reshape(element(end)+(1:K*o.NVarM),K,o.NVarM)]; end
+found = true; r.better = true; r.gain = best.gain; r.step = NaN; r.there = best.there; r.state = adapt(S,r.there,turned(state,best.change\eye(n),(g\reshape(best.move(means(random,:)),n,[]))*D,random,size(state.mean,1)),owner,2,1200+turn,info);
 end
 
 function r = posteriorHessian(S,b,state,shape,sets,label)
@@ -351,6 +376,7 @@ end
 if looking, return, end
 inverse = G(random,random)\eye(n); T = blkdiag(kron(eye(Q),inverse),inverse(i,i).*(j == j')); % from changes of the parameters to a and X
 means = [(1:K)',reshape(K+numel(row)+(1:K*(Q-1)),K,Q-1)]; index = [reshape(means(random,:),[],1);K+find(S.random(row) & S.random(column))]; r.each = zeros(numel(b),numel(b),sets); r.each(index,index,:) = pagemtimes(pagemtimes(T,'transpose',each,'none'),T);
+r.each(~S.active,:,:) = 0; r.each(:,~S.active,:) = 0; % correlations held at zero
 end
 
 function [b,state,steps,whole,together,arrived] = emSteps(S,b,state,owner,active,info,s)
@@ -362,20 +388,23 @@ function [b,state,steps,whole,together,arrived] = emSteps(S,b,state,owner,active
 % simulation errors of many steps average out. Where the choices of a respondent say little about a coefficient they are short, and
 % the likelihood would go on rising slowly for a thousand steps. When it does not rise much any more, steps that
 % know this take over (function informed).
-%   steps   number of steps, 0 when the model has independent coefficients, or some of these parameters are held
+% Where the correlations between some of the coefficients are held at zero (groups of coefficients that are correlated with each other only, EstimOpt.Correlated), the covariance matrix
+% keeps these zeros in every step: its free elements take the values of the posterior distributions.
+%   steps   number of steps, 0 when the model has independent coefficients, or some of these parameters are held otherwise
 %   whole   there are no other parameters
 %   together, arrived   the estimates are the mean of so many steps; the likelihood did not rise any more
 o = S.d.opt; K = o.NVarA; steps = 0; whole = false; together = 0; arrived = false;
 random = find(S.random); n = numel(random); [row,column] = factorIndex(o); element = K+(1:numel(row))'; mine = S.random(row) & S.random(column);
 withM = o.NVarM > 0 && ~o.mCT; covariates = reshape(element(end)+(1:K*o.NVarM),K,o.NVarM); covariates = covariates(random,:); % parameters of the covariates of the means
-if o.FullCov ~= 1 || n < 2 || ~all(active([random;element(mine);covariates(:)])), return, end
+place = sub2ind([K K],row,column); linked = false(K); linked(place) = active(element) & mine; linked = linked | linked'; linked = linked(random,random); % free elements of the covariance matrix
+if o.FullCov ~= 1 || n < 2 || ~all(active([random;covariates(:)])) || ~all(diag(linked)) || ~isequal(linked,double(linked)*double(linked) > 0) || any(b(element(mine & ~active(element))) ~= 0), return, end
 free = active; free([random;element(mine)]) = false; if withM, free(covariates(:)) = false; end
 whole = ~any(free) && o.NLatent == 0 && ~(o.NVarM > 0 && o.mCT); % held parameters of latent variables, or of covariates that vary between choice tasks, are not in posteriorHessian
 N = numel(S.W); w = S.W/sum(S.W); J = size(state.mean,1); D = ones(1,N); if withM, D = [D;reshape(gather(S.d.M),o.NVarM,N)]; end
-place = sub2ind([K K],row,column); L = zeros(K); L(place) = b(element); old = L(random,random);
+L = zeros(K); L(place) = b(element); old = L(random,random);
 
 % A nearly singular matrix would stay so for a long time: the start is half way between that of the first estimation and its diagonal.
-V = old*old'; V = (V+diag(diag(V)))/2; V = V+1e-6*max(diag(V))*eye(n);
+V = old*old'; V = (V+diag(diag(V)))/2; V = V+1e-6*max(diag(V))*eye(n); V(~linked) = 0;
 L(random,random) = chol(V,'lower'); b(element) = L(place);
 state = turned(state,L(random,random)\old,zeros(n,N),random,J); state = adapt(S,b,state,owner,3,500,info);
 
@@ -386,9 +415,9 @@ for block = 1:80
     for k = 1:BLOCK
         steps = steps+1; post = moments(S,b,draws(S,b,state,owner,labels+steps),near > 0); LL = LL+post.LL/BLOCK;
         if near > 0
-            [shift,C] = informed(post.clean_mean(random,:),post.clean_cov(random,random,:),state.cov(random,random,:),D,w,.2+.1*(block-near <= 2));
+            [shift,C] = informed(post.clean_mean(random,:),post.clean_cov(random,random,:),state.cov(random,random,:),D,w,.2+.1*(block-near <= 2),linked);
         else
-            e = post.mean(random,:); [shift,C] = emStep(e,post.cov(random,random,:)+reshape(e,n,1,N).*reshape(e,1,n,N),D,w);
+            e = post.mean(random,:); [shift,C] = emStep(e,post.cov(random,random,:)+reshape(e,n,1,N).*reshape(e,1,n,N),D,w,linked);
         end
         G = L(random,random); b(random) = b(random)+G*shift(:,1); if withM, b(covariates) = b(covariates)+G*shift(:,2:end); end
         G = G*C; L(random,random) = G; b(element) = L(place); state = turned(state,C\eye(n),shift*D,random,J);
@@ -407,18 +436,18 @@ for block = 1:80
 end
 window = max(window,2); together = window*BLOCK; keep = mean([means{end-window+1:end}],2);
 b(random) = keep(1:n); b(covariates) = reshape(keep(n+(1:numel(covariates))),size(covariates));
-L(random,random) = chol(symmetric(reshape(keep(end-n*n+1:end),n,n)),'lower'); b(element) = L(place); state = adapt(S,b,state,owner,2,590,info);
+L(random,random) = chol(symmetric(reshape(keep(end-n*n+1:end),n,n)).*linked,'lower'); b(element) = L(place); state = adapt(S,b,state,owner,2,590,info);
 end
 
-function [shift,C] = emStep(e,products,D,w)
+function [shift,C] = emStep(e,products,D,w,linked)
 % A step of the EM algorithm for the means (with covariates D) and the covariance matrix of the coefficients, in the units of their present values:
 % the means shift and the factor C of the covariance matrix that the variates have in the posterior distributions of the respondents, from the
-% means e and the mean products. Near the maximum steps 1.8 times as long as this converge as well, and nearly twice as fast; far from it one of them can lower the likelihood.
+% means e and the mean products. linked: the free elements of the matrix, the others are zero (the coefficients are then in groups, and so is the present factor). Near the maximum steps 1.8 times as long as this converge as well, and nearly twice as fast; far from it one of them can lower the likelihood.
 shift = ((e.*w')*D')/((D.*w')*D'); d = shift*D; cross_ = (e.*w')*d'; A = sum(products.*reshape(w,1,1,[]),3)-cross_-cross_'+(d.*w')*d';
-[U,x] = eig(symmetric(A),'vector'); C = chol(symmetric(U.*max(x,.01)'.^1.8*U'),'lower'); shift = 1.8*shift;
+[U,x] = eig(symmetric(A).*linked,'vector'); C = chol(symmetric(U.*max(x,.01)'.^1.8*U').*linked,'lower'); shift = 1.8*shift;
 end
 
-function [shift,C] = informed(e,products,V,D,w,gain)
+function [shift,C] = informed(e,products,V,D,w,gain,linked)
 % The same as a part (gain) of a step of Newton's method, with the information that the respondents would have if their posterior distributions were
 % normal. M = 1-V, with the posterior covariance matrix V of the variates, says how much of their variance (1) the choices of a respondent take away.
 % The information about the means is the sum of M, and about a relative change B of the factor 2*trace(M*B*M*B). With M = 1, when the
@@ -428,8 +457,8 @@ function [shift,C] = informed(e,products,V,D,w,gain)
 T = (reshape(M,n*n,N).*w')*reshape(M,n*n,N)'; T = reshape(permute(reshape(T,n,n,n,n),[1 3 2 4]),n*n,n*n); % sum of kron(M,M)
 I1 = zeros(n*q); for i = 1:q, for j = 1:q, I1((i-1)*n+(1:n),(j-1)*n+(1:n)) = sum(M.*reshape(w'.*D(i,:).*D(j,:),1,1,N),3); end, end
 shift = gain*reshape((I1+.01*mean(diag(I1))*eye(n*q))\reshape((e.*w')*D',[],1),n,q); shift = shift/max(1,max(abs(shift(:,1)))/.25);
-B = gain/2*symmetric(reshape((T+.015*eye(n*n))\reshape(sum(products.*reshape(w,1,1,N),3)-eye(n),[],1),n,n));
-[U,x] = eig(B,'vector'); C = chol(symmetric(U.*exp(2*min(max(x,-.1),.1))'*U'),'lower'); % a variance changes by a fifth at most
+in = find(linked); B = zeros(n); A = sum(products.*reshape(w,1,1,N),3)-eye(n); B(in) = (T(in,in)+.015*eye(numel(in)))\A(in); B = gain/2*symmetric(B);
+[U,x] = eig(B,'vector'); C = chol(symmetric(U.*exp(2*min(max(x,-.1),.1))'*U').*linked,'lower'); % a variance changes by a fifth at most
 end
 
 function state = turned(state,turn,shift,random,J)
@@ -541,15 +570,17 @@ f = least-log(total/sets);
 if need, g = sums./total; bias = (single-sum(S.W.*g,1)')/max(sets-1,1); end
 end
 
-function [H,weak,errors,root,error_,response,text] = inverted(S,b,H,ok,g,moving,M,errors,share,noise)
+function [H,weak,errors,root,error_,response,text] = inverted(S,b,H,ok,g,moving,M,errors,share,noise,flat)
 % The root of the inverse of a Hessian (empty when it is not positive definite) and its simulation error. With correlated coefficients the Hessian stays as it is when it is positive definite and
 % other draws would change no standard error by more than 30 percent. Otherwise the curvature is raised in the directions in which it is not told from its simulation error (hybrid_weak_directions.m).
 %   errors, share   simulation errors of H from the sets of draws, and the weights of the sets
 %   noise           for a Hessian from differences of the scores: what the simulation adds to the products of the scores. Turns of the covariance factor on which the data say nothing are
 %                   taken apart first, because such a Hessian has only noise there (hybrid_flat_directions.m)
-weak = struct('Directions',zeros(numel(b),0),'Curvature',zeros(0,1),'Share',.1); if nargin > 9 && S.d.opt.FullCov == 1, [H,flat,errors] = hybrid_flat_directions(b,H,ok,S.random,errors,(S.W.*g)'*g,noise); weak.Directions = flat.Directions; weak.Curvature = flat.Curvature; end
+%   flat            the likelihood hardly changes in the direction of the lowest curvature, also when that is negative (alongLowest)
+weak = struct('Directions',zeros(numel(b),0),'Curvature',zeros(0,1),'Share',.1); if nargin < 11, flat = false; end
+if nargin > 9 && ~isempty(noise) && S.d.opt.FullCov == 1, [H,turns,errors] = hybrid_flat_directions(b,H,ok,S.random,errors,(S.W.*g)'*g,noise); weak.Directions = turns.Directions; weak.Curvature = turns.Curvature; end
 [root,error_,response,text] = attempt(H,weak,errors); if S.d.opt.FullCov ~= 1 || error_.LargestSE < .3, return, end
-[raised,more,left] = hybrid_weak_directions(b,H,ok,S.random,errors,share); if isempty(more.Curvature), return, end
+[raised,more,left] = hybrid_weak_directions(b,H,ok,S.random,errors,share,flat); if isempty(more.Curvature), return, end
 H = raised; errors = left; weak.Directions = [weak.Directions,more.Directions]; weak.Curvature = [weak.Curvature;more.Curvature]; [root,error_,response,text] = attempt(H,weak,errors);
     function [root,error_,response,text] = attempt(H,weak,errors)
         root = []; response = []; error_ = struct('Median',NaN,'Largest',NaN,'LargestSE',NaN,'Missing',true); text = 'the Hessian is not positive definite'; [C,bad] = chol(H(ok,ok));

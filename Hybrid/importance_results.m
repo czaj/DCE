@@ -24,6 +24,7 @@ if isfield(IS.diagnostics,'Identified') && isequal(IS.diagnostics.Identified,fal
 end
 IS.diagnostics.Simulator = struct('label',[model ' IS'],'NDraws',mean(IS.NDraws),'MedianESS',median(IS.ESS),'MinESS',min(IS.ESS), ...
     'MaxSimulationSE',fit.SimulationError.Largest,'MedianSimulationSE',fit.SimulationError.Median,'MaxSimulationErrorSE',fit.SimulationError.LargestSE,'MaxSimulationBias',max(abs(IS.SimulationBias./sqrt(diag(IS.ihess)))));
+K = EstimOpt.NVarA; elements = 0; if EstimOpt.FullCov == 1, elements = nnz(free(K+(1:K*(K+1)/2))); end % free elements of the covariance matrix of the coefficients
 nothing = ~isempty(fit.Weak.Curvature) && all(unknown | ~free); % every parameter depends on what the data do not determine
 if nothing, for f = {'MaxSimulationSE','MedianSimulationSE','MaxSimulationErrorSE','MaxSimulationBias'}, IS.diagnostics.Simulator.(f{1}) = NaN; end, end
 S = IS.diagnostics.Simulator;
@@ -32,13 +33,13 @@ if isfinite(S.MaxSimulationSE), text = sprintf('of the estimates: median %.2f SE
 SimDiagnosticsTail = {'Importance sampling',sprintf('%d to %d draws per respondent, mean %.0f (seed %u, %d rounds, Hessian from %d sets of draws)',min(IS.NDraws),max(IS.NDraws),mean(IS.NDraws),IS.Seed,numel(IS.Rounds),IS.HessianSets); ...
     'Effective draws',sprintf('median %.0f, min %.0f',S.MedianESS,S.MinESS); 'Simulation error',text; 'LL with other draws',sprintf('%.4f',IS.LLnew)};
 if ~isempty(fit.Weak.Curvature)
-    n = nnz(EstimOpt.Dist ~= -1); SimDiagnosticsTail(end+1,:) = {'Weakly determined',sprintf('%d of %d directions in the covariance matrix of the coefficients (the curvature of the likelihood is not told from its simulation error); parameters that depend on them have no standard error',numel(fit.Weak.Curvature),n*(n+1)/2)};
+    SimDiagnosticsTail(end+1,:) = {'Weakly determined',sprintf('%d of %d directions in the covariance matrix of the coefficients (the curvature of the likelihood is not told from its simulation error); parameters that depend on them have no standard error',numel(fit.Weak.Curvature),elements)};
 end
 if any(fit.Vanishing), SimDiagnosticsTail(end+1,:) = {'Random part at zero',[strjoin(strtrim(cellstr(EstimOpt.NamesA(fit.Vanishing))),', '),' (not told from zero by the data; kept, without a standard error)']}; end
 [IS.diagnostics.SEBound,rows] = dceSEBound(IS,EstimOpt,W,[model ' IS'],Xstr); SimDiagnosticsTail = [SimDiagnosticsTail;rows];
 if nothing
     warning([model ':ISNoStandardErrors'],['%s IS: no parameter has a standard error, because every one depends on directions in the covariance matrix of the coefficients that the data do not determine (%d of %d). ', ...
-        'Use fewer correlated coefficients; if the curvature is hidden by the simulation error, more draws (EstimOpt.ISNRep) may help.'],model,numel(fit.Weak.Curvature),nnz(EstimOpt.Dist ~= -1)*(nnz(EstimOpt.Dist ~= -1)+1)/2);
+        'Use fewer correlated coefficients; if the curvature is hidden by the simulation error, more draws (EstimOpt.ISNRep) may help.'],model,numel(fit.Weak.Curvature),elements);
 end
 if S.MaxSimulationSE > .3 || S.MaxSimulationErrorSE > .3
     warning([model ':ISDrawSensitivity'],'%s IS: the simulation error is up to %.2f SE in the estimates and up to %s in the standard errors. Use more draws (EstimOpt.ISNRep, ISNRepMax).', ...

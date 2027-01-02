@@ -149,6 +149,9 @@ end
 if isfield(EstimOpt,'FullCov') == 0
     EstimOpt.FullCov = 0;
 end
+if EstimOpt.FullCov ~= 0 && isfield(EstimOpt,'Correlated') && ~isempty(EstimOpt.Correlated)
+    error('MMDCEV:Correlated','Correlations of some of the coefficients only (EstimOpt.Correlated) are possible in MXL and HMXL with EstimOpt.FullCov = 1.')
+end
 
 EstimOpt = dceSimulationDefaults(EstimOpt);
 if isfield(EstimOpt,'Seed1') == 0

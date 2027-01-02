@@ -156,6 +156,8 @@ Options are fields of `EstimOpt`; `help MXL` (or another model) lists those of a
 | `WTP_space` | 0 | 0 = preference space; otherwise the number of monetary attributes, which come last in `Xa` |
 | `Dist` | 0 for every attribute | distribution of each random coefficient: -1 fixed, 0 normal, 1 lognormal; MXL has many others, GMXL, LCMXL, HMNL and HMXL a few (a code that a model does not have is an error); in LML the type of approximation |
 | `FullCov` | 0 | 1 = correlated random coefficients |
+| `Correlated` | `[]` | with `FullCov = 1` in MXL and HMXL: the numbers of the random coefficients that are correlated with each other, for example `[1 2 5]`; the others are independent. `[]` = all are correlated, 0 = none |
+| `CorrelationCheck` | 1 | with `FullCov = 1` in MXL and HMXL: a warning [before the estimation](DRAWS.md#before-correlated-coefficients) when the data are probably not enough for the correlations; 2 = the model is then estimated without those that they cannot determine; 0 = no check |
 | `NClass` | 2 | number of classes (LC, LCMXL, HLC) |
 | `NLatent` | 1 | number of latent variables (hybrid models) |
 | `NRep` | 1024 for Sobol draws, 1000 otherwise | number of draws per respondent |
@@ -301,7 +303,7 @@ run_DCE_tests('list')              % every test with its group
 run_DCE_tests('mxl')               % the tests with 'mxl' in the name
 ```
 
-or `matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"`, which ends with exit code 1 when a test fails. Each test prints `PASS` or `FAIL` with its time, and a summary follows. The fast tests (52) take 35 minutes or more together on three threads, depending on what else the computer is doing, the slow ones (5) from two minutes to more than a quarter of an hour each. Twelve more tests compare with earlier versions of the code, need a GPU or need saved results that are not in the repository; `run_DCE_tests('list')` names them with the reason, and their headers and the validation notes say how to run them. The tests check numerical paths and options on small synthetic data and on the demo data, not the statistical adequacy of a model.
+or `matlab -batch "addpath('C:\path\to\DCE\tests'); run_DCE_tests"`, which ends with exit code 1 when a test fails. Each test prints `PASS` or `FAIL` with its time, and a summary follows. The fast tests (53) take 35 minutes or more together on three threads, depending on what else the computer is doing, the slow ones (5) from two minutes to more than a quarter of an hour each. Twelve more tests compare with earlier versions of the code, need a GPU or need saved results that are not in the repository; `run_DCE_tests('list')` names them with the reason, and their headers and the validation notes say how to run them. The tests check numerical paths and options on small synthetic data and on the demo data, not the statistical adequacy of a model.
 
 ## More documentation
 
